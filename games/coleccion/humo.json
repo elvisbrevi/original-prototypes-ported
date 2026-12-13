@@ -1,0 +1,11 @@
+{
+  "pantalla": [960, 540],
+  "pasos": [
+    { "esperar": 2500, "captura": "menu" },
+    { "tecla": "Enter", "despues": 1200 },
+    { "tecla": "Space", "despues": 200 },
+    { "tecla": "Space", "despues": 150, "captura": "super-happy-jump" },
+    { "esperar": 9000, "captura": "super-happy-jump-fin" },
+    { "tecla": "Escape", "despues": 500, "captura": "menu-otra-vez" }
+  ]
+}

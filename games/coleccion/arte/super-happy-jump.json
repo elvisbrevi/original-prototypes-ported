@@ -1,0 +1,16 @@
+{
+  "titulo": "Super Happy Jump",
+  "tema": "a cheerful cartoon cowboy with a red neckerchief running through a sunny western prairie",
+  "paleta": "olive green coat, brown hat and boots, red neckerchief, golden coin, cactus green, sand yellow",
+  "celdas": [
+    {"ref": "games/super-happy-jump/assets/texturas/hero.png", "recorte": [0, 0, 120, 120], "es": "the cowboy running, side view facing right, left leg forward"},
+    {"ref": "games/super-happy-jump/assets/texturas/hero.png", "recorte": [360, 0, 120, 120], "es": "the same cowboy running, side view facing right, right leg forward"},
+    {"ref": "games/super-happy-jump/assets/texturas/hero.png", "recorte": [120, 120, 120, 120], "es": "the same cowboy jumping happily, arms up, facing right"},
+    {"ref": "games/super-happy-jump/assets/texturas/hero.png", "recorte": [120, 240, 120, 120], "es": "the same cowboy knocked down, lying on his back"},
+    {"ref": "games/super-happy-jump/assets/texturas/coin.png", "recorte": [0, 0, 32, 32], "es": "a shiny round gold coin seen from the front"},
+    {"ref": "games/super-happy-jump/assets/texturas/muro.png", "es": "a saguaro cactus with two arms"},
+    {"ref": "games/super-happy-jump/assets/texturas/cerca.png", "es": "one section of a wooden picket fence, two posts and a rail"},
+    {"ref": "games/super-happy-jump/assets/texturas/CFX_T_Smoke_4Frames.png", "recorte": [0, 0, 128, 128], "es": "a small round puff of dust"},
+    {"ref": "games/super-happy-jump/assets/texturas/bach.png", "es": "a small white flower with a yellow center"}
+  ]
+}

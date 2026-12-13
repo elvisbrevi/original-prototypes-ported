@@ -21,6 +21,9 @@
 //! Es una versión modificada de Box2D, no el original: el aviso de su licencia está en
 //! `LICENCIA-ZLIB.txt`.
 
+// Traducción línea a línea del C++: los bucles por índice se dejan como en el original.
+#![allow(clippy::needless_range_loop)]
+
 pub mod broad_phase;
 pub mod collision;
 pub mod contact_solver;

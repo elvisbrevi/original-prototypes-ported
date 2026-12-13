@@ -1,11 +1,257 @@
 {
-  "pantalla": [960, 540],
-  "pasos": [
-    { "esperar": 2500, "captura": "menu" },
-    { "tecla": "Enter", "despues": 1200 },
-    { "tecla": "Space", "despues": 200 },
-    { "tecla": "Space", "despues": 150, "captura": "super-happy-jump" },
-    { "esperar": 9000, "captura": "super-happy-jump-fin" },
-    { "tecla": "Escape", "despues": 500, "captura": "menu-otra-vez" }
-  ]
+ "pantalla": [
+  960,
+  540
+ ],
+ "pasos": [
+  {
+   "esperar": 2500,
+   "captura": "menu"
+  },
+  {
+   "tecla": "Enter",
+   "despues": 1000
+  },
+  {
+   "tecla": "ArrowRight",
+   "ms": 900
+  },
+  {
+   "tecla": "Space",
+   "ms": 120,
+   "despues": 120,
+   "captura": "proyecto-nutria"
+  },
+  {
+   "tecla": "Escape",
+   "despues": 400
+  },
+  {
+   "tecla": "ArrowRight",
+   "despues": 200
+  },
+  {
+   "tecla": "Enter",
+   "despues": 1000
+  },
+  {
+   "tecla": "ArrowRight",
+   "ms": 900
+  },
+  {
+   "tecla": "Space",
+   "ms": 120,
+   "despues": 120,
+   "captura": "iman"
+  },
+  {
+   "tecla": "Escape",
+   "despues": 400
+  },
+  {
+   "tecla": "ArrowRight",
+   "despues": 200
+  },
+  {
+   "tecla": "Enter",
+   "despues": 1000
+  },
+  {
+   "tecla": "ArrowRight",
+   "ms": 900
+  },
+  {
+   "tecla": "Space",
+   "ms": 120,
+   "despues": 120,
+   "captura": "the-electric-eel-attack"
+  },
+  {
+   "tecla": "Escape",
+   "despues": 400
+  },
+  {
+   "tecla": "ArrowRight",
+   "despues": 200
+  },
+  {
+   "tecla": "Enter",
+   "despues": 1000
+  },
+  {
+   "tecla": "ArrowRight",
+   "ms": 900
+  },
+  {
+   "tecla": "Space",
+   "ms": 120,
+   "despues": 120,
+   "captura": "go-ball"
+  },
+  {
+   "tecla": "Escape",
+   "despues": 400
+  },
+  {
+   "tecla": "ArrowRight",
+   "despues": 200
+  },
+  {
+   "tecla": "Enter",
+   "despues": 1000
+  },
+  {
+   "tecla": "ArrowRight",
+   "ms": 900
+  },
+  {
+   "tecla": "Space",
+   "ms": 120,
+   "despues": 120,
+   "captura": "the-meaning-of-christmas"
+  },
+  {
+   "tecla": "Escape",
+   "despues": 400
+  },
+  {
+   "tecla": "ArrowRight",
+   "despues": 200
+  },
+  {
+   "tecla": "Enter",
+   "despues": 1000
+  },
+  {
+   "tecla": "ArrowRight",
+   "ms": 900
+  },
+  {
+   "tecla": "Space",
+   "ms": 120,
+   "despues": 120,
+   "captura": "super-happy-jump"
+  },
+  {
+   "tecla": "Escape",
+   "despues": 400
+  },
+  {
+   "tecla": "ArrowRight",
+   "despues": 200
+  },
+  {
+   "tecla": "Enter",
+   "despues": 1000
+  },
+  {
+   "tecla": "ArrowRight",
+   "ms": 900
+  },
+  {
+   "tecla": "Space",
+   "ms": 120,
+   "despues": 120,
+   "captura": "que-no-caiga"
+  },
+  {
+   "tecla": "Escape",
+   "despues": 400
+  },
+  {
+   "tecla": "ArrowRight",
+   "despues": 200
+  },
+  {
+   "tecla": "Enter",
+   "despues": 1000
+  },
+  {
+   "tecla": "ArrowRight",
+   "ms": 900
+  },
+  {
+   "tecla": "Space",
+   "ms": 120,
+   "despues": 120,
+   "captura": "retro-penal"
+  },
+  {
+   "tecla": "Escape",
+   "despues": 400
+  },
+  {
+   "tecla": "ArrowRight",
+   "despues": 200
+  },
+  {
+   "tecla": "Enter",
+   "despues": 1000
+  },
+  {
+   "tecla": "ArrowRight",
+   "ms": 900
+  },
+  {
+   "tecla": "Space",
+   "ms": 120,
+   "despues": 120,
+   "captura": "one-button-prototype"
+  },
+  {
+   "tecla": "Escape",
+   "despues": 400
+  },
+  {
+   "tecla": "ArrowRight",
+   "despues": 200
+  },
+  {
+   "tecla": "Enter",
+   "despues": 1000
+  },
+  {
+   "tecla": "ArrowRight",
+   "ms": 900
+  },
+  {
+   "tecla": "Space",
+   "ms": 120,
+   "despues": 120,
+   "captura": "neuro-battle"
+  },
+  {
+   "tecla": "Escape",
+   "despues": 400
+  },
+  {
+   "tecla": "ArrowRight",
+   "despues": 200
+  },
+  {
+   "tecla": "Enter",
+   "despues": 1000
+  },
+  {
+   "tecla": "ArrowRight",
+   "ms": 900
+  },
+  {
+   "tecla": "Space",
+   "ms": 120,
+   "despues": 120,
+   "captura": "da-car"
+  },
+  {
+   "tecla": "Escape",
+   "despues": 400
+  },
+  {
+   "tecla": "ArrowRight",
+   "despues": 200
+  },
+  {
+   "captura": "menu-final"
+  }
+ ]
 }

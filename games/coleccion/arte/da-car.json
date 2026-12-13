@@ -1,0 +1,13 @@
+{
+  "titulo": "Da Car",
+  "tema": "Dakar desert rally on a dirt bike, sunny sand dunes, side view, 2D cartoon",
+  "paleta": "dirt-bike yellow, black, white, rider red and grey, sand beige and ochre dust",
+  "celdas": [
+    {"ref": "games/da-car/assets/images/moto-sheet0.png", "es": "a yellow motocross dirt bike WITHOUT wheels (only frame, tank, seat, fork and swingarm), side view facing right, race number plate"},
+    {"ref": "games/da-car/assets/images/rueda1-sheet0.png", "es": "a knobby black dirt-bike wheel with a grey hub, perfectly round, side view"},
+    {"ref": "games/da-car/assets/images/cabeza-sheet0.png", "es": "a motocross rider standing on the pegs, side view facing right, white and red helmet, grey and black suit, red boots"},
+    {"ref": "games/da-car/assets/images/cabeza-sheet0.png", "es": "the same motocross rider tumbling through the air, curled up, arms and legs spread"},
+    {"ref": "games/da-car/assets/images/particulaspolvo.png", "es": "a round puff of sandy ochre dust"},
+    {"ref": "games/da-car/assets/images/meta-sheet0.png", "es": "a rally checkpoint arch: two black poles holding a plain white banner at the top, blank banner"}
+  ]
+}

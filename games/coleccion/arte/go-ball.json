@@ -1,0 +1,14 @@
+{
+  "titulo": "Go Ball",
+  "tema": "bright sunny meadow puzzle with a football, grass boxes and wooden crates, side view, 2D cartoon",
+  "paleta": "white and black football, leaf green, light wood brown, lime-yellow gem, white",
+  "celdas": [
+    {"ref": "games/go-ball/docs/nivel1.png", "recorte": [247, 302, 44, 44], "es": "a classic black and white football (soccer ball), perfectly round"},
+    {"ref": "games/go-ball/docs/nivel1.png", "recorte": [526, 178, 70, 72], "es": "a glossy lime-yellow cube gem tilted on one corner, the level goal"},
+    {"ref": "games/go-ball/assets/texturas/caja1b.png", "es": "a square wooden crate made of vertical light-brown planks, front view, filling the whole square"},
+    {"ref": "games/go-ball/assets/texturas/flameC.png", "es": "a single flame silhouette, wide at the bottom and pointed at the top, solid pure white with no outline (the game tints it orange)"},
+    {"ref": "games/go-ball/assets/texturas/Grass.png", "es": "a small tuft of tall green grass blades"},
+    {"ref": "games/go-ball/docs/nivel2.png", "recorte": [292, 284, 72, 72], "es": "a rounded pale sandstone boulder"},
+    {"ref": "games/go-ball/assets/texturas/fairydust.png", "es": "a small four-pointed sparkle, solid pure white with no outline (the game tints it)"}
+  ]
+}

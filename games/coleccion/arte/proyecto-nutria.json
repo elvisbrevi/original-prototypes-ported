@@ -1,0 +1,18 @@
+{
+  "titulo": "Proyecto Nutria",
+  "tema": "a chubby cartoon coipo (Chilean river rodent) with a laser pistol fighting beaked rivals on mossy rock ledges in a sunny meadow",
+  "paleta": "golden ochre fur, bright yellow beak, silver pistol with brown grip, red laser, golden yellow crate, green leaf",
+  "celdas": [
+    {"ref": "games/proyecto-nutria/assets/Graficos/Personajes/coipo.png", "recorte": [210, 70, 70, 70], "es": "the coipo standing still on its hind legs, side view facing right"},
+    {"ref": "games/proyecto-nutria/assets/Graficos/Personajes/coipo.png", "recorte": [0, 0, 70, 70], "es": "the same coipo walking, side view facing right, one foot forward"},
+    {"ref": "games/proyecto-nutria/assets/Graficos/Personajes/coipo.png", "recorte": [140, 0, 70, 70], "es": "the same coipo walking, side view facing right, the other foot forward"},
+    {"ref": "games/proyecto-nutria/assets/Graficos/Personajes/coipo.png", "recorte": [70, 70, 70, 70], "es": "the same coipo jumping, body stretched upward, facing right"},
+    {"ref": "games/proyecto-nutria/assets/Graficos/Personajes/coipo.png", "recorte": [140, 70, 70, 70], "es": "the same coipo curled up into a round furry ball"},
+    {"ref": "games/proyecto-nutria/assets/Graficos/Personajes/pollo.png", "recorte": [0, 0, 70, 70], "es": "the rival: the same chubby rodent wearing a bright yellow chicken beak tied with a strap, walking, facing right"},
+    {"ref": "games/proyecto-nutria/assets/Graficos/Personajes/pollo.png", "recorte": [140, 0, 70, 70], "es": "the same beaked rival walking, the other foot forward, facing right"},
+    {"ref": "games/proyecto-nutria/assets/Graficos/Armas/pistola.png", "es": "a silver retro laser pistol with a brown grip, pointing right"},
+    {"ref": "games/proyecto-nutria/assets/Graficos/Armas/laser.png", "es": "a glowing red laser bolt, horizontal"},
+    {"ref": "games/proyecto-nutria/assets/Graficos/Items/caja.png", "es": "a golden yellow wooden crate with a pistol emblem"},
+    {"ref": "games/proyecto-nutria/assets/Graficos/Particulas/hoja.png", "es": "a small green leaf"}
+  ]
+}

@@ -113,7 +113,7 @@ fn dibujar_menu(lienzos: &[Lienzo], preferencias: &Preferencias, elegido: usize)
         lienzos[i].texto(ficha.titulo, vec2(r.center().x, r.y + r.h - 18.0), 16.0, WHITE);
         let record = preferencias.leer_entero(ficha.slug, 0);
         if record > 0 {
-            l.texto(&format!("★ {record}"), vec2(r.x + r.w - 26.0, r.y + 14.0), 14.0, WHITE);
+            l.texto(&format!("récord {record}"), vec2(r.x + r.w - 44.0, r.y + 14.0), 14.0, WHITE);
         }
     }
     let ficha = &LISTA[elegido];

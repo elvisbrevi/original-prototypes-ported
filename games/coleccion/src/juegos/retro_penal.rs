@@ -122,7 +122,12 @@ impl RetroPenal {
             Some(0.0) => (76.0, 40.0, 24.0),
             Some(_) => (110.0, 54.0, 10.0),
         };
-        let x = self.arquero_x + if self.tirada.is_none() { self.marca * 2.0 } else { 0.0 };
+        let x = self.arquero_x
+            + if self.tirada.is_none() {
+                self.marca * 2.0
+            } else {
+                0.0
+            };
         Rect::new(x - w / 2.0, ARQUERO_Y + dy - h / 2.0, w, h)
     }
 
@@ -177,7 +182,11 @@ impl Minijuego for RetroPenal {
                     self.vel = vec2(self.tiro.sin(), -self.tiro.cos()) * RAPIDEZ;
                     // El arquero se tira hacia donde iba su marca, o se agacha si estaba al medio.
                     self.arquero_x += self.marca * 2.0;
-                    self.tirada = Some(if self.marca.abs() < 3.0 { 0.0 } else { self.marca_sentido });
+                    self.tirada = Some(if self.marca.abs() < 3.0 {
+                        0.0
+                    } else {
+                        self.marca_sentido
+                    });
                 }
             }
         }
@@ -190,7 +199,10 @@ impl Minijuego for RetroPenal {
         let en_el_arco = (TRAVESANO..LINEA).contains(&self.pelota.y);
         if self.arquero().overlaps(&bola) {
             // Rebota hacia la cancha.
-            self.vel = vec2(self.vel.x * 0.4 + rand::gen_range(-200.0, 200.0), self.vel.y.abs() * 0.5);
+            self.vel = vec2(
+                self.vel.x * 0.4 + rand::gen_range(-200.0, 200.0),
+                self.vel.y.abs() * 0.5,
+            );
             self.fallo("¡ATAJÓ!");
         } else if en_el_arco && POSTES.iter().any(|x| (self.pelota.x - x).abs() < r + 4.0) {
             self.vel = vec2(-self.vel.x * 0.8, self.vel.y.abs() * 0.4);
@@ -214,7 +226,12 @@ impl Minijuego for RetroPenal {
             for col in 0..60 {
                 let n = (fila * 61 + col * 17) % publico.len();
                 let x = col as f32 * 16.0 + (fila % 2) as f32 * 8.0;
-                draw_circle(x, 8.0 + fila as f32 * 10.0, 4.0, Color::from_hex(publico[n]));
+                draw_circle(
+                    x,
+                    8.0 + fila as f32 * 10.0,
+                    4.0,
+                    Color::from_hex(publico[n]),
+                );
             }
         }
         draw_rectangle(0.0, 92.0, ANCHO, 26.0, Color::from_hex(0x101420));
@@ -222,7 +239,13 @@ impl Minijuego for RetroPenal {
         // La cancha.
         for k in 0..9 {
             let verde = if k % 2 == 0 { 0x5aa83c } else { 0x4f9a35 };
-            draw_rectangle(0.0, 132.0 + k as f32 * 46.0, ANCHO, 46.0, Color::from_hex(verde));
+            draw_rectangle(
+                0.0,
+                132.0 + k as f32 * 46.0,
+                ANCHO,
+                46.0,
+                Color::from_hex(verde),
+            );
         }
         let cal = Color::new(1.0, 1.0, 1.0, 0.75);
         draw_rectangle(0.0, LINEA - 2.0, ANCHO, 4.0, cal);
@@ -230,7 +253,13 @@ impl Minijuego for RetroPenal {
         draw_ellipse(PENAL.x, PENAL.y + 8.0, 8.0, 4.0, 0.0, cal);
         // El arco: la red con su cuadrícula y los tres palos.
         let [izq, der] = POSTES;
-        draw_rectangle(izq, TRAVESANO, der - izq, LINEA - TRAVESANO, Color::new(0.9, 0.93, 1.0, 0.25));
+        draw_rectangle(
+            izq,
+            TRAVESANO,
+            der - izq,
+            LINEA - TRAVESANO,
+            Color::new(0.9, 0.93, 1.0, 0.25),
+        );
         let hilo = Color::new(1.0, 1.0, 1.0, 0.35);
         for k in 1..20 {
             let x = izq + k as f32 * (der - izq) / 20.0;
@@ -241,8 +270,20 @@ impl Minijuego for RetroPenal {
             draw_line(izq, y, der, y, 1.0, hilo);
         }
         draw_rectangle(izq - 5.0, TRAVESANO - 5.0, der - izq + 10.0, 7.0, WHITE);
-        draw_rectangle(izq - 5.0, TRAVESANO - 5.0, 7.0, LINEA - TRAVESANO + 5.0, WHITE);
-        draw_rectangle(der - 2.0, TRAVESANO - 5.0, 7.0, LINEA - TRAVESANO + 5.0, WHITE);
+        draw_rectangle(
+            izq - 5.0,
+            TRAVESANO - 5.0,
+            7.0,
+            LINEA - TRAVESANO + 5.0,
+            WHITE,
+        );
+        draw_rectangle(
+            der - 2.0,
+            TRAVESANO - 5.0,
+            7.0,
+            LINEA - TRAVESANO + 5.0,
+            WHITE,
+        );
 
         let a = self.arquero();
         let espejo = self.tirada.is_some_and(|lado| lado < 0.0);
@@ -266,7 +307,14 @@ impl Minijuego for RetroPenal {
         };
         l.sprite(jugador, vec2(PENAL.x - 50.0, 400.0), 230.0);
         let r = self.radio();
-        l.sprite_ex(PELOTA, self.pelota, r * 2.5, self.pelota.y / 12.0, false, WHITE);
+        l.sprite_ex(
+            PELOTA,
+            self.pelota,
+            r * 2.5,
+            self.pelota.y / 12.0,
+            false,
+            WHITE,
+        );
 
         // La flecha violeta, solo mientras se apunta.
         if self.carrera.is_none() && self.resultado.is_none() {
@@ -292,8 +340,17 @@ impl Minijuego for RetroPenal {
         if let Some((gol, cartel, t)) = self.resultado {
             let tam = if gol { 150.0 } else { 64.0 } * (0.6 + t * 2.0).min(1.0);
             let centro = vec2(ANCHO / 2.0, ALTO / 2.0 - 10.0);
-            let color = if gol { Color::from_hex(0xf7e23b) } else { WHITE };
-            l.texto(cartel, centro + vec2(5.0, 5.0), tam, Color::from_hex(0x4a1fb8));
+            let color = if gol {
+                Color::from_hex(0xf7e23b)
+            } else {
+                WHITE
+            };
+            l.texto(
+                cartel,
+                centro + vec2(5.0, 5.0),
+                tam,
+                Color::from_hex(0x4a1fb8),
+            );
             l.texto(cartel, centro, tam, color);
         }
     }

@@ -197,7 +197,8 @@ impl Minijuego for ProyectoNutria {
         let quiere = e.derecha as i32 - e.izquierda as i32;
         if quiere != 0 {
             self.mira = quiere as f32;
-            self.vx = (self.vx + self.mira * ACELERACION * DT).clamp(-VELOCIDAD_MAXIMA, VELOCIDAD_MAXIMA);
+            self.vx =
+                (self.vx + self.mira * ACELERACION * DT).clamp(-VELOCIDAD_MAXIMA, VELOCIDAD_MAXIMA);
         } else {
             self.vx -= self.vx.signum() * (FRENO * DT).min(self.vx.abs());
         }
@@ -212,12 +213,20 @@ impl Minijuego for ProyectoNutria {
             // Hundido unos píxeles en la roca ya no la pisa: cae a la de abajo.
             self.pos.y += 4.0;
         }
-        let g = if (e.b || e.arriba) && self.vy < 0.0 { GRAVEDAD_SUBIENDO } else { GRAVEDAD };
+        let g = if (e.b || e.arriba) && self.vy < 0.0 {
+            GRAVEDAD_SUBIENDO
+        } else {
+            GRAVEDAD
+        };
         self.en_suelo = caer(&mut self.pos, &mut self.vy, g);
 
         if e.a_pulsado && self.balas > 0 {
             self.balas -= 1;
-            self.lasers.push(Laser { pos: self.pos + vec2(self.mira * 40.0, 4.0), vx: self.mira * 850.0, del_pollo: false });
+            self.lasers.push(Laser {
+                pos: self.pos + vec2(self.mira * 40.0, 4.0),
+                vx: self.mira * 850.0,
+                del_pollo: false,
+            });
         }
 
         match self.caja {
@@ -241,11 +250,19 @@ impl Minijuego for ProyectoNutria {
         self.proximo_pollo -= DT;
         let vivos = self.pollos.iter().filter(|p| p.golpe.is_none()).count();
         if self.proximo_pollo <= 0.0 && vivos < (3 + self.puntos as usize / 4).min(9) {
-            let x = if self.pos.x < ANCHO / 2.0 { rand::gen_range(ANCHO / 2.0, ANCHO - 60.0) } else { rand::gen_range(60.0, ANCHO / 2.0) };
+            let x = if self.pos.x < ANCHO / 2.0 {
+                rand::gen_range(ANCHO / 2.0, ANCHO - 60.0)
+            } else {
+                rand::gen_range(60.0, ANCHO / 2.0)
+            };
             let velocidad = (70.0 + 4.0 * n).min(230.0) * rand::gen_range(0.8, 1.2);
             self.pollos.push(Pollo {
                 pos: vec2(x, -40.0),
-                vx: if rand::gen_range(0, 2) == 0 { velocidad } else { -velocidad },
+                vx: if rand::gen_range(0, 2) == 0 {
+                    velocidad
+                } else {
+                    -velocidad
+                },
                 vy: 0.0,
                 armado: rand::gen_range(0.0, 1.0) < ((n - 5.0) * 0.04).clamp(0.0, 0.5),
                 recarga: 1.5,
@@ -270,7 +287,11 @@ impl Minijuego for ProyectoNutria {
                 p.pos.x = p.pos.x.clamp(CAJA.x, ANCHO - CAJA.x);
             }
             // De vez en cuando saltan (siempre el salto largo) para volver a subir a las rocas.
-            let g = if p.vy < 0.0 { GRAVEDAD_SUBIENDO } else { GRAVEDAD };
+            let g = if p.vy < 0.0 {
+                GRAVEDAD_SUBIENDO
+            } else {
+                GRAVEDAD
+            };
             if caer(&mut p.pos, &mut p.vy, g) && rand::gen_range(0.0, 1.0) < 0.6 * DT {
                 p.vy = -SALTO;
             }
@@ -279,7 +300,11 @@ impl Minijuego for ProyectoNutria {
             if p.armado && p.recarga <= 0.0 && (p.pos.y - self.pos.y).abs() < 30.0 {
                 let dir = (self.pos.x - p.pos.x).signum();
                 p.vx = p.vx.abs() * dir;
-                self.lasers.push(Laser { pos: p.pos + vec2(dir * 40.0, 4.0), vx: dir * 420.0, del_pollo: true });
+                self.lasers.push(Laser {
+                    pos: p.pos + vec2(dir * 40.0, 4.0),
+                    vx: dir * 420.0,
+                    del_pollo: true,
+                });
                 p.recarga = 2.5;
             }
             herido |= vulnerable && caja(p.pos).overlaps(&coipo);
@@ -295,7 +320,10 @@ impl Minijuego for ProyectoNutria {
                     herido = true;
                     return false;
                 }
-            } else if let Some(p) = pollos.iter_mut().find(|p| p.golpe.is_none() && caja(p.pos).overlaps(&rayo)) {
+            } else if let Some(p) = pollos
+                .iter_mut()
+                .find(|p| p.golpe.is_none() && caja(p.pos).overlaps(&rayo))
+            {
                 p.golpe = Some(0.0);
                 p.vy = -520.0;
                 p.vx = l.vx.signum() * 150.0;
@@ -319,43 +347,90 @@ impl Minijuego for ProyectoNutria {
                 draw_circle(x + dx, y, r, Color::new(1.0, 1.0, 1.0, 0.85));
             }
         }
-        draw_triangle(vec2(-80.0, 460.0), vec2(220.0, 230.0), vec2(520.0, 460.0), Color::from_hex(0x2c4fa0));
-        draw_triangle(vec2(400.0, 460.0), vec2(720.0, 270.0), vec2(1040.0, 460.0), Color::from_hex(0x3a62b8));
+        draw_triangle(
+            vec2(-80.0, 460.0),
+            vec2(220.0, 230.0),
+            vec2(520.0, 460.0),
+            Color::from_hex(0x2c4fa0),
+        );
+        draw_triangle(
+            vec2(400.0, 460.0),
+            vec2(720.0, 270.0),
+            vec2(1040.0, 460.0),
+            Color::from_hex(0x3a62b8),
+        );
         draw_rectangle(0.0, 430.0, ANCHO, ALTO - 430.0, Color::from_hex(0xc9d84a));
         for k in 0..6 {
             let t = self.tiempo + k as f32 * 3.7;
-            let p = vec2((k as f32 * 173.0 + t * 45.0) % 1000.0 - 20.0, (k as f32 * 97.0 + t * 28.0) % 600.0 - 30.0);
+            let p = vec2(
+                (k as f32 * 173.0 + t * 45.0) % 1000.0 - 20.0,
+                (k as f32 * 97.0 + t * 28.0) % 600.0 - 30.0,
+            );
             l.sprite_ex(HOJA, p, 22.0, t * 2.0, k % 2 == 0, WHITE);
         }
 
         // Rocas planas: gris pardo con piedras más claras y musgo encima.
-        for r in ROCAS.iter().chain([&Rect::new(0.0, SUELO, ANCHO, ALTO - SUELO)]) {
+        for r in ROCAS
+            .iter()
+            .chain([&Rect::new(0.0, SUELO, ANCHO, ALTO - SUELO)])
+        {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::from_hex(0x4f483d));
             for i in 0..(r.w / 30.0) as i32 {
                 let x = r.x + 15.0 + i as f32 * 30.0;
-                draw_circle(x, r.y + 15.0 + (i % 2) as f32 * 4.0, 9.0, Color::from_hex(0x857b68));
+                draw_circle(
+                    x,
+                    r.y + 15.0 + (i % 2) as f32 * 4.0,
+                    9.0,
+                    Color::from_hex(0x857b68),
+                );
             }
             draw_rectangle(r.x, r.y, r.w, 5.0, Color::from_hex(0x6c9a2e));
         }
 
         if let Some(c) = self.caja {
-            l.sprite(CAJA_ARMAS, c + vec2(0.0, (self.tiempo * 4.0).sin() * 2.0), 40.0);
+            l.sprite(
+                CAJA_ARMAS,
+                c + vec2(0.0, (self.tiempo * 4.0).sin() * 2.0),
+                40.0,
+            );
         }
         for p in &self.pollos {
             let espejo = p.vx < 0.0;
             if let Some(t) = p.golpe {
-                l.sprite_ex(POLLO_A, p.pos, 72.0, t * 12.0, espejo, Color::new(1.0, 0.3, 0.3, 1.0));
+                l.sprite_ex(
+                    POLLO_A,
+                    p.pos,
+                    72.0,
+                    t * 12.0,
+                    espejo,
+                    Color::new(1.0, 0.3, 0.3, 1.0),
+                );
                 continue;
             }
-            let paso = if (self.tiempo * 8.0 + p.pos.x * 0.01) as i32 % 2 == 0 { POLLO_A } else { POLLO_B };
+            let paso = if (self.tiempo * 8.0 + p.pos.x * 0.01) as i32 % 2 == 0 {
+                POLLO_A
+            } else {
+                POLLO_B
+            };
             l.sprite_ex(paso, p.pos - vec2(0.0, 4.0), 72.0, 0.0, espejo, TINTE_POLLO);
             if p.armado {
                 let dir = if espejo { -1.0 } else { 1.0 };
-                l.sprite_ex(PISTOLA, p.pos + vec2(dir * 26.0, 8.0), 34.0, 0.0, espejo, WHITE);
+                l.sprite_ex(
+                    PISTOLA,
+                    p.pos + vec2(dir * 26.0, 8.0),
+                    34.0,
+                    0.0,
+                    espejo,
+                    WHITE,
+                );
             }
         }
         for laser in &self.lasers {
-            let color = if laser.del_pollo { Color::new(1.0, 1.0, 0.4, 1.0) } else { WHITE };
+            let color = if laser.del_pollo {
+                Color::new(1.0, 1.0, 0.4, 1.0)
+            } else {
+                WHITE
+            };
             l.sprite_ex(LASER, laser.pos, 44.0, 0.0, laser.vx < 0.0, color);
         }
 
@@ -363,23 +438,48 @@ impl Minijuego for ProyectoNutria {
         let espejo = self.mira < 0.0;
         let parpadea = self.invulnerable > 0.0 && (self.tiempo * 14.0) as i32 % 2 == 0;
         match self.muerto {
-            Some(t) => l.sprite_ex(BOLA, centro, 72.0, t * 10.0, espejo, Color::new(1.0, 0.3, 0.3, 1.0)),
+            Some(t) => l.sprite_ex(
+                BOLA,
+                centro,
+                72.0,
+                t * 10.0,
+                espejo,
+                Color::new(1.0, 0.3, 0.3, 1.0),
+            ),
             // Recién golpeado sale despedido hecho una bola, girando y en rojo.
             None if self.invulnerable > INVULNERABLE - 0.5 => {
-                l.sprite_ex(BOLA, centro, 72.0, self.tiempo * 12.0 * self.mira, espejo, Color::new(1.0, 0.3, 0.3, 1.0));
+                l.sprite_ex(
+                    BOLA,
+                    centro,
+                    72.0,
+                    self.tiempo * 12.0 * self.mira,
+                    espejo,
+                    Color::new(1.0, 0.3, 0.3, 1.0),
+                );
             }
             None if parpadea => {}
             None => {
                 let cuadro = if !self.en_suelo {
                     SALTA
                 } else if self.vx.abs() > 30.0 {
-                    if (self.tiempo * 10.0) as i32 % 2 == 0 { CORRE_A } else { CORRE_B }
+                    if (self.tiempo * 10.0) as i32 % 2 == 0 {
+                        CORRE_A
+                    } else {
+                        CORRE_B
+                    }
                 } else {
                     PARADO
                 };
                 l.sprite_ex(cuadro, centro, 72.0, 0.0, espejo, WHITE);
                 if self.balas > 0 {
-                    l.sprite_ex(PISTOLA, self.pos + vec2(self.mira * 26.0, 8.0), 34.0, 0.0, espejo, WHITE);
+                    l.sprite_ex(
+                        PISTOLA,
+                        self.pos + vec2(self.mira * 26.0, 8.0),
+                        34.0,
+                        0.0,
+                        espejo,
+                        WHITE,
+                    );
                 }
             }
         }
@@ -387,11 +487,26 @@ impl Minijuego for ProyectoNutria {
         // Vidas en la barra roja del original y balas con la pistola, arriba en las esquinas.
         draw_rectangle(20.0, 18.0, 156.0, 22.0, Color::new(0.0, 0.0, 0.0, 0.4));
         for i in 0..self.vidas {
-            draw_rectangle(24.0 + i as f32 * 50.0, 22.0, 48.0, 14.0, Color::from_hex(0xe02020));
+            draw_rectangle(
+                24.0 + i as f32 * 50.0,
+                22.0,
+                48.0,
+                14.0,
+                Color::from_hex(0xe02020),
+            );
         }
         l.sprite(PISTOLA, vec2(ANCHO - 90.0, 30.0), 40.0);
-        let color = if self.balas == 0 && (self.tiempo * 4.0) as i32 % 2 == 0 { RED } else { WHITE };
-        l.texto(&self.balas.to_string(), vec2(ANCHO - 46.0, 30.0), 28.0, color);
+        let color = if self.balas == 0 && (self.tiempo * 4.0) as i32 % 2 == 0 {
+            RED
+        } else {
+            WHITE
+        };
+        l.texto(
+            &self.balas.to_string(),
+            vec2(ANCHO - 46.0, 30.0),
+            28.0,
+            color,
+        );
     }
 
     fn puntos(&self) -> u32 {

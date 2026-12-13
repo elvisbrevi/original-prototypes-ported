@@ -95,15 +95,29 @@ impl MeaningOfChristmas {
     /// Un regalo nuevo en una columna al azar, sobre la pantalla y sobre los de su columna.
     fn colocar(&self) -> Regalo {
         let x = (rand::gen_range(0, COLUMNAS) as f32 + 0.5) * ANCHO_COLUMNA;
-        let arriba = self.regalos.iter().filter(|r| r.pos.x == x).fold(0.0, |y, r| r.pos.y.min(y));
+        let arriba = self
+            .regalos
+            .iter()
+            .filter(|r| r.pos.x == x)
+            .fold(0.0, |y, r| r.pos.y.min(y));
         let y = arriba - LADO * (1.1 + rand::gen_range(0, 3) as f32);
-        Regalo { pos: vec2(x, y), tipo: rand::gen_range(0, 3), quemado: false, elegido: false }
+        Regalo {
+            pos: vec2(x, y),
+            tipo: rand::gen_range(0, 3),
+            quemado: false,
+            elegido: false,
+        }
     }
 
     /// Un toque en `p`, como Regalo.actualizar del original.
     fn tocar(&mut self, p: Vec2) {
-        let caja = |r: &Regalo| Rect::new(r.pos.x - MEDIO, r.pos.y - MEDIO, MEDIO * 2.0, MEDIO * 2.0);
-        let Some(i) = self.regalos.iter().position(|r| !r.quemado && caja(r).contains(p)) else {
+        let caja =
+            |r: &Regalo| Rect::new(r.pos.x - MEDIO, r.pos.y - MEDIO, MEDIO * 2.0, MEDIO * 2.0);
+        let Some(i) = self
+            .regalos
+            .iter()
+            .position(|r| !r.quemado && caja(r).contains(p))
+        else {
             return;
         };
         match self.franja {
@@ -153,7 +167,11 @@ impl Minijuego for MeaningOfChristmas {
         if e.a_pulsado || e.b_pulsado {
             self.teclado = true;
             let x = (self.columna as f32 + 0.5) * ANCHO_COLUMNA;
-            let bajo = self.regalos.iter().filter(|r| r.pos.x == x && !r.quemado && r.pos.y > 0.0).map(|r| r.pos.y);
+            let bajo = self
+                .regalos
+                .iter()
+                .filter(|r| r.pos.x == x && !r.quemado && r.pos.y > 0.0)
+                .map(|r| r.pos.y);
             toque = self.franja.or(bajo.reduce(f32::max)).map(|y| vec2(x, y));
         }
         if let Some(p) = toque {
@@ -180,7 +198,8 @@ impl Minijuego for MeaningOfChristmas {
             self.franja = None;
         }
         self.puntos += 25 * quemados;
-        self.dinero = (self.dinero + 26.0 * quemados as f32 - 16.0 * perdidos as f32).min(ALTO - 12.0);
+        self.dinero =
+            (self.dinero + 26.0 * quemados as f32 - 16.0 * perdidos as f32).min(ALTO - 12.0);
         let cuantos = (6 + self.puntos / 200).min(18) as usize;
         while self.regalos.len() < cuantos {
             let r = self.colocar();
@@ -194,7 +213,9 @@ impl Minijuego for MeaningOfChristmas {
     fn dibujar(&self, l: &Lienzo) {
         // Cielo de noche en franjas, del negro al azul, con estrellas que titilan.
         for k in 0..18 {
-            let c = Color::from_hex(0x07070f).to_vec().lerp(Color::from_hex(0x4c62c8).to_vec(), k as f32 / 17.0);
+            let c = Color::from_hex(0x07070f)
+                .to_vec()
+                .lerp(Color::from_hex(0x4c62c8).to_vec(), k as f32 / 17.0);
             draw_rectangle(0.0, k as f32 * 30.0, ANCHO, 31.0, Color::from_vec(c));
         }
         for k in 0..40u32 {
@@ -208,24 +229,50 @@ impl Minijuego for MeaningOfChristmas {
             let x = self.columna as f32 * ANCHO_COLUMNA;
             draw_rectangle(x, 0.0, ANCHO_COLUMNA, ALTO, Color::new(1.0, 1.0, 1.0, 0.07));
             let m = x + ANCHO_COLUMNA / 2.0;
-            draw_triangle(vec2(m - 12.0, 52.0), vec2(m + 12.0, 52.0), vec2(m, 66.0), Color::new(1.0, 1.0, 1.0, 0.6));
+            draw_triangle(
+                vec2(m - 12.0, 52.0),
+                vec2(m + 12.0, 52.0),
+                vec2(m, 66.0),
+                Color::new(1.0, 1.0, 1.0, 0.6),
+            );
         }
 
         if let Some(y) = self.franja {
-            draw_rectangle(0.0, y - FRANJA, ANCHO, FRANJA * 2.0, Color::new(1.0, 0.45, 0.0, 0.18));
+            draw_rectangle(
+                0.0,
+                y - FRANJA,
+                ANCHO,
+                FRANJA * 2.0,
+                Color::new(1.0, 0.45, 0.0, 0.18),
+            );
             for k in 0..16 {
                 let cuadro = FUEGO + ((self.tiempo * 12.0) as usize + k) % 4;
                 l.sprite(cuadro, vec2(k as f32 * 64.0, y), 70.0);
             }
         }
         for r in &self.regalos {
-            let temblor = if r.elegido { vec2((self.tiempo * 50.0).sin() * 2.0, 0.0) } else { Vec2::ZERO };
-            let color = if r.quemado { Color::new(1.0, 0.3, 0.25, 1.0) } else { WHITE };
+            let temblor = if r.elegido {
+                vec2((self.tiempo * 50.0).sin() * 2.0, 0.0)
+            } else {
+                Vec2::ZERO
+            };
+            let color = if r.quemado {
+                Color::new(1.0, 0.3, 0.25, 1.0)
+            } else {
+                WHITE
+            };
             l.sprite_ex(REGALO + r.tipo, r.pos + temblor, LADO, 0.0, false, color);
         }
         for (p, t) in &self.llamas {
             let c = Color::new(1.0, 1.0, 1.0, 1.0 - t / 0.5);
-            l.sprite_ex(FUEGO + (t * 16.0) as usize % 4, *p, 70.0 + t * 120.0, 0.0, false, c);
+            l.sprite_ex(
+                FUEGO + (t * 16.0) as usize % 4,
+                *p,
+                70.0 + t * 120.0,
+                0.0,
+                false,
+                c,
+            );
         }
 
         // La montaña de dinero: un relleno verde con la cima abollada y billetes, monedas y algún
@@ -249,7 +296,14 @@ impl Minijuego for MeaningOfChristmas {
                     1..=4 => MONEDAS,
                     _ => BILLETES,
                 };
-                l.sprite_ex(celda, vec2(x, y), 68.0, (azar as f32 - 48.0) * 0.02, azar % 2 == 0, WHITE);
+                l.sprite_ex(
+                    celda,
+                    vec2(x, y),
+                    68.0,
+                    (azar as f32 - 48.0) * 0.02,
+                    azar % 2 == 0,
+                    WHITE,
+                );
             }
         }
         for k in 0..24 {
@@ -272,13 +326,23 @@ mod pruebas {
     use super::*;
 
     fn regalo(x: f32, y: f32) -> Regalo {
-        Regalo { pos: vec2(x, y), tipo: 0, quemado: false, elegido: false }
+        Regalo {
+            pos: vec2(x, y),
+            tipo: 0,
+            quemado: false,
+            elegido: false,
+        }
     }
 
     #[test]
     fn tres_a_la_misma_altura_se_queman_y_uno_fuera_apaga_la_franja() {
         let mut j = MeaningOfChristmas::nuevo();
-        j.regalos = vec![regalo(60.0, 200.0), regalo(300.0, 215.0), regalo(540.0, 400.0), regalo(780.0, 190.0)];
+        j.regalos = vec![
+            regalo(60.0, 200.0),
+            regalo(300.0, 215.0),
+            regalo(540.0, 400.0),
+            regalo(780.0, 190.0),
+        ];
         j.tocar(vec2(60.0, 200.0));
         assert_eq!(j.franja, Some(200.0));
         j.tocar(vec2(540.0, 400.0));

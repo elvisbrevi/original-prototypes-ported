@@ -86,7 +86,15 @@ impl Lienzo {
     }
 
     /// Como [`Lienzo::sprite`], girado `giro` radianes, en espejo horizontal y teñido de `color`.
-    pub fn sprite_ex(&self, i: usize, centro: Vec2, lado: f32, giro: f32, espejo: bool, color: Color) {
+    pub fn sprite_ex(
+        &self,
+        i: usize,
+        centro: Vec2,
+        lado: f32,
+        giro: f32,
+        espejo: bool,
+        color: Color,
+    ) {
         let c = Self::CELDA;
         draw_texture_ex(
             &self.atlas,
@@ -120,4 +128,3 @@ impl Lienzo {
         );
     }
 }
-

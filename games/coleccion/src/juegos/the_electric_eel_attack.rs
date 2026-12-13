@@ -19,7 +19,16 @@ pub const FICHA: Ficha = Ficha {
     color: Color::new(0.2, 0.45, 0.75, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Horizontal,
-        botones: &[Boton { letra: "B", etiqueta: "SALTO" }, Boton { letra: "A", etiqueta: "DISPARO" }],
+        botones: &[
+            Boton {
+                letra: "B",
+                etiqueta: "SALTO",
+            },
+            Boton {
+                letra: "A",
+                etiqueta: "DISPARO",
+            },
+        ],
         start: Some("MENÚ"),
         zonas: &[],
     },
@@ -72,7 +81,11 @@ struct Anguila {
 
 /// Los hunters se electrifican al final de cada ciclo; los kamikazes, mientras suben.
 fn electrica(a: &Anguila, ciclo: f32) -> bool {
-    if a.kamikaze { a.vel.y < 0.0 } else { (a.t - APARECE).rem_euclid(ciclo) > ciclo - 0.9 }
+    if a.kamikaze {
+        a.vel.y < 0.0
+    } else {
+        (a.t - APARECE).rem_euclid(ciclo) > ciclo - 0.9
+    }
 }
 
 pub struct ElectricEel {
@@ -155,7 +168,11 @@ impl ElectricEel {
         let mut lugar = (Vec2::ZERO, (0.0, 0.0));
         for _ in 0..12 {
             let i = rand::gen_range(0, self.plataformas.len() + 3);
-            let r = self.plataformas.get(i).copied().unwrap_or(Rect::new(0.0, SUELO, ANCHO, 60.0));
+            let r = self
+                .plataformas
+                .get(i)
+                .copied()
+                .unwrap_or(Rect::new(0.0, SUELO, ANCHO, 60.0));
             let tramo = (r.x + 30.0, r.right() - 30.0);
             lugar = (vec2(rand::gen_range(tramo.0, tramo.1), r.y), tramo);
             if lugar.0.distance(self.heroe) > 260.0 {
@@ -177,18 +194,42 @@ impl ElectricEel {
 
     fn soltar_anguila(&mut self) {
         let o = self.dificultad();
-        let hunters = self.anguilas.iter().filter(|a| !a.kamikaze && !a.muerta).count();
-        let kamikaze = hunters >= (2 + o as usize).min(8) || rand::gen_range(0.0, 1.0) < (0.2 + 0.05 * o).min(0.5);
+        let hunters = self
+            .anguilas
+            .iter()
+            .filter(|a| !a.kamikaze && !a.muerta)
+            .count();
+        let kamikaze = hunters >= (2 + o as usize).min(8)
+            || rand::gen_range(0.0, 1.0) < (0.2 + 0.05 * o).min(0.5);
         let anguila = if kamikaze {
             // Salta cerca de Yerko y llega más o menos a su altura.
             let x = (self.heroe.x + rand::gen_range(-110.0, 110.0)).clamp(40.0, ANCHO - 40.0);
             let cima = rand::gen_range(PISOS[2] - 40.0, SUELO - 60.0);
             let v = (2.0 * GRAVEDAD_KAMIKAZE * (ALTO + 40.0 - cima)).sqrt();
-            Anguila { pos: vec2(x, ALTO + 40.0), vel: vec2(0.0, -v), kamikaze, tramo: (x, x), t: 0.0, muerta: false }
+            Anguila {
+                pos: vec2(x, ALTO + 40.0),
+                vel: vec2(0.0, -v),
+                kamikaze,
+                tramo: (x, x),
+                t: 0.0,
+                muerta: false,
+            }
         } else {
             let (p, tramo) = self.lugar();
-            let v = (70.0 + 14.0 * o).min(220.0) * if rand::gen_range(0, 2) == 0 { -1.0 } else { 1.0 };
-            Anguila { pos: p - vec2(0.0, CAJA_HUNTER.y), vel: vec2(v, 0.0), kamikaze, tramo, t: 0.0, muerta: false }
+            let v = (70.0 + 14.0 * o).min(220.0)
+                * if rand::gen_range(0, 2) == 0 {
+                    -1.0
+                } else {
+                    1.0
+                };
+            Anguila {
+                pos: p - vec2(0.0, CAJA_HUNTER.y),
+                vel: vec2(v, 0.0),
+                kamikaze,
+                tramo,
+                t: 0.0,
+                muerta: false,
+            }
         };
         self.anguilas.push(anguila);
         self.reloj_anguila = (2.4 - 0.2 * o).max(0.7) + rand::gen_range(0.0, 0.6);
@@ -203,7 +244,8 @@ impl Minijuego for ElectricEel {
             a.vel.y += GRAVEDAD * DT;
             a.pos += a.vel * DT;
         }
-        self.anguilas.retain(|a| a.pos.y < ALTO + 80.0 || a.vel.y < 0.0);
+        self.anguilas
+            .retain(|a| a.pos.y < ALTO + 80.0 || a.vel.y < 0.0);
         if let Some(t) = &mut self.muerto {
             *t += DT;
             // Primero queda electrocutado en el aire y después cae fuera de la pantalla.
@@ -233,7 +275,9 @@ impl Minijuego for ElectricEel {
             let piso = self
                 .plataformas
                 .iter()
-                .filter(|r| x + CAJA.x > r.x && x - CAJA.x < r.right() && pies <= r.y + 0.5 && nuevos >= r.y)
+                .filter(|r| {
+                    x + CAJA.x > r.x && x - CAJA.x < r.right() && pies <= r.y + 0.5 && nuevos >= r.y
+                })
                 .fold(SUELO, |piso, r| piso.min(r.y));
             if nuevos >= piso {
                 self.heroe.y = piso - CAJA.y;
@@ -250,7 +294,8 @@ impl Minijuego for ElectricEel {
         for (p, d) in &mut self.balas {
             p.x += *d * BALA * DT;
         }
-        self.balas.retain(|(p, _)| p.x > -20.0 && p.x < ANCHO + 20.0);
+        self.balas
+            .retain(|(p, _)| p.x > -20.0 && p.x < ANCHO + 20.0);
 
         let heroe = self.heroe;
         self.reloj_pila -= DT;
@@ -279,7 +324,12 @@ impl Minijuego for ElectricEel {
             self.soltar_anguila();
         }
         let ciclo = self.ciclo();
-        let caja = Rect::new(heroe.x - CAJA.x, heroe.y - CAJA.y, CAJA.x * 2.0, CAJA.y * 2.0);
+        let caja = Rect::new(
+            heroe.x - CAJA.x,
+            heroe.y - CAJA.y,
+            CAJA.x * 2.0,
+            CAJA.y * 2.0,
+        );
         let mut muere = false;
         for a in self.anguilas.iter_mut().filter(|a| !a.muerta) {
             a.t += DT;
@@ -288,15 +338,22 @@ impl Minijuego for ElectricEel {
             }
             if a.kamikaze {
                 a.vel.y += GRAVEDAD_KAMIKAZE * DT;
-            } else if (a.pos.x < a.tramo.0 && a.vel.x < 0.0) || (a.pos.x > a.tramo.1 && a.vel.x > 0.0) {
+            } else if (a.pos.x < a.tramo.0 && a.vel.x < 0.0)
+                || (a.pos.x > a.tramo.1 && a.vel.x > 0.0)
+            {
                 a.vel.x = -a.vel.x;
             }
             a.pos += a.vel * DT;
 
-            let c = if a.kamikaze { CAJA_KAMIKAZE } else { CAJA_HUNTER };
+            let c = if a.kamikaze {
+                CAJA_KAMIKAZE
+            } else {
+                CAJA_HUNTER
+            };
             let r = Rect::new(a.pos.x - c.x, a.pos.y - c.y, c.x * 2.0, c.y * 2.0);
             let bala = self.balas.iter().position(|(p, _)| r.contains(*p));
-            let pisada = r.overlaps(&caja) && !electrica(a, ciclo) && self.vy > 0.0 && heroe.y < r.y;
+            let pisada =
+                r.overlaps(&caja) && !electrica(a, ciclo) && self.vy > 0.0 && heroe.y < r.y;
             if let Some(i) = bala {
                 self.balas.swap_remove(i);
             } else if pisada {
@@ -321,8 +378,18 @@ impl Minijuego for ElectricEel {
             let x = k as f32 * 190.0 - 20.0;
             let h = 140.0 + ((k * 3) % 5) as f32 * 28.0;
             let cima = vec2(x, SUELO - h);
-            draw_triangle(vec2(x - 140.0, SUELO), vec2(x + 140.0, SUELO), cima, Color::from_hex(0x9c6b3c));
-            draw_triangle(vec2(x - 35.0, SUELO - h * 0.75), vec2(x + 35.0, SUELO - h * 0.75), cima, WHITE);
+            draw_triangle(
+                vec2(x - 140.0, SUELO),
+                vec2(x + 140.0, SUELO),
+                cima,
+                Color::from_hex(0x9c6b3c),
+            );
+            draw_triangle(
+                vec2(x - 35.0, SUELO - h * 0.75),
+                vec2(x + 35.0, SUELO - h * 0.75),
+                cima,
+                WHITE,
+            );
         }
         for k in 0..3 {
             let x = (k as f32 * 380.0 + self.tiempo * 14.0) % (ANCHO + 300.0) - 150.0;
@@ -359,7 +426,12 @@ impl Minijuego for ElectricEel {
             l.sprite(PILA, p + vec2(0.0, vaiven), 44.0);
         }
         if let Some(v) = self.vortice {
-            draw_circle(v.x, v.y, 46.0 + vaiven * 2.0, Color::new(1.0, 1.0, 1.0, 0.25));
+            draw_circle(
+                v.x,
+                v.y,
+                46.0 + vaiven * 2.0,
+                Color::new(1.0, 1.0, 1.0, 0.25),
+            );
             l.sprite_ex(VORTICE, v, 84.0, self.tiempo * 3.0, false, WHITE);
         }
 
@@ -385,7 +457,11 @@ impl Minijuego for ElectricEel {
             let tinte = if a.muerta { GRAY } else { WHITE };
             if a.kamikaze {
                 let celda = if brilla { KAMIKAZE_ELECTRICO } else { KAMIKAZE };
-                let giro = if a.vel.y > 0.0 || a.muerta { std::f32::consts::PI } else { 0.0 };
+                let giro = if a.vel.y > 0.0 || a.muerta {
+                    std::f32::consts::PI
+                } else {
+                    0.0
+                };
                 l.sprite_ex(celda, a.pos, 72.0, giro, false, tinte);
             } else {
                 let celda = match brilla {
@@ -394,18 +470,47 @@ impl Minijuego for ElectricEel {
                     false => HUNTER_B,
                 };
                 let giro = if a.muerta { std::f32::consts::PI } else { 0.0 };
-                l.sprite_ex(celda, a.pos - vec2(0.0, 4.0), 68.0, giro, a.vel.x > 0.0, tinte);
+                l.sprite_ex(
+                    celda,
+                    a.pos - vec2(0.0, 4.0),
+                    68.0,
+                    giro,
+                    a.vel.x > 0.0,
+                    tinte,
+                );
             }
         }
         for (p, d) in &self.balas {
             draw_rectangle(p.x - 8.0, p.y - 2.0, 16.0, 4.0, Color::from_hex(0xffe14a));
-            draw_rectangle(p.x + 4.0 * d - 2.0, p.y - 2.0, 4.0, 4.0, Color::from_hex(0xff4a2a));
+            draw_rectangle(
+                p.x + 4.0 * d - 2.0,
+                p.y - 2.0,
+                4.0,
+                4.0,
+                Color::from_hex(0xff4a2a),
+            );
         }
 
         let (celda, color, temblor) = match self.muerto {
-            Some(t) => (ELECTROCUTADO, if chispa { YELLOW } else { WHITE }, if t < 0.5 { (self.tiempo * 90.0).sin() * 3.0 } else { 0.0 }),
+            Some(t) => (
+                ELECTROCUTADO,
+                if chispa { YELLOW } else { WHITE },
+                if t < 0.5 {
+                    (self.tiempo * 90.0).sin() * 3.0
+                } else {
+                    0.0
+                },
+            ),
             None if !self.en_suelo => (SALTA, WHITE, 0.0),
-            None if self.camina => (if (self.tiempo * 10.0) as i32 % 2 == 0 { CORRE_A } else { CORRE_B }, WHITE, 0.0),
+            None if self.camina => (
+                if (self.tiempo * 10.0) as i32 % 2 == 0 {
+                    CORRE_A
+                } else {
+                    CORRE_B
+                },
+                WHITE,
+                0.0,
+            ),
             None => (QUIETO, WHITE, 0.0),
         };
         // Cerca de un borde se ve también del otro lado.
@@ -415,7 +520,13 @@ impl Minijuego for ElectricEel {
         }
 
         if self.destello < 0.5 {
-            draw_rectangle(0.0, 0.0, ANCHO, ALTO, Color::new(1.0, 1.0, 1.0, 1.0 - self.destello * 2.0));
+            draw_rectangle(
+                0.0,
+                0.0,
+                ANCHO,
+                ALTO,
+                Color::new(1.0, 1.0, 1.0, 1.0 - self.destello * 2.0),
+            );
         }
         if self.muerto.is_some() {
             draw_rectangle(0.0, 0.0, ANCHO, ALTO, Color::new(0.15, 0.0, 0.35, 0.35));
@@ -424,15 +535,35 @@ impl Minijuego for ElectricEel {
         draw_rectangle(0.0, 0.0, ANCHO, 50.0, Color::new(0.16, 0.2, 0.26, 0.85));
         let juntados = 3 - self.mapas.len();
         for i in 0..3 {
-            let color = if i < juntados { WHITE } else { Color::new(0.0, 0.0, 0.0, 0.4) };
-            l.sprite_ex(MAPA, vec2(34.0 + i as f32 * 42.0, 25.0), 36.0, 0.0, false, color);
+            let color = if i < juntados {
+                WHITE
+            } else {
+                Color::new(0.0, 0.0, 0.0, 0.4)
+            };
+            l.sprite_ex(
+                MAPA,
+                vec2(34.0 + i as f32 * 42.0, 25.0),
+                36.0,
+                0.0,
+                false,
+                color,
+            );
         }
-        l.texto(&format!("oleada {}", self.oleada), vec2(250.0, 25.0), 22.0, Color::from_hex(0xff8a5c));
+        l.texto(
+            &format!("oleada {}", self.oleada),
+            vec2(250.0, 25.0),
+            22.0,
+            Color::from_hex(0xff8a5c),
+        );
         l.sprite(PILA, vec2(ANCHO - 262.0, 25.0), 34.0);
         for i in 0..10 {
             let x = ANCHO - 240.0 + i as f32 * 22.0;
             let lleno = self.energia / 10 > i;
-            let color = if lleno { Color::from_hex(0x4ce06a) } else { Color::new(1.0, 1.0, 1.0, 0.15) };
+            let color = if lleno {
+                Color::from_hex(0x4ce06a)
+            } else {
+                Color::new(1.0, 1.0, 1.0, 0.15)
+            };
             draw_rectangle(x, 14.0, 18.0, 22.0, color);
         }
     }
@@ -455,7 +586,14 @@ mod pruebas {
         let mut j = ElectricEel::nuevo();
         j.reloj_anguila = 99.0;
         let pos = vec2(j.heroe.x, SUELO - CAJA_HUNTER.y);
-        j.anguilas.push(Anguila { pos, vel: Vec2::ZERO, kamikaze: false, tramo: (0.0, ANCHO), t: APARECE, muerta: false });
+        j.anguilas.push(Anguila {
+            pos,
+            vel: Vec2::ZERO,
+            kamikaze: false,
+            tramo: (0.0, ANCHO),
+            t: APARECE,
+            muerta: false,
+        });
         j.heroe.y = pos.y - CAJA_HUNTER.y - CAJA.y - 2.0;
         j.vy = 300.0;
         j.paso(&Entrada::default());

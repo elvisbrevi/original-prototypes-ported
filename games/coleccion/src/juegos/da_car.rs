@@ -18,7 +18,10 @@ pub const FICHA: Ficha = Ficha {
     color: Color::new(0.78, 0.5, 0.18, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Horizontal,
-        botones: &[Boton { letra: "B", etiqueta: "GAS" }],
+        botones: &[Boton {
+            letra: "B",
+            etiqueta: "GAS",
+        }],
         start: Some("MENÚ"),
         zonas: &[],
     },
@@ -93,7 +96,10 @@ impl DaCar {
             piloto: (Vec2::ZERO, Vec2::ZERO),
             polvo: Vec::new(),
         };
-        for (i, x) in [INICIO - EJE / 2.0, INICIO + EJE / 2.0].into_iter().enumerate() {
+        for (i, x) in [INICIO - EJE / 2.0, INICIO + EJE / 2.0]
+            .into_iter()
+            .enumerate()
+        {
             juego.ruedas[i] = vec2(x, juego.altura(x) - R);
         }
         juego.antes = juego.ruedas;
@@ -127,7 +133,11 @@ impl DaCar {
     fn cuerpo(&self) -> (Vec2, Vec2, Vec2) {
         let eje = (self.ruedas[1] - self.ruedas[0]).normalize();
         let arriba = vec2(eje.y, -eje.x);
-        ((self.ruedas[0] + self.ruedas[1]) / 2.0 + arriba * 24.0, eje, arriba)
+        (
+            (self.ruedas[0] + self.ruedas[1]) / 2.0 + arriba * 24.0,
+            eje,
+            arriba,
+        )
     }
 
     fn generar(&mut self) {
@@ -136,8 +146,13 @@ impl DaCar {
             let d = ((self.proximo - INICIO) / 6000.0).min(6.0);
             let ancho = rand::gen_range(90.0, 180.0 + 20.0 * d);
             let alto = ancho * rand::gen_range(0.12, (0.25 + 0.04 * d).min(0.45));
-            self.cerros.push(Cerro { x: self.proximo + ancho, ancho, alto });
-            self.proximo += ancho * rand::gen_range(0.8, 2.0) + rand::gen_range(0.0, (500.0 - 70.0 * d).max(40.0));
+            self.cerros.push(Cerro {
+                x: self.proximo + ancho,
+                ancho,
+                alto,
+            });
+            self.proximo += ancho * rand::gen_range(0.8, 2.0)
+                + rand::gen_range(0.0, (500.0 - 70.0 * d).max(40.0));
         }
         let camara = self.camara;
         self.cerros.retain(|c| c.x + c.ancho > camara - 300.0);
@@ -188,7 +203,11 @@ impl Minijuego for DaCar {
             }
         }
         // Inclinar: las ruedas se empujan en sentidos contrarios, hasta GIRO_MAX.
-        let inclinar = if vivo { e.izquierda as i32 as f32 - e.derecha as i32 as f32 } else { 0.0 };
+        let inclinar = if vivo {
+            e.izquierda as i32 as f32 - e.derecha as i32 as f32
+        } else {
+            0.0
+        };
         let vel = [0, 1].map(|i| self.ruedas[i] - self.antes[i]);
         let w = (vel[1] - vel[0]).dot(arriba) / (EJE * DT);
         if inclinar * w < GIRO_MAX {
@@ -215,7 +234,8 @@ impl Minijuego for DaCar {
         let (centro, eje, arriba) = self.cuerpo();
         if gas && self.apoyo[0] && rand::gen_range(0, 4) == 0 {
             let v = vec2(rand::gen_range(-90.0, -30.0), rand::gen_range(-50.0, -10.0));
-            self.polvo.push((self.ruedas[0] + vec2(-6.0, R - 6.0), v, 0.0));
+            self.polvo
+                .push((self.ruedas[0] + vec2(-6.0, R - 6.0), v, 0.0));
         }
         self.camara = centro.x - INICIO;
         self.lejos = self.lejos.max(centro.x);
@@ -226,7 +246,10 @@ impl Minijuego for DaCar {
         let cabeza = centro + arriba * 64.0 - eje * 2.0;
         if vivo && (cabeza.y + 9.0 > self.altura(cabeza.x) || centro.x < self.tormenta) {
             self.muerto = Some(0.0);
-            self.piloto = (centro + arriba * 34.0, (vel[0] + vel[1]) / 2.0 / DT + vec2(0.0, -350.0));
+            self.piloto = (
+                centro + arriba * 34.0,
+                (vel[0] + vel[1]) / 2.0 / DT + vec2(0.0, -350.0),
+            );
         }
     }
 
@@ -242,7 +265,10 @@ impl Minijuego for DaCar {
             let fondo = (x + self.camara * 0.4) / 150.0;
             let y = 340.0 + 30.0 * fondo.sin() + 18.0 * (fondo * 2.3).cos();
             draw_rectangle(x, y, 8.0, ALTO - y, arena);
-            let (y0, y1) = (self.altura(self.camara + x), self.altura(self.camara + x + 8.0));
+            let (y0, y1) = (
+                self.altura(self.camara + x),
+                self.altura(self.camara + x + 8.0),
+            );
             let (a, b) = (vec2(x, y0), vec2(x + 8.0, y1));
             draw_triangle(a, b, vec2(x + 8.0, ALTO), tierra);
             draw_triangle(a, vec2(x + 8.0, ALTO), vec2(x, ALTO), tierra);
@@ -255,23 +281,56 @@ impl Minijuego for DaCar {
             let x = INICIO + n as f32 * cien;
             let pie = vec2(x - self.camara, self.altura(x));
             l.sprite(ARCO, pie - vec2(0.0, 62.0), 130.0);
-            l.texto(&format!("{} m", n * 100), pie - vec2(0.0, 140.0), 22.0, BLACK);
+            l.texto(
+                &format!("{} m", n * 100),
+                pie - vec2(0.0, 140.0),
+                22.0,
+                BLACK,
+            );
         }
 
         for (p, _, t) in &self.polvo {
             let c = Color::new(1.0, 1.0, 1.0, 0.8 - t);
-            l.sprite_ex(POLVO, *p - vec2(self.camara, 0.0), 22.0 + t * 50.0, *t, false, c);
+            l.sprite_ex(
+                POLVO,
+                *p - vec2(self.camara, 0.0),
+                22.0 + t * 50.0,
+                *t,
+                false,
+                c,
+            );
         }
         let (centro, eje, arriba) = self.cuerpo();
         let angulo = eje.y.atan2(eje.x);
         let pantalla = |p: Vec2| p - vec2(self.camara, 0.0);
         for rueda in self.ruedas {
-            l.sprite_ex(RUEDA, pantalla(rueda), 2.0 * R, self.giro_ruedas, false, WHITE);
+            l.sprite_ex(
+                RUEDA,
+                pantalla(rueda),
+                2.0 * R,
+                self.giro_ruedas,
+                false,
+                WHITE,
+            );
         }
         l.sprite_ex(MOTO, pantalla(centro), 100.0, angulo, false, WHITE);
         match self.muerto {
-            None => l.sprite_ex(PILOTO, pantalla(centro + arriba * 34.0 - eje * 4.0), 90.0, angulo, false, WHITE),
-            Some(t) => l.sprite_ex(CAIDO, pantalla(self.piloto.0), 90.0, angulo + t * 9.0, false, WHITE),
+            None => l.sprite_ex(
+                PILOTO,
+                pantalla(centro + arriba * 34.0 - eje * 4.0),
+                90.0,
+                angulo,
+                false,
+                WHITE,
+            ),
+            Some(t) => l.sprite_ex(
+                CAIDO,
+                pantalla(self.piloto.0),
+                90.0,
+                angulo + t * 9.0,
+                false,
+                WHITE,
+            ),
         }
 
         // La tormenta: una pared de arena con nubes de polvo en el frente; antes de verse, oscurece
@@ -283,10 +342,23 @@ impl Minijuego for DaCar {
             for k in 0..9 {
                 let y = k as f32 * 64.0;
                 let x = frente + (self.tiempo * 3.0 + k as f32).sin() * 14.0;
-                l.sprite_ex(POLVO, vec2(x, y), 110.0, self.tiempo + k as f32, k % 2 == 0, color);
+                l.sprite_ex(
+                    POLVO,
+                    vec2(x, y),
+                    110.0,
+                    self.tiempo + k as f32,
+                    k % 2 == 0,
+                    color,
+                );
             }
         } else if frente > -500.0 {
-            draw_rectangle(0.0, 0.0, 60.0, ALTO, Color::new(0.8, 0.62, 0.36, 0.6 * (1.0 + frente / 500.0)));
+            draw_rectangle(
+                0.0,
+                0.0,
+                60.0,
+                ALTO,
+                Color::new(0.8, 0.62, 0.36, 0.6 * (1.0 + frente / 500.0)),
+            );
         }
     }
 
@@ -306,11 +378,18 @@ mod pruebas {
     #[test]
     fn acelerar_avanza_y_quedarse_quieto_pierde() {
         let mut j = DaCar::nuevo();
-        let gas = Entrada { arriba: true, ..Default::default() };
+        let gas = Entrada {
+            arriba: true,
+            ..Default::default()
+        };
         for _ in 0..(4.0 / DT) as u32 {
             j.paso(&gas);
         }
-        assert!(j.muerto.is_none() && j.puntos() >= 10, "{} puntos", j.puntos());
+        assert!(
+            j.muerto.is_none() && j.puntos() >= 10,
+            "{} puntos",
+            j.puntos()
+        );
         for _ in 0..(60.0 / DT) as u32 {
             j.paso(&Entrada::default());
         }

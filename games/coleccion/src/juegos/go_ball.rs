@@ -17,7 +17,10 @@ pub const FICHA: Ficha = Ficha {
     color: Color::new(0.3, 0.6, 0.28, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Horizontal,
-        botones: &[Boton { letra: "B", etiqueta: "SALTO" }],
+        botones: &[Boton {
+            letra: "B",
+            etiqueta: "SALTO",
+        }],
         start: Some("MENÚ"),
         zonas: &[],
     },
@@ -124,7 +127,12 @@ impl GoBall {
 
     /// `n` cajas de pasto a la altura del camino.
     fn bloque(&mut self, n: u32) {
-        self.cajas.push(Rect::new(self.fin, self.nivel, n as f32 * B, ALTO + 60.0 - self.nivel));
+        self.cajas.push(Rect::new(
+            self.fin,
+            self.nivel,
+            n as f32 * B,
+            ALTO + 60.0 - self.nivel,
+        ));
         self.fin += n as f32 * B;
     }
 
@@ -133,8 +141,14 @@ impl GoBall {
         for k in 0..n {
             let x = self.fin + k as f32 * B;
             match rand::gen_range(0, 8) {
-                0..=2 => self.adornos.push((PASTO, vec2(x + rand::gen_range(16.0, B - 16.0), self.nivel - 14.0), 34.0)),
-                3 => self.adornos.push((PIEDRA, vec2(x + B / 2.0, self.nivel - 22.0), 48.0)),
+                0..=2 => self.adornos.push((
+                    PASTO,
+                    vec2(x + rand::gen_range(16.0, B - 16.0), self.nivel - 14.0),
+                    34.0,
+                )),
+                3 => self
+                    .adornos
+                    .push((PIEDRA, vec2(x + B / 2.0, self.nivel - 22.0), 48.0)),
                 _ => {}
             }
         }
@@ -160,7 +174,12 @@ impl GoBall {
             1 => {
                 self.llano(1);
                 let n = if tramo >= 3 { 2 } else { 1 };
-                self.fuegos.push(Rect::new(self.fin + 6.0, self.nivel - 44.0, n as f32 * B - 12.0, 44.0));
+                self.fuegos.push(Rect::new(
+                    self.fin + 6.0,
+                    self.nivel - 44.0,
+                    n as f32 * B - 12.0,
+                    44.0,
+                ));
                 self.bloque(n);
                 self.llano(2);
             }
@@ -170,7 +189,11 @@ impl GoBall {
                 let x = self.fin + (hueco - 2) as f32 * B / 2.0;
                 let abajo = (self.nivel + rand::gen_range(1.6, 2.6) * B).min(CAJA_MAX);
                 let arriba = (self.nivel - rand::gen_range(1.8, 2.6) * B).max(CAJA_MIN);
-                let y = if abajo > self.nivel + B && rand::gen_range(0, 3) > 0 { abajo } else { arriba };
+                let y = if abajo > self.nivel + B && rand::gen_range(0, 3) > 0 {
+                    abajo
+                } else {
+                    arriba
+                };
                 self.moviles.push(Rect::new(x, y, 2.0 * B, B));
                 self.fin += hueco as f32 * B;
                 self.llano(2);
@@ -203,20 +226,30 @@ impl GoBall {
 
     fn sierra(&self, s: &Sierra) -> Vec2 {
         let (alto, bajo) = (TECHO + 24.0 + RS, s.nivel - RS * 0.5);
-        vec2(s.x, alto + (bajo - alto) * (0.5 - 0.5 * (s.fase + self.tiempo * s.vel).cos()))
+        vec2(
+            s.x,
+            alto + (bajo - alto) * (0.5 - 0.5 * (s.fase + self.tiempo * s.vel).cos()),
+        )
     }
 
     /// La caja de madera que mueve el teclado: la primera que la pelota no ha dejado atrás.
     fn elegida(&self) -> Option<usize> {
         let fin = self.camara + ANCHO;
-        self.moviles.iter().position(|r| r.right() > self.pos.x - R && r.x < fin)
+        self.moviles
+            .iter()
+            .position(|r| r.right() > self.pos.x - R && r.x < fin)
     }
 
     fn arrastrar(&mut self, e: &Entrada) {
         if let (true, Some(p)) = (e.toque, e.puntero) {
             let p = p + vec2(self.camara, 0.0);
-            let cerca = |r: &Rect| Rect::new(r.x - 14.0, r.y - 14.0, r.w + 28.0, r.h + 28.0).contains(p);
-            self.agarrada = self.moviles.iter().position(cerca).map(|i| (i, self.moviles[i].y - p.y));
+            let cerca =
+                |r: &Rect| Rect::new(r.x - 14.0, r.y - 14.0, r.w + 28.0, r.h + 28.0).contains(p);
+            self.agarrada = self
+                .moviles
+                .iter()
+                .position(cerca)
+                .map(|i| (i, self.moviles[i].y - p.y));
         }
         let objetivo = match (self.agarrada, e.puntero) {
             (Some((i, d)), Some(p)) => Some((i, p.y + d)),
@@ -224,7 +257,9 @@ impl GoBall {
                 self.agarrada = None;
                 let dy = e.abajo as i32 as f32 - e.arriba as i32 as f32;
                 match self.elegida() {
-                    Some(i) if e.a && dy != 0.0 => Some((i, self.moviles[i].y + dy * VEL_CAJA * DT)),
+                    Some(i) if e.a && dy != 0.0 => {
+                        Some((i, self.moviles[i].y + dy * VEL_CAJA * DT))
+                    }
                     _ => None,
                 }
             }
@@ -247,7 +282,12 @@ impl GoBall {
     fn chispazo(&mut self, en: Vec2, n: usize, color: Color) {
         for _ in 0..n {
             let a = rand::gen_range(0.0, std::f32::consts::TAU);
-            self.chispas.push((en, vec2(a.cos(), a.sin()) * rand::gen_range(80.0, 340.0), 0.0, color));
+            self.chispas.push((
+                en,
+                vec2(a.cos(), a.sin()) * rand::gen_range(80.0, 340.0),
+                0.0,
+                color,
+            ));
         }
     }
 }
@@ -290,8 +330,16 @@ impl Minijuego for GoBall {
             if dist >= R {
                 continue;
             }
-            let n = if dist > 0.01 { (p - q) / dist } else { vec2(0.0, -1.0) };
-            p = if dist > 0.01 { q + n * R } else { vec2(p.x, r.y - R) };
+            let n = if dist > 0.01 {
+                (p - q) / dist
+            } else {
+                vec2(0.0, -1.0)
+            };
+            p = if dist > 0.01 {
+                q + n * R
+            } else {
+                vec2(p.x, r.y - R)
+            };
             v -= n * v.dot(n).min(0.0);
             en_suelo |= n.y < -0.6;
         }
@@ -299,8 +347,16 @@ impl Minijuego for GoBall {
         self.giro += (p.x - self.pos.x) / R;
         (self.pos, self.vel, self.en_suelo) = (p, v, en_suelo);
 
-        let fuego = self.fuegos.iter().any(|f| toca(Rect::new(f.x + 6.0, f.y + 12.0, f.w - 12.0, f.h - 12.0), p));
-        if fuego || self.sierras.iter().any(|s| self.sierra(s).distance(p) < R + RS * 0.85) {
+        let fuego = self
+            .fuegos
+            .iter()
+            .any(|f| toca(Rect::new(f.x + 6.0, f.y + 12.0, f.w - 12.0, f.h - 12.0), p));
+        if fuego
+            || self
+                .sierras
+                .iter()
+                .any(|s| self.sierra(s).distance(p) < R + RS * 0.85)
+        {
             self.muerto = Some(0.0);
             self.estallo = true;
             self.chispazo(p, 30, ORANGE);
@@ -332,8 +388,22 @@ impl Minijuego for GoBall {
     fn dibujar(&self, l: &Lienzo) {
         clear_background(Color::from_hex(0x9be0f5));
         // El sol fuerte del original y nubes de tres círculos.
-        draw_poly(ANCHO / 2.0, -40.0, 64, 280.0, 0.0, Color::new(1.0, 1.0, 0.92, 0.3));
-        draw_poly(ANCHO / 2.0, -40.0, 64, 160.0, 0.0, Color::new(1.0, 1.0, 0.95, 0.6));
+        draw_poly(
+            ANCHO / 2.0,
+            -40.0,
+            64,
+            280.0,
+            0.0,
+            Color::new(1.0, 1.0, 0.92, 0.3),
+        );
+        draw_poly(
+            ANCHO / 2.0,
+            -40.0,
+            64,
+            160.0,
+            0.0,
+            Color::new(1.0, 1.0, 0.95, 0.6),
+        );
         for k in 0..6 {
             let x = (k as f32 * 230.0 - self.camara * 0.2).rem_euclid(1380.0) - 160.0;
             let y = 80.0 + (k % 3) as f32 * 45.0;
@@ -353,7 +423,14 @@ impl Minijuego for GoBall {
                 draw_line(xk, r.y, xk, ALTO, 2.0, linea);
             }
             for k in 1..4 {
-                draw_line(x, r.y + k as f32 * B, x + r.w, r.y + k as f32 * B, 2.0, linea);
+                draw_line(
+                    x,
+                    r.y + k as f32 * B,
+                    x + r.w,
+                    r.y + k as f32 * B,
+                    2.0,
+                    linea,
+                );
             }
             draw_rectangle(x, r.y, r.w, 16.0, Color::from_hex(0x6cc644));
             draw_rectangle(x, r.y + 16.0, r.w, 5.0, Color::from_hex(0x4c9a30));
@@ -372,18 +449,38 @@ impl Minijuego for GoBall {
             if Some(i) == marcada {
                 draw_rectangle_lines(x, r.y, r.w, r.h, 4.0, YELLOW);
             }
-            l.texto("↕", vec2(x + r.w / 2.0, r.y + r.h / 2.0), 34.0, Color::new(1.0, 1.0, 1.0, 0.8));
+            l.texto(
+                "↕",
+                vec2(x + r.w / 2.0, r.y + r.h / 2.0),
+                34.0,
+                Color::new(1.0, 1.0, 1.0, 0.8),
+            );
         }
 
         // El fuego era un sistema de partículas que teñía una llama blanca: tres capas que laten.
-        let capas = [(1.0, Color::from_hex(0xff5a1f)), (0.72, Color::from_hex(0xffa024)), (0.45, Color::from_hex(0xffe36b))];
+        let capas = [
+            (1.0, Color::from_hex(0xff5a1f)),
+            (0.72, Color::from_hex(0xffa024)),
+            (0.45, Color::from_hex(0xffe36b)),
+        ];
         for f in &self.fuegos {
             for k in 0..((f.w + 12.0) / B).round() as i32 {
-                let pie = vec2(f.x - 6.0 + (k as f32 + 0.5) * B - self.camara, f.bottom() + 4.0);
+                let pie = vec2(
+                    f.x - 6.0 + (k as f32 + 0.5) * B - self.camara,
+                    f.bottom() + 4.0,
+                );
                 for (n, (escala, color)) in capas.iter().enumerate() {
-                    let alto = escala * (70.0 + (self.tiempo * 11.0 + (k * 3 + n as i32) as f32).sin() * 8.0);
+                    let alto = escala
+                        * (70.0 + (self.tiempo * 11.0 + (k * 3 + n as i32) as f32).sin() * 8.0);
                     let espejo = (self.tiempo * 8.0 + n as f32) as i32 % 2 == 0;
-                    l.sprite_ex(FUEGO, pie - vec2(0.0, alto / 2.0), alto, 0.0, espejo, *color);
+                    l.sprite_ex(
+                        FUEGO,
+                        pie - vec2(0.0, alto / 2.0),
+                        alto,
+                        0.0,
+                        espejo,
+                        *color,
+                    );
                 }
             }
         }
@@ -408,7 +505,17 @@ impl Minijuego for GoBall {
             l.sprite_ex(BOLA, self.pos - cam, 2.0 * R, self.giro, false, WHITE);
         }
         for (p, _, t, c) in &self.chispas {
-            l.sprite_ex(CHISPA, *p - cam, 20.0 - t * 12.0, 0.0, false, Color { a: 1.0 - t / 0.8, ..*c });
+            l.sprite_ex(
+                CHISPA,
+                *p - cam,
+                20.0 - t * 12.0,
+                0.0,
+                false,
+                Color {
+                    a: 1.0 - t / 0.8,
+                    ..*c
+                },
+            );
         }
     }
 
@@ -431,7 +538,11 @@ mod pruebas {
         while j.piezas < 100 {
             j.pieza();
             assert!((NIVEL_MIN..=NIVEL_MAX).contains(&j.nivel));
-            assert!(j.moviles.iter().all(|r| (CAJA_MIN..=CAJA_MAX).contains(&r.y)));
+            assert!(
+                j.moviles
+                    .iter()
+                    .all(|r| (CAJA_MIN..=CAJA_MAX).contains(&r.y))
+            );
         }
         assert_eq!(j.cubos.len(), 20);
     }
@@ -440,7 +551,11 @@ mod pruebas {
     fn z_y_flecha_suben_la_caja() {
         let mut j = GoBall::nuevo();
         j.moviles.push(Rect::new(10.0 * B, CAJA_MAX, 2.0 * B, B));
-        let subir = Entrada { a: true, arriba: true, ..Default::default() };
+        let subir = Entrada {
+            a: true,
+            arriba: true,
+            ..Default::default()
+        };
         for _ in 0..30 {
             j.paso(&subir);
         }

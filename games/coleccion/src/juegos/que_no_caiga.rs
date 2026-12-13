@@ -19,7 +19,10 @@ pub const FICHA: Ficha = Ficha {
     color: Color::new(0.82, 0.2, 0.2, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Horizontal,
-        botones: &[Boton { letra: "B", etiqueta: "PATEAR" }],
+        botones: &[Boton {
+            letra: "B",
+            etiqueta: "PATEAR",
+        }],
         start: Some("MENÚ"),
         zonas: &[],
     },
@@ -88,7 +91,13 @@ impl QueNoCaiga {
             x: ANCHO / 2.0,
             patada: -1.0,
             // Como el primer toque del original: la pelota sale hacia arriba desde los pies.
-            cosas: vec![Cosa { p: vec2(ANCHO / 2.0, SUELO - 90.0), v: vec2(0.0, -640.0), bomba: false, brilla: false, aviso: 0.0 }],
+            cosas: vec![Cosa {
+                p: vec2(ANCHO / 2.0, SUELO - 90.0),
+                v: vec2(0.0, -640.0),
+                bomba: false,
+                brilla: false,
+                aviso: 0.0,
+            }],
             pelotas: 1,
             proxima_bomba: 20.0,
             tiempo: 0.0,
@@ -105,9 +114,19 @@ impl QueNoCaiga {
     fn soltar(&mut self, bomba: bool) {
         // Cae cerca del jugador, y cada vez más lejos.
         let lejos = rand::gen_range(0.0, (40.0 + 2.0 * self.tiempo).min(300.0));
-        let lado = if rand::gen_range(0, 2) == 0 { -1.0 } else { 1.0 };
+        let lado = if rand::gen_range(0, 2) == 0 {
+            -1.0
+        } else {
+            1.0
+        };
         let x = (self.x + lado * lejos).clamp(80.0, ANCHO - 80.0);
-        self.cosas.push(Cosa { p: vec2(x, -R), v: Vec2::ZERO, bomba, brilla: false, aviso: AVISO });
+        self.cosas.push(Cosa {
+            p: vec2(x, -R),
+            v: Vec2::ZERO,
+            bomba,
+            brilla: false,
+            aviso: AVISO,
+        });
     }
 }
 
@@ -157,7 +176,10 @@ impl Minijuego for QueNoCaiga {
         let llegadas: Vec<f32> = self
             .cosas
             .iter()
-            .map(|c| c.aviso.max(0.0) + (-c.v.y + (c.v.y * c.v.y + 2.0 * g * (SUELO - R - c.p.y).max(0.0)).sqrt()) / g)
+            .map(|c| {
+                c.aviso.max(0.0)
+                    + (-c.v.y + (c.v.y * c.v.y + 2.0 * g * (SUELO - R - c.p.y).max(0.0)).sqrt()) / g
+            })
             .collect();
         let mut estallidos = Vec::new();
         let mut cayo = false;
@@ -177,7 +199,12 @@ impl Minijuego for QueNoCaiga {
                 // Sube a una de cuatro alturas al azar, la que caiga más lejos en el tiempo de
                 // las demás (una ayuda que no se ve), y se desvía a un lado, cada vez más.
                 let vuelo = |h: f32| 2.0 * (2.0 * h / g).sqrt();
-                let separada = |h: f32| llegadas.iter().map(|t| (vuelo(h) - t).abs()).fold(f32::MAX, f32::min);
+                let separada = |h: f32| {
+                    llegadas
+                        .iter()
+                        .map(|t| (vuelo(h) - t).abs())
+                        .fold(f32::MAX, f32::min)
+                };
                 let h = (0..4)
                     .map(|_| rand::gen_range(190.0, 300.0))
                     .max_by(|a: &f32, b: &f32| separada(*a).total_cmp(&separada(*b)))
@@ -201,7 +228,8 @@ impl Minijuego for QueNoCaiga {
             true
         });
         for (p, en_el_pasto) in estallidos {
-            self.explosiones.push((p, 0.0, if en_el_pasto { 260.0 } else { 150.0 }));
+            self.explosiones
+                .push((p, 0.0, if en_el_pasto { 260.0 } else { 150.0 }));
             if en_el_pasto && (p.x - self.x).abs() < ONDA {
                 self.quemado = true;
                 self.muerto = Some(0.0);
@@ -219,7 +247,12 @@ impl Minijuego for QueNoCaiga {
         draw_line(110.0, HORIZONTE, 104.0, 30.0, 10.0, tronco);
         draw_line(107.0, 95.0, 150.0, 55.0, 6.0, tronco);
         draw_line(105.0, 70.0, 70.0, 40.0, 6.0, tronco);
-        for (cx, cy, r) in [(70.0, 38.0, 24.0), (112.0, 18.0, 22.0), (152.0, 52.0, 26.0), (100.0, 62.0, 18.0)] {
+        for (cx, cy, r) in [
+            (70.0, 38.0, 24.0),
+            (112.0, 18.0, 22.0),
+            (152.0, 52.0, 26.0),
+            (100.0, 62.0, 18.0),
+        ] {
             draw_circle(cx, cy, r, Color::from_hex(0x5aa61b));
             draw_circle(cx - 4.0, cy - 4.0, r - 6.0, Color::from_hex(0x9be22d));
         }
@@ -228,7 +261,13 @@ impl Minijuego for QueNoCaiga {
         // La cancha: franjas de pasto y líneas blancas.
         for k in 0..8 {
             let verde = if k % 2 == 0 { 0x6fb246 } else { 0x62a33c };
-            draw_rectangle(0.0, HORIZONTE + k as f32 * 50.0, ANCHO, 50.0, Color::from_hex(verde));
+            draw_rectangle(
+                0.0,
+                HORIZONTE + k as f32 * 50.0,
+                ANCHO,
+                50.0,
+                Color::from_hex(verde),
+            );
         }
         let linea = Color::new(1.0, 1.0, 1.0, 0.6);
         draw_rectangle(0.0, HORIZONTE, ANCHO, 4.0, linea);
@@ -262,8 +301,17 @@ impl Minijuego for QueNoCaiga {
             if c.aviso > 0.0 {
                 // El aviso parpadea arriba: blanco para pelotas, rojo para bombas.
                 if (c.aviso * 8.0) as i32 % 2 == 0 {
-                    let color = if c.bomba { Color::from_hex(0xe53935) } else { WHITE };
-                    draw_triangle(vec2(c.p.x - 14.0, 6.0), vec2(c.p.x + 14.0, 6.0), vec2(c.p.x, 30.0), color);
+                    let color = if c.bomba {
+                        Color::from_hex(0xe53935)
+                    } else {
+                        WHITE
+                    };
+                    draw_triangle(
+                        vec2(c.p.x - 14.0, 6.0),
+                        vec2(c.p.x + 14.0, 6.0),
+                        vec2(c.p.x, 30.0),
+                        color,
+                    );
                 }
             } else if c.bomba {
                 let brilla = c.brilla && (self.tiempo * 10.0) as i32 % 2 == 0;
@@ -273,8 +321,19 @@ impl Minijuego for QueNoCaiga {
             }
         }
         for (p, t, lado) in &self.explosiones {
-            let (cuadro, alfa) = if *t < 0.3 { (EXPLOSION, 1.0) } else { (HUMO, 1.0 - (t - 0.3) / 0.3) };
-            l.sprite_ex(cuadro, *p, lado * (0.7 + t), 0.0, false, Color::new(1.0, 1.0, 1.0, alfa));
+            let (cuadro, alfa) = if *t < 0.3 {
+                (EXPLOSION, 1.0)
+            } else {
+                (HUMO, 1.0 - (t - 0.3) / 0.3)
+            };
+            l.sprite_ex(
+                cuadro,
+                *p,
+                lado * (0.7 + t),
+                0.0,
+                false,
+                Color::new(1.0, 1.0, 1.0, alfa),
+            );
         }
     }
 

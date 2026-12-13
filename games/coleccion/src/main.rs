@@ -74,7 +74,12 @@ fn puntero(pantalla: &Pantalla, tactil: &Tactil) -> Option<Vec2> {
 
 fn leer_entrada(p: &Pulsados, puntero: Option<Vec2>, antes: &Entrada) -> Entrada {
     let teclas = |ks: &[KeyCode]| ks.iter().any(|k| is_key_down(*k));
-    let a = teclas(&[KeyCode::Z, KeyCode::J, KeyCode::LeftShift, KeyCode::RightShift]) || p.botones[1];
+    let a = teclas(&[
+        KeyCode::Z,
+        KeyCode::J,
+        KeyCode::LeftShift,
+        KeyCode::RightShift,
+    ]) || p.botones[1];
     let b = teclas(&[KeyCode::X, KeyCode::K, KeyCode::Space]) || p.botones[0];
     Entrada {
         izquierda: teclas(&[KeyCode::Left, KeyCode::A]) || p.izquierda,
@@ -102,7 +107,12 @@ fn dibujar_menu(lienzos: &[Lienzo], preferencias: &Preferencias, elegido: usize)
     clear_background(Color::from_hex(0x1d1b26));
     let l = &lienzos[0];
     l.texto("MUSEO INFINITO", vec2(ANCHO / 2.0, 42.0), 40.0, WHITE);
-    l.texto("prototipos 2009-2015, ahora sin final", vec2(ANCHO / 2.0, 74.0), 18.0, GRAY);
+    l.texto(
+        "prototipos 2009-2015, ahora sin final",
+        vec2(ANCHO / 2.0, 74.0),
+        18.0,
+        GRAY,
+    );
     for (i, ficha) in LISTA.iter().enumerate() {
         let r = tarjeta(i);
         draw_rectangle(r.x, r.y, r.w, r.h, ficha.color);
@@ -110,23 +120,45 @@ fn dibujar_menu(lienzos: &[Lienzo], preferencias: &Preferencias, elegido: usize)
             draw_rectangle_lines(r.x - 3.0, r.y - 3.0, r.w + 6.0, r.h + 6.0, 4.0, WHITE);
         }
         lienzos[i].sprite(0, vec2(r.center().x, r.y + 44.0), 72.0);
-        lienzos[i].texto(ficha.titulo, vec2(r.center().x, r.y + r.h - 18.0), 16.0, WHITE);
+        lienzos[i].texto(
+            ficha.titulo,
+            vec2(r.center().x, r.y + r.h - 18.0),
+            16.0,
+            WHITE,
+        );
         let record = preferencias.leer_entero(ficha.slug, 0);
         if record > 0 {
-            l.texto(&format!("récord {record}"), vec2(r.x + r.w - 44.0, r.y + 14.0), 14.0, WHITE);
+            l.texto(
+                &format!("récord {record}"),
+                vec2(r.x + r.w - 44.0, r.y + 14.0),
+                14.0,
+                WHITE,
+            );
         }
     }
     let ficha = &LISTA[elegido];
-    l.texto(&format!("{} ({}) · {}", ficha.titulo, ficha.anio, ficha.ayuda), vec2(ANCHO / 2.0, 512.0), 16.0, LIGHTGRAY);
+    l.texto(
+        &format!("{} ({}) · {}", ficha.titulo, ficha.anio, ficha.ayuda),
+        vec2(ANCHO / 2.0, 512.0),
+        16.0,
+        LIGHTGRAY,
+    );
 }
 
 fn dibujar_partida(partida: &Partida, ficha: &Ficha, l: &Lienzo) {
     clear_background(BLACK);
     partida.juego.dibujar(l);
     let puntos = partida.juego.puntos().to_string();
-    l.texto(&puntos, vec2(ANCHO / 2.0 + 2.0, 40.0), 44.0, Color::new(0.0, 0.0, 0.0, 0.5));
+    l.texto(
+        &puntos,
+        vec2(ANCHO / 2.0 + 2.0, 40.0),
+        44.0,
+        Color::new(0.0, 0.0, 0.0, 0.5),
+    );
     l.texto(&puntos, vec2(ANCHO / 2.0, 38.0), 44.0, WHITE);
-    let banda = |y: f32, h: f32, alfa: f32| draw_rectangle(0.0, y, ANCHO, h, Color::new(0.0, 0.0, 0.0, alfa));
+    let banda = |y: f32, h: f32, alfa: f32| {
+        draw_rectangle(0.0, y, ANCHO, h, Color::new(0.0, 0.0, 0.0, alfa))
+    };
     if partida.jugado < AYUDA && partida.fin.is_none() {
         banda(ALTO - 44.0, 44.0, 0.5);
         l.texto(ficha.ayuda, vec2(ANCHO / 2.0, ALTO - 22.0), 18.0, WHITE);
@@ -134,14 +166,24 @@ fn dibujar_partida(partida: &Partida, ficha: &Ficha, l: &Lienzo) {
     if partida.fin.is_some() {
         banda(0.0, ALTO, 0.55);
         l.texto("FIN", vec2(ANCHO / 2.0, 170.0), 64.0, WHITE);
-        l.texto(&format!("{} puntos", partida.juego.puntos()), vec2(ANCHO / 2.0, 240.0), 36.0, WHITE);
+        l.texto(
+            &format!("{} puntos", partida.juego.puntos()),
+            vec2(ANCHO / 2.0, 240.0),
+            36.0,
+            WHITE,
+        );
         let record = if partida.nuevo_record {
             "¡nuevo récord!".to_owned()
         } else {
             format!("récord: {}", partida.record)
         };
         l.texto(&record, vec2(ANCHO / 2.0, 286.0), 24.0, GOLD);
-        l.texto("toca o pulsa Espacio para jugar otra vez · Esc o MENÚ para volver", vec2(ANCHO / 2.0, 380.0), 18.0, LIGHTGRAY);
+        l.texto(
+            "toca o pulsa Espacio para jugar otra vez · Esc o MENÚ para volver",
+            vec2(ANCHO / 2.0, 380.0),
+            18.0,
+            LIGHTGRAY,
+        );
     }
 }
 
@@ -149,9 +191,14 @@ fn dibujar_partida(partida: &Partida, ficha: &Ficha, l: &Lienzo) {
 async fn main() {
     rand::srand((macroquad::miniquad::date::now() * 1000.0) as u64);
     let pantalla = Pantalla::nueva(ANCHO, ALTO);
-    let fuente = load_ttf_font_from_bytes(include_bytes!("../../../crates/construct2/fuentes/LiberationSans-Bold.ttf"))
-        .expect("la fuente viene en el ejecutable");
-    let lienzos: Vec<Lienzo> = LISTA.iter().map(|f| Lienzo::nuevo(f.atlas, fuente.clone())).collect();
+    let fuente = load_ttf_font_from_bytes(include_bytes!(
+        "../../../crates/construct2/fuentes/LiberationSans-Bold.ttf"
+    ))
+    .expect("la fuente viene en el ejecutable");
+    let lienzos: Vec<Lienzo> = LISTA
+        .iter()
+        .map(|f| Lienzo::nuevo(f.atlas, fuente.clone()))
+        .collect();
     let preferencias = Preferencias::de("coleccion");
     let mut tactil = Tactil::nuevo(MENU);
     let mut paso = PasoFijo::nuevo(DT as f64);
@@ -194,7 +241,10 @@ async fn main() {
                 .map(|(_, d)| d)
                 .sum::<isize>();
                 elegido = (elegido as isize + d).rem_euclid(LISTA.len() as isize) as usize;
-                let tocada = e.puntero.filter(|_| e.toque).and_then(|p| (0..LISTA.len()).find(|&i| tarjeta(i).contains(p)));
+                let tocada = e
+                    .puntero
+                    .filter(|_| e.toque)
+                    .and_then(|p| (0..LISTA.len()).find(|&i| tarjeta(i).contains(p)));
                 if let Some(i) = tocada {
                     elegido = i;
                 }

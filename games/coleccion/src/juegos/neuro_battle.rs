@@ -99,7 +99,13 @@ fn neurona(celda: usize, p: Vec2) -> Neurona {
         DEFENSA => 3,
         _ => 1,
     };
-    Neurona { celda, p, v: Vec2::from_angle(rand::gen_range(0.0, TAU)) * 25.0, vida, recarga: 0.0 }
+    Neurona {
+        celda,
+        p,
+        v: Vec2::from_angle(rand::gen_range(0.0, TAU)) * 25.0,
+        vida,
+        recarga: 0.0,
+    }
 }
 
 /// Una neurona con sus cuatro patas azules en cruz.
@@ -175,7 +181,8 @@ impl Minijuego for NeuroBattle {
             if e.a && n.celda == ATAQUE && n.recarga <= 0.0 {
                 n.recarga = RECARGA;
                 let dir = rot.rotate(n.p).normalize_or_zero();
-                self.balas.push((self.p + rot.rotate(n.p) + dir * RADIO, dir * VEL_BALA));
+                self.balas
+                    .push((self.p + rot.rotate(n.p) + dir * RADIO, dir * VEL_BALA));
             }
         }
 
@@ -185,7 +192,10 @@ impl Minijuego for NeuroBattle {
             self.proxima_neurona = 3.5;
             let mut p = self.p;
             while p.distance(self.p) < 180.0 {
-                p = vec2(rand::gen_range(80.0, ANCHO - 80.0), rand::gen_range(80.0, ALTO - 80.0));
+                p = vec2(
+                    rand::gen_range(80.0, ANCHO - 80.0),
+                    rand::gen_range(80.0, ALTO - 80.0),
+                );
             }
             let celda = [BASICA, BASICA, LARGA, DEFENSA, ATAQUE][rand::gen_range(0, 5)];
             self.sueltas.push(neurona(celda, p));
@@ -202,7 +212,10 @@ impl Minijuego for NeuroBattle {
             }
             // Se tocan las patas de las dos.
             let toca = s.p.distance(self.p) < RADIO_NUCLEO + RADIO + 2.0 * PATA
-                || self.unidas.iter().any(|u| s.p.distance(self.p + rot.rotate(u.p)) < 2.0 * (RADIO + PATA));
+                || self
+                    .unidas
+                    .iter()
+                    .any(|u| s.p.distance(self.p + rot.rotate(u.p)) < 2.0 * (RADIO + PATA));
             if toca {
                 let mut n = self.sueltas.swap_remove(i);
                 n.p = Vec2::from_angle(-self.giro).rotate(n.p - self.p);
@@ -223,7 +236,11 @@ impl Minijuego for NeuroBattle {
                 2 => vec2(-RADIO_VIRUS, t * ALTO),
                 _ => vec2(ANCHO + RADIO_VIRUS, t * ALTO),
             };
-            self.virus.push(Virus { p, vida: 2, fase: rand::gen_range(0.0, TAU) });
+            self.virus.push(Virus {
+                p,
+                vida: 2,
+                fase: rand::gen_range(0.0, TAU),
+            });
         }
         let rapidez = 70.0 + 90.0 * dif;
         for z in &mut self.virus {
@@ -235,7 +252,10 @@ impl Minijuego for NeuroBattle {
         let virus = &mut self.virus;
         self.balas.retain_mut(|(p, v)| {
             *p += *v * DT;
-            if let Some(z) = virus.iter_mut().find(|z| z.vida > 0 && z.p.distance(*p) < RADIO_VIRUS + 6.0) {
+            if let Some(z) = virus
+                .iter_mut()
+                .find(|z| z.vida > 0 && z.p.distance(*p) < RADIO_VIRUS + 6.0)
+            {
                 z.vida -= 1;
                 return false;
             }
@@ -244,7 +264,11 @@ impl Minijuego for NeuroBattle {
         // Un virus que choca con una neurona unida le quita un golpe y muere.
         for z in self.virus.iter_mut().filter(|z| z.vida > 0) {
             let golpe = RADIO + RADIO_VIRUS - 4.0;
-            if let Some(n) = self.unidas.iter_mut().find(|n| n.vida > 0 && (self.p + rot.rotate(n.p)).distance(z.p) < golpe) {
+            if let Some(n) = self
+                .unidas
+                .iter_mut()
+                .find(|n| n.vida > 0 && (self.p + rot.rotate(n.p)).distance(z.p) < golpe)
+            {
                 n.vida -= 1;
                 z.vida = 0;
             }
@@ -265,7 +289,11 @@ impl Minijuego for NeuroBattle {
         });
         self.muertos += (antes - self.virus.len()) as u32;
 
-        if self.virus.iter().any(|z| z.p.distance(self.p) < RADIO_NUCLEO + RADIO_VIRUS - 8.0) {
+        if self
+            .virus
+            .iter()
+            .any(|z| z.p.distance(self.p) < RADIO_NUCLEO + RADIO_VIRUS - 8.0)
+        {
             self.muerto = Some(0.0);
             self.estallidos.push((self.p, 0.0, LIME));
         }
@@ -276,7 +304,12 @@ impl Minijuego for NeuroBattle {
         // Manchas del tejido, siempre en el mismo sitio.
         for k in 0..40 {
             let p = vec2((k * 151 % 960) as f32, (k * 97 % 540) as f32);
-            draw_circle(p.x, p.y, 18.0 + (k % 5) as f32 * 10.0, Color::from_hex(0xb9491f));
+            draw_circle(
+                p.x,
+                p.y,
+                18.0 + (k % 5) as f32 * 10.0,
+                Color::from_hex(0xb9491f),
+            );
         }
         // Las paredes del vaso, con sus franjas de luz.
         let pared = Color::from_hex(0x7a1010);
@@ -304,23 +337,44 @@ impl Minijuego for NeuroBattle {
         for n in &self.unidas {
             let p = self.p + rot.rotate(n.p);
             // La de ataque apunta el cañón hacia afuera; las golpeadas se ven más pálidas.
-            let giro = if n.celda == ATAQUE { n.p.y.atan2(n.p.x) + self.giro + FRAC_PI_2 } else { self.giro };
+            let giro = if n.celda == ATAQUE {
+                n.p.y.atan2(n.p.x) + self.giro + FRAC_PI_2
+            } else {
+                self.giro
+            };
             let herida = n.vida == 1 && matches!(n.celda, LARGA | DEFENSA);
-            let color = if herida { Color { a: opaco.a, ..PINK } } else { opaco };
+            let color = if herida {
+                Color { a: opaco.a, ..PINK }
+            } else {
+                opaco
+            };
             dibujar_neurona(l, n.celda, p, RADIO, giro, color);
         }
         dibujar_neurona(l, NUCLEO, self.p, RADIO_NUCLEO, self.giro, opaco);
 
         for z in &self.virus {
             let celda = VIRUS[(self.tiempo * 6.0 + z.fase) as usize % 2];
-            let color = if z.vida < 2 { Color::new(1.0, 0.6, 0.6, 1.0) } else { WHITE };
+            let color = if z.vida < 2 {
+                Color::new(1.0, 0.6, 0.6, 1.0)
+            } else {
+                WHITE
+            };
             l.sprite_ex(celda, z.p, RADIO_VIRUS * 2.5, z.fase, false, color);
         }
         for (p, v) in &self.balas {
             l.sprite_ex(BALA, *p, 30.0, v.y.atan2(v.x) + FRAC_PI_2, false, WHITE);
         }
         for (p, t, c) in &self.estallidos {
-            draw_circle_lines(p.x, p.y, 10.0 + t * 90.0, 4.0, Color { a: 1.0 - t / 0.4, ..*c });
+            draw_circle_lines(
+                p.x,
+                p.y,
+                10.0 + t * 90.0,
+                4.0,
+                Color {
+                    a: 1.0 - t / 0.4,
+                    ..*c
+                },
+            );
         }
     }
 
@@ -343,16 +397,31 @@ mod pruebas {
         (j.proximo_virus, j.proxima_neurona) = (1e9, 1e9);
         j.sueltas.push(neurona(DEFENSA, j.p + vec2(60.0, 0.0)));
         j.paso(&Entrada::default());
-        assert_eq!((j.unidas.len(), j.sueltas.len()), (2, 0), "la pata la toca y se une");
+        assert_eq!(
+            (j.unidas.len(), j.sueltas.len()),
+            (2, 0),
+            "la pata la toca y se une"
+        );
         // La neurona de ataque de arriba mata en dos balas al virus que baja.
-        j.virus.push(Virus { p: j.p - vec2(0.0, 220.0), vida: 2, fase: 0.0 });
+        j.virus.push(Virus {
+            p: j.p - vec2(0.0, 220.0),
+            vida: 2,
+            fase: 0.0,
+        });
         for _ in 0..60 {
-            j.paso(&Entrada { a: true, ..Default::default() });
+            j.paso(&Entrada {
+                a: true,
+                ..Default::default()
+            });
         }
         assert_eq!((j.muertos, j.virus.len(), j.unidas.len()), (1, 0, 2));
         // Sin neuronas que lo protejan, un virus llega al núcleo.
         j.unidas.clear();
-        j.virus.push(Virus { p: j.p + vec2(150.0, 0.0), vida: 2, fase: 0.0 });
+        j.virus.push(Virus {
+            p: j.p + vec2(150.0, 0.0),
+            vida: 2,
+            fase: 0.0,
+        });
         for _ in 0..60 * 4 {
             j.paso(&Entrada::default());
         }

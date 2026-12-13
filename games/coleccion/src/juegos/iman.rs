@@ -97,7 +97,10 @@ pub struct Iman {
 
 /// Se solapan de verdad (tocarse por un borde no cuenta).
 fn choca(a: &Rect, b: &Rect) -> bool {
-    a.x < b.right() - 0.01 && b.x < a.right() - 0.01 && a.y < b.bottom() - 0.01 && b.y < a.bottom() - 0.01
+    a.x < b.right() - 0.01
+        && b.x < a.right() - 0.01
+        && a.y < b.bottom() - 0.01
+        && b.y < a.bottom() - 0.01
 }
 
 /// Mueve `r` primero en x y luego en y, frenando contra los sólidos en los que entra (los que ya
@@ -157,22 +160,37 @@ impl Iman {
                 let alto = rand::gen_range(125.0, 130.0 + 15.0 * dif);
                 let muro = x + pie;
                 self.bloques.push(Rect::new(x, SUELO, pie + ancho, 120.0));
-                self.bloques.push(Rect::new(muro, SUELO - alto, ancho, alto));
+                self.bloques
+                    .push(Rect::new(muro, SUELO - alto, ancho, alto));
                 let caja = Rect::new(muro + 6.0, SUELO - alto - LADO_CAJA, LADO_CAJA, LADO_CAJA);
-                self.cajas.push(Caja { r: caja, v: Vec2::ZERO });
+                self.cajas.push(Caja {
+                    r: caja,
+                    v: Vec2::ZERO,
+                });
                 self.proximo = muro + ancho;
             }
             // Un foso ancho con una viga que pasa por encima de los dos bordes.
             _ => {
                 let ancho = rand::gen_range(260.0, 280.0 + 160.0 * dif);
                 let (desde, hasta) = (x - 70.0, x + ancho + 70.0 - VIGA.x);
-                let vx = (0.9 * self.velocidad + 90.0) * if rand::gen_range(0, 2) == 0 { 1.0 } else { -1.0 };
-                self.vigas.push(Viga { x: rand::gen_range(desde, hasta), desde, hasta, vx });
+                let vx = (0.9 * self.velocidad + 90.0)
+                    * if rand::gen_range(0, 2) == 0 {
+                        1.0
+                    } else {
+                        -1.0
+                    };
+                self.vigas.push(Viga {
+                    x: rand::gen_range(desde, hasta),
+                    desde,
+                    hasta,
+                    vx,
+                });
                 self.proximo += ancho;
             }
         }
         let llano = rand::gen_range(180.0, 320.0);
-        self.bloques.push(Rect::new(self.proximo, SUELO, llano, 120.0));
+        self.bloques
+            .push(Rect::new(self.proximo, SUELO, llano, 120.0));
         self.proximo += llano;
     }
 }
@@ -214,15 +232,25 @@ impl Minijuego for Iman {
             // Hacia arriba levanta al niño hasta la viga que tenga encima y lo lleva colgado.
             self.haz = Some((Rect::new(r.x, r.y - ALCANCE, r.w, ALCANCE), true));
             let cx = r.center().x;
-            let encima = |g: &&Viga| (g.x..g.x + VIGA.x).contains(&cx) && (r.y - ALCANCE..=r.y + 1.0).contains(&VIGA_Y);
+            let encima = |g: &&Viga| {
+                (g.x..g.x + VIGA.x).contains(&cx) && (r.y - ALCANCE..=r.y + 1.0).contains(&VIGA_Y)
+            };
             if let Some(g) = self.vigas.iter().find(encima) {
                 self.v = vec2(g.vx, -((r.y - VIGA_Y) / DT).clamp(0.0, LEVANTA));
             }
         } else if e.a {
             // Hacia atrás arrastra las cajas apoyadas hasta los pies del niño (en el aire caen derecho).
-            let x = if self.mira < 0.0 { r.right() } else { r.x - ALCANCE };
+            let x = if self.mira < 0.0 {
+                r.right()
+            } else {
+                r.x - ALCANCE
+            };
             let haz = Rect::new(x, r.y - 160.0, ALCANCE, r.h + 160.0);
-            for c in self.cajas.iter_mut().filter(|c| c.v.y == 0.0 && choca(&c.r, &haz)) {
+            for c in self
+                .cajas
+                .iter_mut()
+                .filter(|c| c.v.y == 0.0 && choca(&c.r, &haz))
+            {
                 let dx = r.center().x - c.r.center().x;
                 // Se detiene junto al niño, salvo si pasa por encima de su cabeza (cae del muro).
                 if dx.abs() > (r.w + c.r.w) / 2.0 + 2.0 || c.r.bottom() < r.y {
@@ -234,14 +262,25 @@ impl Minijuego for Iman {
 
         for i in 0..self.cajas.len() {
             let otros: Vec<Rect> = (self.bloques.iter().copied())
-                .chain(self.cajas.iter().enumerate().filter(|&(j, _)| j != i).map(|(_, c)| c.r))
+                .chain(
+                    self.cajas
+                        .iter()
+                        .enumerate()
+                        .filter(|&(j, _)| j != i)
+                        .map(|(_, c)| c.r),
+                )
                 .collect();
             let c = &mut self.cajas[i];
             c.v.y += GRAVEDAD * DT;
             mover(&mut c.r, &mut c.v, &otros);
             c.v.x = 0.0;
         }
-        let solidos: Vec<Rect> = self.bloques.iter().copied().chain(self.cajas.iter().map(|c| c.r)).collect();
+        let solidos: Vec<Rect> = self
+            .bloques
+            .iter()
+            .copied()
+            .chain(self.cajas.iter().map(|c| c.r))
+            .collect();
         self.en_suelo = mover(&mut self.r, &mut self.v, &solidos);
 
         // La cámara avanza sola y alcanza al niño si se adelanta.
@@ -252,7 +291,8 @@ impl Minijuego for Iman {
         }
         let cam = self.cam;
         self.bloques.retain(|b| b.right() > cam - 100.0);
-        self.cajas.retain(|c| c.r.right() > cam - 100.0 && c.r.y < ALTO + 100.0);
+        self.cajas
+            .retain(|c| c.r.right() > cam - 100.0 && c.r.y < ALTO + 100.0);
         self.vigas.retain(|g| g.hasta + VIGA.x > cam - 100.0);
 
         if self.r.y > ALTO + 20.0 || self.r.center().x < cam + 8.0 {
@@ -274,7 +314,12 @@ impl Minijuego for Iman {
         }
         for k in 0..6 {
             let x = (k as f32 * 240.0 - cam * 0.2).rem_euclid(1440.0) - 240.0;
-            draw_circle(x, SUELO + 90.0, 170.0 + (k % 3) as f32 * 30.0, Color::from_hex(0xa9dc8c));
+            draw_circle(
+                x,
+                SUELO + 90.0,
+                170.0 + (k % 3) as f32 * 30.0,
+                Color::from_hex(0xa9dc8c),
+            );
         }
         for k in 0..7 {
             let n = (cam * 0.35 / 180.0) as i32 + k;
@@ -295,7 +340,11 @@ impl Minijuego for Iman {
         for k in 0..6 {
             let n = (cam * 0.6 / 260.0) as i32 + k;
             if n % 2 == 0 {
-                l.sprite(ARBOL, vec2(n as f32 * 260.0 - cam * 0.6, SUELO - 60.0), 150.0);
+                l.sprite(
+                    ARBOL,
+                    vec2(n as f32 * 260.0 - cam * 0.6, SUELO - 60.0),
+                    150.0,
+                );
             }
         }
 
@@ -317,14 +366,46 @@ impl Minijuego for Iman {
         }
         for g in &self.vigas {
             let (x, riel) = (g.x - cam, VIGA_Y - 150.0);
-            draw_line(g.desde - cam, riel, g.hasta + VIGA.x - cam, riel, 6.0, Color::from_hex(0x4d5559));
+            draw_line(
+                g.desde - cam,
+                riel,
+                g.hasta + VIGA.x - cam,
+                riel,
+                6.0,
+                Color::from_hex(0x4d5559),
+            );
             for dx in [20.0, VIGA.x - 20.0] {
-                draw_line(x + dx, riel, x + dx, VIGA_Y - VIGA.y, 2.0, Color::from_hex(0x4d5559));
+                draw_line(
+                    x + dx,
+                    riel,
+                    x + dx,
+                    VIGA_Y - VIGA.y,
+                    2.0,
+                    Color::from_hex(0x4d5559),
+                );
             }
-            draw_rectangle(x, VIGA_Y - VIGA.y, VIGA.x, VIGA.y, Color::from_hex(0xd8432a));
-            draw_rectangle_lines(x, VIGA_Y - VIGA.y, VIGA.x, VIGA.y, 3.0, Color::from_hex(0x5a1a10));
+            draw_rectangle(
+                x,
+                VIGA_Y - VIGA.y,
+                VIGA.x,
+                VIGA.y,
+                Color::from_hex(0xd8432a),
+            );
+            draw_rectangle_lines(
+                x,
+                VIGA_Y - VIGA.y,
+                VIGA.x,
+                VIGA.y,
+                3.0,
+                Color::from_hex(0x5a1a10),
+            );
             for k in 0..5 {
-                draw_circle(x + 18.0 + k as f32 * 26.0, VIGA_Y - VIGA.y / 2.0, 3.0, Color::from_hex(0x5a1a10));
+                draw_circle(
+                    x + 18.0 + k as f32 * 26.0,
+                    VIGA_Y - VIGA.y / 2.0,
+                    3.0,
+                    Color::from_hex(0x5a1a10),
+                );
             }
         }
         for c in &self.cajas {
@@ -337,12 +418,20 @@ impl Minijuego for Iman {
             draw_rectangle(h.x, h.y, h.w, h.h, Color::new(0.4, 0.7, 1.0, 0.12));
             for k in 0..6 {
                 let f = (k as f32 / 6.0 + self.tiempo * 1.5).fract();
-                let c = if k % 2 == 0 { Color::new(0.9, 0.2, 0.2, 0.7) } else { Color::new(0.2, 0.4, 0.95, 0.7) };
+                let c = if k % 2 == 0 {
+                    Color::new(0.9, 0.2, 0.2, 0.7)
+                } else {
+                    Color::new(0.2, 0.4, 0.95, 0.7)
+                };
                 if arriba {
                     let y = h.y + h.h * f;
                     draw_line(h.x - 6.0, y, h.right() + 6.0, y, 3.0, c);
                 } else {
-                    let x = if self.mira < 0.0 { h.right() - h.w * f } else { h.x + h.w * f };
+                    let x = if self.mira < 0.0 {
+                        h.right() - h.w * f
+                    } else {
+                        h.x + h.w * f
+                    };
                     draw_line(x, h.y, x, h.bottom(), 3.0, c);
                 }
             }
@@ -367,7 +456,12 @@ impl Minijuego for Iman {
         draw_rectangle(0.0, 0.0, 6.0, ALTO, peligro);
         for k in 0..18 {
             let y = k as f32 * 30.0;
-            draw_triangle(vec2(0.0, y), vec2(16.0, y + 15.0), vec2(0.0, y + 30.0), peligro);
+            draw_triangle(
+                vec2(0.0, y),
+                vec2(16.0, y + 15.0),
+                vec2(0.0, y + 30.0),
+                peligro,
+            );
         }
     }
 
@@ -397,32 +491,83 @@ mod pruebas {
         // Pegado al muro: la caja le cae encima y se sube saltando desde ella.
         let muro = Rect::new(INICIO + NINO.x, SUELO - 140.0, 200.0, 140.0);
         j.bloques.push(muro);
-        j.cajas.push(Caja { r: Rect::new(406.0, muro.y - LADO_CAJA, LADO_CAJA, LADO_CAJA), v: Vec2::ZERO });
+        j.cajas.push(Caja {
+            r: Rect::new(406.0, muro.y - LADO_CAJA, LADO_CAJA, LADO_CAJA),
+            v: Vec2::ZERO,
+        });
         // Mirando a la izquierda, el imán sale por la espalda hacia el muro.
-        let atrae = Entrada { izquierda: true, a: true, ..Default::default() };
+        let atrae = Entrada {
+            izquierda: true,
+            a: true,
+            ..Default::default()
+        };
         for _ in 0..120 {
             if j.cajas[0].r.bottom() < SUELO - 0.5 {
                 j.paso(&atrae);
             }
         }
         let caja = j.cajas[0].r;
-        assert!((caja.bottom() - SUELO).abs() < 0.5, "la caja cae al suelo: {caja:?}");
-        assert!(caja.right() <= muro.x && caja.right() > muro.x - 8.0, "y queda al pie del muro: {caja:?}");
+        assert!(
+            (caja.bottom() - SUELO).abs() < 0.5,
+            "la caja cae al suelo: {caja:?}"
+        );
+        assert!(
+            caja.right() <= muro.x && caja.right() > muro.x - 8.0,
+            "y queda al pie del muro: {caja:?}"
+        );
         // Un salto a la caja y otro desde ella al muro.
         for _ in 0..2 {
-            jugar(&mut j, Entrada { derecha: true, b: true, b_pulsado: true, ..Default::default() }, 1);
-            jugar(&mut j, Entrada { derecha: true, b: true, ..Default::default() }, 60);
+            jugar(
+                &mut j,
+                Entrada {
+                    derecha: true,
+                    b: true,
+                    b_pulsado: true,
+                    ..Default::default()
+                },
+                1,
+            );
+            jugar(
+                &mut j,
+                Entrada {
+                    derecha: true,
+                    b: true,
+                    ..Default::default()
+                },
+                60,
+            );
         }
-        assert!((j.r.bottom() - muro.y).abs() < 0.5 && j.muerto.is_none(), "arriba del muro: {:?}", j.r);
+        assert!(
+            (j.r.bottom() - muro.y).abs() < 0.5 && j.muerto.is_none(),
+            "arriba del muro: {:?}",
+            j.r
+        );
     }
 
     #[test]
     fn el_iman_hacia_arriba_cuelga_de_la_viga_y_quedarse_quieto_pierde() {
         let mut j = Iman::nuevo();
         j.proximo = 1e9;
-        j.vigas.push(Viga { x: INICIO - 50.0, desde: 0.0, hasta: 2000.0, vx: 100.0 });
-        jugar(&mut j, Entrada { arriba: true, a: true, ..Default::default() }, 60);
-        assert!((j.r.y - VIGA_Y).abs() < 0.5, "colgado bajo la viga: {:?}", j.r);
+        j.vigas.push(Viga {
+            x: INICIO - 50.0,
+            desde: 0.0,
+            hasta: 2000.0,
+            vx: 100.0,
+        });
+        jugar(
+            &mut j,
+            Entrada {
+                arriba: true,
+                a: true,
+                ..Default::default()
+            },
+            60,
+        );
+        assert!(
+            (j.r.y - VIGA_Y).abs() < 0.5,
+            "colgado bajo la viga: {:?}",
+            j.r
+        );
         assert!(j.r.x > INICIO + 50.0, "y la viga lo lleva");
         jugar(&mut j, Entrada::default(), 60 * 30);
         assert!(j.muerto.is_some(), "el borde de la cámara lo alcanza");

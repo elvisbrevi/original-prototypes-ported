@@ -134,12 +134,22 @@ impl OneButton {
     /// La estrella va a otra superficie, a una altura que a veces pide saltar, lejos de los pinchos
     /// y del robot (si no encuentra sitio, al rincón más lejano del suelo).
     fn mover_estrella(&mut self) {
-        let x = if self.x > ANCHO / 2.0 { IZQ + 40.0 } else { DER - 40.0 };
+        let x = if self.x > ANCHO / 2.0 {
+            IZQ + 40.0
+        } else {
+            DER - 40.0
+        };
         self.estrella = vec2(x, SUELO - CAJA.y);
         for _ in 0..20 {
             let (a, b, base) = superficie();
-            let p = vec2(rand::gen_range(a + 30.0, b - 30.0), base - CAJA.y - rand::gen_range(0.0, 110.0));
-            let libre = self.pinchos.iter().all(|k| k.base != base || (k.x - p.x).abs() > 80.0);
+            let p = vec2(
+                rand::gen_range(a + 30.0, b - 30.0),
+                base - CAJA.y - rand::gen_range(0.0, 110.0),
+            );
+            let libre = self
+                .pinchos
+                .iter()
+                .all(|k| k.base != base || (k.x - p.x).abs() > 80.0);
             if libre && p.distance(vec2(self.x, self.y)) > 200.0 {
                 self.estrella = p;
                 return;
@@ -154,8 +164,12 @@ impl OneButton {
             let (a, b, base) = superficie();
             let x = rand::gen_range(a + 50.0, b - 50.0);
             let cerca_robot = vec2(x, base).distance(vec2(self.x, self.y + CAJA.y)) < 200.0;
-            let cerca_estrella = (self.estrella.y - base).abs() < 150.0 && (self.estrella.x - x).abs() < 80.0;
-            let apretado = self.pinchos.iter().any(|k| k.base == base && (k.x - x).abs() < 420.0);
+            let cerca_estrella =
+                (self.estrella.y - base).abs() < 150.0 && (self.estrella.x - x).abs() < 80.0;
+            let apretado = self
+                .pinchos
+                .iter()
+                .any(|k| k.base == base && (k.x - x).abs() < 420.0);
             if !cerca_robot && !cerca_estrella && !apretado {
                 self.pinchos.push(Pincho { x, base, t: 0.0 });
                 return;
@@ -183,7 +197,11 @@ impl Minijuego for OneButton {
             return;
         }
 
-        self.salto_pendiente = if e.accion() { MEMORIA_SALTO } else { (self.salto_pendiente - DT).max(0.0) };
+        self.salto_pendiente = if e.accion() {
+            MEMORIA_SALTO
+        } else {
+            (self.salto_pendiente - DT).max(0.0)
+        };
         if self.salto_pendiente > 0.0 && self.en_suelo {
             self.vy = -SALTO;
             self.en_suelo = false;
@@ -233,15 +251,25 @@ impl Minijuego for OneButton {
         // Un dragón desde el principio y uno más cada tres estrellas (hasta cuatro), entrando por la
         // pared más lejana.
         self.proximo_dragon -= DT;
-        let vivos = self.dragones.iter().filter(|d| d.aplastado.is_none()).count();
+        let vivos = self
+            .dragones
+            .iter()
+            .filter(|d| d.aplastado.is_none())
+            .count();
         if vivos < (1 + self.estrellas as usize / 3).min(4) && self.proximo_dragon <= 0.0 {
             let dir = if self.x > ANCHO / 2.0 { 1.0 } else { -1.0 };
             let x = if dir > 0.0 { IZQ + 30.0 } else { DER - 30.0 };
             let velocidad = 90.0 + rand::gen_range(0.0, 40.0) + 3.0 * self.estrellas as f32;
-            self.dragones.push(Dragon { x, dir, velocidad: velocidad.min(260.0), aplastado: None });
+            self.dragones.push(Dragon {
+                x,
+                dir,
+                velocidad: velocidad.min(260.0),
+                aplastado: None,
+            });
             self.proximo_dragon = 3.0;
         }
-        self.dragones.retain(|d| d.aplastado.is_none_or(|t| t < 0.6));
+        self.dragones
+            .retain(|d| d.aplastado.is_none_or(|t| t < 0.6));
 
         let robot = Rect::new(self.x - CAJA.x, self.y - CAJA.y, CAJA.x * 2.0, CAJA.y * 2.0);
         let mut choca = false;
@@ -280,7 +308,11 @@ impl Minijuego for OneButton {
     fn dibujar(&self, l: &Lienzo) {
         // El cielo pasa del atardecer morado del nivel 1 a la noche verde azulada del nivel 3.
         let k = (self.estrellas as f32 / 30.0).min(1.0);
-        let cielo = Color::from_vec(Color::from_hex(0x8a6f8e).to_vec().lerp(Color::from_hex(0x2f6f7a).to_vec(), k));
+        let cielo = Color::from_vec(
+            Color::from_hex(0x8a6f8e)
+                .to_vec()
+                .lerp(Color::from_hex(0x2f6f7a).to_vec(), k),
+        );
         clear_background(cielo);
         draw_circle(760.0, 120.0, 50.0, Color::new(1.0, 0.92, 0.7, 0.35));
         l.sprite(HOJAS, vec2(IZQ + 50.0, 40.0), 120.0);
@@ -308,26 +340,54 @@ impl Minijuego for OneButton {
         for p in &self.pinchos {
             // Mientras son inofensivos parpadean, transparentes.
             let aviso = p.t < AVISO && (p.t * 10.0) as i32 % 2 == 0;
-            let color = if p.t < AVISO { Color::new(1.0, 0.6, 0.6, if aviso { 0.25 } else { 0.6 }) } else { WHITE };
+            let color = if p.t < AVISO {
+                Color::new(1.0, 0.6, 0.6, if aviso { 0.25 } else { 0.6 })
+            } else {
+                WHITE
+            };
             l.sprite_ex(PINCHOS, vec2(p.x, p.base - 26.0), 52.0, 0.0, false, color);
         }
 
         for d in &self.dragones {
             let centro = vec2(d.x, SUELO - 22.0);
             match d.aplastado {
-                Some(t) => l.sprite_ex(DRAGON_A, centro + vec2(0.0, t * 40.0), 72.0, std::f32::consts::PI, d.dir > 0.0, Color::new(1.0, 1.0, 1.0, 1.0 - t / 0.6)),
+                Some(t) => l.sprite_ex(
+                    DRAGON_A,
+                    centro + vec2(0.0, t * 40.0),
+                    72.0,
+                    std::f32::consts::PI,
+                    d.dir > 0.0,
+                    Color::new(1.0, 1.0, 1.0, 1.0 - t / 0.6),
+                ),
                 None => {
-                    let paso = if (self.tiempo * 7.0) as i32 % 2 == 0 { DRAGON_A } else { DRAGON_B };
+                    let paso = if (self.tiempo * 7.0) as i32 % 2 == 0 {
+                        DRAGON_A
+                    } else {
+                        DRAGON_B
+                    };
                     l.sprite_ex(paso, centro, 72.0, 0.0, d.dir < 0.0, WHITE);
                 }
             }
         }
 
         let brillo = (self.tiempo * 3.0).sin();
-        l.sprite_ex(ESTRELLA, self.estrella + vec2(0.0, brillo * 4.0), 48.0, brillo * 0.2, false, WHITE);
+        l.sprite_ex(
+            ESTRELLA,
+            self.estrella + vec2(0.0, brillo * 4.0),
+            48.0,
+            brillo * 0.2,
+            false,
+            WHITE,
+        );
         let (donde, t) = self.destello;
         if t < 0.4 {
-            draw_circle_lines(donde.x, donde.y, 20.0 + t * 120.0, 4.0, Color::new(1.0, 0.9, 0.3, 1.0 - t / 0.4));
+            draw_circle_lines(
+                donde.x,
+                donde.y,
+                20.0 + t * 120.0,
+                4.0,
+                Color::new(1.0, 0.9, 0.3, 1.0 - t / 0.4),
+            );
         }
 
         let centro = vec2(self.x, self.y - 12.0);
@@ -336,7 +396,11 @@ impl Minijuego for OneButton {
             Some(t) => l.sprite_ex(CAE, centro, 84.0, t * 8.0, espejo, WHITE),
             None if !self.en_suelo => l.sprite_ex(SALTA, centro, 84.0, 0.0, espejo, WHITE),
             None => {
-                let paso = if (self.tiempo * 9.0) as i32 % 2 == 0 { CORRE_A } else { CORRE_B };
+                let paso = if (self.tiempo * 9.0) as i32 % 2 == 0 {
+                    CORRE_A
+                } else {
+                    CORRE_B
+                };
                 l.sprite_ex(paso, centro, 84.0, 0.0, espejo, WHITE);
             }
         }

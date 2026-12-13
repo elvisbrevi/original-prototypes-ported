@@ -151,12 +151,21 @@ impl Minijuego for SuperHappyJump {
         }
         self.pares.retain(|p| p.x - self.x > -ANCHO_CACTUS);
 
-        let heroe = Rect::new(HEROE_X - CAJA.x, self.y - CAJA.y, CAJA.x * 2.0, CAJA.y * 2.0);
+        let heroe = Rect::new(
+            HEROE_X - CAJA.x,
+            self.y - CAJA.y,
+            CAJA.x * 2.0,
+            CAJA.y * 2.0,
+        );
         let mut choca = false;
         for i in 0..self.pares.len() {
-            choca |= self.cactus(&self.pares[i]).iter().any(|c| c.overlaps(&heroe));
+            choca |= self
+                .cactus(&self.pares[i])
+                .iter()
+                .any(|c| c.overlaps(&heroe));
             let par = &mut self.pares[i];
-            if par.moneda && vec2(par.x - self.x, par.hueco).distance(vec2(HEROE_X, self.y)) < 44.0 {
+            if par.moneda && vec2(par.x - self.x, par.hueco).distance(vec2(HEROE_X, self.y)) < 44.0
+            {
                 par.moneda = false;
                 self.puntos += 1;
             }
@@ -173,13 +182,25 @@ impl Minijuego for SuperHappyJump {
         // Lomas lejanas, cactus a media distancia y la cerca: tres capas de paralaje.
         for k in 0..6 {
             let x = k as f32 * 240.0 - (self.x * 0.15) % 240.0;
-            draw_circle(x, SUELO + 40.0, 150.0 + (k % 3) as f32 * 30.0, Color::from_hex(0x8fd0c2));
+            draw_circle(
+                x,
+                SUELO + 40.0,
+                150.0 + (k % 3) as f32 * 30.0,
+                Color::from_hex(0x8fd0c2),
+            );
         }
         for k in 0..8 {
             let n = (self.x * 0.5 / 160.0) as i32 + k;
             let x = n as f32 * 160.0 - self.x * 0.5;
             if n % 3 != 0 {
-                l.sprite_ex(CACTUS, vec2(x, SUELO - 40.0), 80.0, 0.0, n % 2 == 0, Color::new(0.75, 0.9, 0.85, 1.0));
+                l.sprite_ex(
+                    CACTUS,
+                    vec2(x, SUELO - 40.0),
+                    80.0,
+                    0.0,
+                    n % 2 == 0,
+                    Color::new(0.75, 0.9, 0.85, 1.0),
+                );
             }
         }
         for k in 0..26 {
@@ -190,7 +211,11 @@ impl Minijuego for SuperHappyJump {
         draw_rectangle(0.0, SUELO, ANCHO, 8.0, Color::from_hex(0xc9a43c));
         for k in 0..6 {
             let n = (self.x / 230.0) as i32 + k;
-            l.sprite(FLOR, vec2(n as f32 * 230.0 - self.x + 60.0, SUELO + 30.0), 26.0);
+            l.sprite(
+                FLOR,
+                vec2(n as f32 * 230.0 - self.x + 60.0, SUELO + 30.0),
+                26.0,
+            );
         }
 
         for par in &self.pares {
@@ -209,7 +234,14 @@ impl Minijuego for SuperHappyJump {
 
         for (p, t) in &self.polvo {
             let c = Color::new(1.0, 1.0, 1.0, 1.0 - t / 0.4);
-            l.sprite_ex(POLVO, *p - vec2(self.velocidad * t, 0.0), 30.0 + t * 60.0, 0.0, false, c);
+            l.sprite_ex(
+                POLVO,
+                *p - vec2(self.velocidad * t, 0.0),
+                30.0 + t * 60.0,
+                0.0,
+                false,
+                c,
+            );
         }
         let centro = vec2(HEROE_X, self.y - 8.0);
         match self.muerto {

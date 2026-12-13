@@ -1,0 +1,23 @@
+{
+  "titulo": "The Electric Eel Attack",
+  "tema": "a boy with spiky black hair, green shirt and blue jeans shooting a golden key-shaped blaster at electric eels in a bright cartoon countryside, side view, 2D platformer",
+  "paleta": "sky blue, leaf green, eel green and cyan, electric yellow, warm brown, purple, white",
+  "celdas": [
+    {"ref": "games/the-electric-eel-attack/assets/Graficos/yerko.png", "recorte": [0, 0, 40, 40], "es": "the boy (spiky black hair, green shirt, blue jeans, brown shoes) running with a golden key-shaped blaster held forward, side view facing right, legs spread"},
+    {"ref": "games/the-electric-eel-attack/assets/Graficos/yerko.png", "recorte": [80, 0, 40, 40], "es": "the same boy running, side view facing right, legs together"},
+    {"ref": "games/the-electric-eel-attack/assets/Graficos/yerko.png", "recorte": [0, 40, 40, 40], "es": "the same boy standing still, side view facing right, blaster forward"},
+    {"ref": "games/the-electric-eel-attack/assets/Graficos/yerko.png", "recorte": [40, 0, 40, 40], "es": "the same boy jumping with knees tucked, side view facing right"},
+    {"ref": "games/the-electric-eel-attack/assets/Graficos/yerko.png", "recorte": [0, 40, 40, 40], "es": "the same boy electrocuted, hair standing on end, arms spread, small yellow sparks around him"},
+    {"ref": "games/the-electric-eel-attack/assets/Graficos/hunter.png", "recorte": [0, 0, 40, 30], "es": "a green eel with a long wavy S-shaped body crawling flat on the ground, head on the left facing left, side view"},
+    {"ref": "games/the-electric-eel-attack/assets/Graficos/hunter.png", "recorte": [40, 0, 40, 30], "es": "the same green eel crawling, body wave shifted (second walk frame), facing left"},
+    {"ref": "games/the-electric-eel-attack/assets/Graficos/hunter.png", "recorte": [0, 30, 40, 30], "es": "the same eel electrified, glowing bright yellow with small electric sparks, facing left"},
+    {"ref": "games/the-electric-eel-attack/assets/Graficos/kamikaze.png", "recorte": [0, 0, 20, 40], "es": "a thin cyan eel standing vertically, head at the top, long wavy tail below"},
+    {"ref": "games/the-electric-eel-attack/assets/Graficos/kamikaze.png", "recorte": [0, 40, 20, 40], "es": "the same thin vertical eel electrified, bright yellow with sparks, head at the top"},
+    {"ref": "games/the-electric-eel-attack/assets/Graficos/pila.png", "es": "a big battery cell standing upright: green body, yellow top band, grey caps"},
+    {"ref": "games/the-electric-eel-attack/assets/Graficos/mapa.png", "es": "a torn scrap of treasure map, beige paper with red dotted path marks"},
+    {"ref": "games/the-electric-eel-attack/assets/Graficos/star.png", "es": "a swirling white and light blue star-shaped magic portal"},
+    {"ref": "games/the-electric-eel-attack/assets/Graficos/arbusto.png", "es": "a round leafy green bush"},
+    {"ref": "games/the-electric-eel-attack/assets/Graficos/nube.png", "es": "a fluffy white cartoon cloud"},
+    {"ref": "games/the-electric-eel-attack/assets/Graficos/pajaro.png", "es": "a tiny black bird silhouette with wings spread, seen from afar"}
+  ]
+}

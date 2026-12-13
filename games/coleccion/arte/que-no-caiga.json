@@ -1,0 +1,16 @@
+{
+  "titulo": "Que No Caiga",
+  "tema": "keepy-uppy football on a sunny park pitch during the World Cup, front view, 2D cartoon",
+  "paleta": "jersey red, black shorts, skin beige, brown hair, black and white football, bomb navy blue, fire orange and yellow, leaf green",
+  "celdas": [
+    {"ref": "games/que-no-caiga/assets/images/jugador1-sheet1.png", "recorte": [53, 1, 27, 47], "es": "a small boy footballer standing, front view, big round head with brown hair, red jersey, black shorts and shoes, arms at his sides"},
+    {"ref": "games/que-no-caiga/assets/images/jugador1-sheet1.png", "recorte": [30, 50, 27, 47], "es": "the same boy standing and looking up, front view, chin raised"},
+    {"ref": "games/que-no-caiga/assets/images/jugador1-sheet1.png", "recorte": [82, 1, 27, 47], "es": "the same boy kicking upwards, front view, right leg raised to the side"},
+    {"ref": "games/que-no-caiga/assets/images/jugador1-sheet1.png", "recorte": [1, 1, 50, 47], "es": "the same boy burnt black by an explosion, charcoal body, spiky smoking hair, white eyes"},
+    {"ref": "games/que-no-caiga/assets/images/pelota-sheet0.png", "es": "a classic black and white football (soccer ball), perfectly round"},
+    {"ref": "games/que-no-caiga/assets/images/bomba-sheet1.png", "recorte": [113, 1, 50, 50], "es": "a round navy-blue cartoon bomb with a short lit fuse on top"},
+    {"ref": "games/que-no-caiga/assets/images/bomba-sheet1.png", "recorte": [165, 1, 50, 50], "es": "the same round cartoon bomb glowing hot red, lit fuse sparking"},
+    {"ref": "games/que-no-caiga/assets/images/bomba-sheet0.png", "recorte": [113, 1, 110, 110], "es": "a big round cartoon explosion, yellow-white core, orange and red puffs, white spikes"},
+    {"ref": "games/que-no-caiga/assets/images/bomba-sheet1.png", "recorte": [1, 1, 110, 110], "es": "a round cloud of grey smoke puffs"}
+  ]
+}

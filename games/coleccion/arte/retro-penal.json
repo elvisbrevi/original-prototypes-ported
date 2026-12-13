@@ -1,0 +1,18 @@
+{
+  "titulo": "Retro Penal",
+  "tema": "penalty shootout in a football stadium, Chilean national team, seen from behind the penalty taker, 2D retro cartoon",
+  "paleta": "Chile red jersey, blue shorts, white socks, goalkeeper yellow and black, black and white football, violet arrow",
+  "celdas": [
+    {"ref": "games/retro-penal/assets/images/jugador-sheet0.png", "recorte": [1, 1, 144, 224], "es": "a footballer seen from behind, red jersey with number 13, blue shorts, white socks, hands on hips, standing"},
+    {"ref": "games/retro-penal/assets/images/jugador-sheet0.png", "recorte": [147, 1, 144, 224], "es": "the same footballer from behind, running up to the ball, arms swinging"},
+    {"ref": "games/retro-penal/assets/images/jugador-sheet0.png", "recorte": [293, 1, 144, 224], "es": "the same footballer from behind, kicking the ball with the right leg"},
+    {"ref": "games/retro-penal/assets/images/jugador-sheet0.png", "recorte": [1, 227, 144, 224], "es": "the same footballer from behind, leg following through after the kick"},
+    {"ref": "games/retro-penal/assets/images/jugador-sheet0.png", "recorte": [147, 227, 144, 224], "es": "the same footballer from behind celebrating, one fist raised high"},
+    {"ref": "games/retro-penal/assets/images/jugador-sheet1.png", "recorte": [1, 1, 144, 224], "es": "the same footballer from behind, both hands on his head in disappointment"},
+    {"ref": "games/retro-penal/assets/images/arquero-sheet0.png", "recorte": [1, 82, 67, 101], "es": "a goalkeeper facing the viewer in a ready stance, yellow and black kit, gloves, knees bent"},
+    {"ref": "games/retro-penal/assets/images/arquero-sheet0.png", "recorte": [1, 1, 148, 79], "es": "the same goalkeeper diving sideways in the air to the right, body horizontal, arms stretched"},
+    {"ref": "games/retro-penal/assets/images/arquero-sheet0.png", "recorte": [70, 109, 136, 49], "es": "the same goalkeeper lying on the grass on his side after a dive, arms stretched"},
+    {"ref": "games/retro-penal/assets/images/arquero-sheet0.png", "recorte": [70, 160, 92, 49], "es": "the same goalkeeper smothering low on the grass in the middle, body curled sideways, head to the right"},
+    {"ref": "games/retro-penal/assets/images/pelota-sheet0.png", "es": "a classic black and white football (soccer ball), perfectly round"}
+  ]
+}

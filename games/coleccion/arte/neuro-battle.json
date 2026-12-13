@@ -1,0 +1,15 @@
+{
+  "titulo": "Neuro Battle",
+  "tema": "cute cartoon neurons with big white eyes fighting spiky dark red viruses inside red body tissue, seen from above",
+  "paleta": "lime green player neuron, steel blue basic neuron, coral red square neuron, mustard yellow hexagon with black sunglasses, lime green diamond with a grey cannon, dark maroon virus with red eyes, pale green bullet",
+  "celdas": [
+    {"ref": "games/neuro-battle/assets/texturas/circulo.png", "recorte": [1969, 1, 39, 40], "es": "the player's neuron: the same round cell recolored lime green (the reference is blue), two big white eyes, dark outline"},
+    {"ref": "games/neuro-battle/assets/texturas/circulo.png", "recorte": [1, 1, 37, 40], "es": "a round steel blue neuron with two big white eyes and a dark outline"},
+    {"ref": "games/neuro-battle/assets/texturas/cuadrado.png", "recorte": [1282, 773, 123, 120], "es": "a coral red rounded square neuron with two big white eyes and a dark outline"},
+    {"ref": "games/neuro-battle/assets/texturas/defensa.png", "recorte": [1030, 261, 114, 133], "es": "a mustard yellow hexagon neuron wearing black sunglasses"},
+    {"ref": "games/neuro-battle/assets/texturas/atake.png", "recorte": [1026, 516, 123, 150], "es": "a lime green diamond neuron with two big white eyes and a small grey cannon on top pointing straight up"},
+    {"ref": "games/neuro-battle/assets/texturas/enemigo1.png", "recorte": [2, 242, 73, 74], "es": "a spiky dark maroon virus blob with angry red eyes"},
+    {"ref": "games/neuro-battle/assets/texturas/enemigo1.png", "recorte": [675, 164, 81, 67], "es": "the same spiky virus, slightly squashed, spikes in a different position"},
+    {"ref": "games/neuro-battle/assets/texturas/bala.png", "recorte": [1, 2, 20, 67], "es": "a small glowing pale green energy bullet, a vertical capsule"}
+  ]
+}

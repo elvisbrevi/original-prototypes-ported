@@ -1,0 +1,18 @@
+{
+  "titulo": "One Button Prototype",
+  "tema": "a small grey cartoon robot boy with a big boxy helmet head bouncing around a jungle cave with spikes, red dragons and a golden star",
+  "paleta": "steel grey and white robot with dark visor, red-orange dragons, golden yellow star, silver spikes, lime green leaves, teal flower",
+  "celdas": [
+    {"ref": "games/one-button-prototype/assets/texturas/RobotBoyRunSprite.png", "recorte": [13, 1, 122, 215], "es": "the robot boy running, side view facing right, left leg forward"},
+    {"ref": "games/one-button-prototype/assets/texturas/RobotBoyRunSprite.png", "recorte": [1129, 17, 114, 225], "es": "the same robot running, side view facing right, right leg forward"},
+    {"ref": "games/one-button-prototype/assets/texturas/RobotBoyJumpSprite.png", "recorte": [1408, 2, 117, 235], "es": "the same robot jumping, knees tucked up, facing right"},
+    {"ref": "games/one-button-prototype/assets/texturas/RobotBoyCrouchSprite.png", "recorte": [2, 2, 204, 170], "es": "the same robot stumbling forward, bent over"},
+    {"ref": "games/one-button-prototype/assets/texturas/dragon_walk.png", "recorte": [2, 1, 90, 57], "es": "a small red-orange cartoon dragon walking on four legs, side view facing right"},
+    {"ref": "games/one-button-prototype/assets/texturas/dragon_walk.png", "recorte": [201, 1, 91, 56], "es": "the same dragon walking, the other legs forward"},
+    {"ref": "games/one-button-prototype/assets/texturas/star-md.png", "es": "a shiny five-pointed golden star"},
+    {"ref": "games/one-button-prototype/assets/texturas/death trap asset sheet.png", "recorte": [120, 0, 120, 163], "es": "three sharp silver metal spikes standing in a row"},
+    {"ref": "games/one-button-prototype/assets/texturas/Grass.png", "es": "a tuft of bright lime green jungle grass"},
+    {"ref": "games/one-button-prototype/assets/texturas/Flowers.png", "es": "a teal jungle flower with long blue stamens on a purple stem"},
+    {"ref": "games/one-button-prototype/assets/texturas/foliage.png", "es": "a hanging vine branch with heart-shaped green leaves"}
+  ]
+}

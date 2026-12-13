@@ -10,6 +10,22 @@ web version will get one (phase 4 of the plan). Progress is tracked in [PLAN.md]
 builds everything natively and for wasm ([GitHub Actions](.github/workflows/build.yml)):
 ![build](https://github.com/elvisbrevi/original-prototypes-ported/actions/workflows/build.yml/badge.svg)
 
+## Museo Infinito: all of them in one endless game
+
+[games/coleccion](games/coleccion) gathers every port into a single game with a menu. Each prototype
+becomes an **endless** game with its original mechanic (it keeps getting harder until you lose, and
+keeps your record), drawn with minimalist remastered art: one 4x4 atlas of 128 px sprites per game,
+redrawn from the original sprites with the OpenAI Images API by [tools/arte.py](tools/arte.py)
+(one call per game, about US$0.03; backgrounds are drawn with shapes, not assets).
+
+```sh
+cargo run --release -p coleccion [slug]   # PC (with a slug it starts in that game)
+tools/build_web.sh coleccion              # web, in dist/coleccion
+python3 -I tools/arte.py generar [slug]   # new art (needs OPENAI_API_KEY; cached in target/arte)
+```
+
+Controls: arrows/WASD, Z (A) and X/Space (B), mouse or touch; Esc or MENÚ returns to the menu.
+
 ## Showroom
 
 | Year | Game | Made with | Rust + macroquad port |

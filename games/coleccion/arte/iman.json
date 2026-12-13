@@ -1,0 +1,16 @@
+{
+  "titulo": "IMAN",
+  "tema": "a chubby blond boy in a white t-shirt with a big blue '00', red shorts and a green backpack with a magnet antenna, walking through sunny countryside with industrial scaffolding",
+  "paleta": "blond yellow hair, white shirt with blue 00, red shorts, olive green backpack, steel blue magnet, light blue crate, leafy yellow green",
+  "celdas": [
+    {"ref": "games/iman/assets/personajes/nino.png", "recorte": [0, 0, 80, 105], "es": "the boy walking, side view facing left, backpack on his back, left leg forward"},
+    {"ref": "games/iman/assets/personajes/nino.png", "recorte": [160, 0, 80, 105], "es": "the same boy walking facing left, legs passing each other"},
+    {"ref": "games/iman/assets/personajes/nino.png", "recorte": [320, 0, 80, 105], "es": "the same boy walking facing left, right leg forward"},
+    {"ref": "games/iman/assets/personajes/nino.png", "recorte": [480, 0, 80, 105], "es": "the same boy walking facing left, legs together"},
+    {"ref": "games/iman/assets/personajes/nino.png", "recorte": [240, 105, 80, 105], "es": "the same boy standing still, facing left, hands on his belly"},
+    {"ref": "games/iman/assets/personajes/nino.png", "recorte": [400, 105, 80, 105], "es": "the same boy jumping, one arm raised high, facing left"},
+    {"ref": "games/iman/assets/personajes/nino.png", "recorte": [480, 105, 80, 105], "es": "the same boy facing left, leaning back with one arm stretched forward, as if pulled by a magnet"},
+    {"ref": "games/iman/assets/plataformas/01.png", "es": "a light blue metal crate with rounded corners and a dark outline"},
+    {"ref": "games/iman/assets/ramas/01.png", "es": "a small tree with a round leafy yellow green crown and a short brown trunk"}
+  ]
+}

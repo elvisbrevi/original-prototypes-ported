@@ -1,0 +1,19 @@
+{
+  "titulo": "The Meaning of Christmas",
+  "tema": "Christmas gifts falling over a dark night sky with a red moon while a mountain of money rises from below, 2D mobile game",
+  "paleta": "night navy blue, blood orange moon, gift pink, gift blue, candy red and white, flame orange and yellow, banknote pale green, coin gold",
+  "celdas": [
+    {"ref": "games/the-meaning-of-christmas/assets/imagenes/regalo1.png", "es": "a pink gift box with a golden ribbon and bow, front view"},
+    {"ref": "games/the-meaning-of-christmas/assets/imagenes/regalo2.png", "es": "a blue gift box with white snowflake dots and an orange ribbon with a golden bow, front view"},
+    {"ref": "games/the-meaning-of-christmas/assets/imagenes/regalo3.png", "es": "a red and white candy-striped gift box with a green ribbon bow, front view"},
+    {"ref": "games/the-meaning-of-christmas/assets/imagenes/luna.png", "es": "a big round orange-red blood moon with soft dark craters"},
+    {"ref": "games/the-meaning-of-christmas/assets/imagenes/franja.png", "recorte": [0, 0, 64, 64], "es": "a burning flame, frame 1 of a 4-frame looping fire animation"},
+    {"ref": "games/the-meaning-of-christmas/assets/imagenes/franja.png", "recorte": [64, 0, 64, 64], "es": "the same flame, frame 2 of the fire loop, tips leaning left"},
+    {"ref": "games/the-meaning-of-christmas/assets/imagenes/franja.png", "recorte": [128, 0, 64, 64], "es": "the same flame, frame 3 of the fire loop, taller"},
+    {"ref": "games/the-meaning-of-christmas/assets/imagenes/franja.png", "recorte": [192, 0, 64, 64], "es": "the same flame, frame 4 of the fire loop, tips leaning right"},
+    {"ref": "games/the-meaning-of-christmas/assets/imagenes/dinero.png", "recorte": [64, 60, 40, 28], "es": "a small loose stack of pale green dollar banknotes"},
+    {"ref": "games/the-meaning-of-christmas/assets/imagenes/dinero.png", "recorte": [14, 86, 24, 24], "es": "a short stack of shiny gold coins"},
+    {"ref": "games/the-meaning-of-christmas/assets/imagenes/dinero.png", "recorte": [160, 172, 70, 72], "es": "a pale green money sack tied at the top with a big black dollar sign"},
+    {"ref": "games/the-meaning-of-christmas/assets/imagenes/imagen titulo.png", "recorte": [101, 56, 58, 104], "es": "a decorated Christmas tree with a gold star on top, orange baubles and a yellow garland"}
+  ]
+}

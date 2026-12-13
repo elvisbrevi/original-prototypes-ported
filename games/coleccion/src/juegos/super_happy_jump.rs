@@ -1,0 +1,264 @@
+// Super Happy Jump (2014): el vaquero corre solo; se salta tocando y se vuelve a saltar en el aire.
+// Cada par de cactus deja un hueco con una moneda, que da un punto; tocar un cactus termina la
+// carrera. Ya era infinito: ahora además acelera y los huecos se estrechan con cada par.
+
+use macroquad::prelude::*;
+use museo::{ConfigTactil, Cruceta};
+
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego};
+
+pub const FICHA: Ficha = Ficha {
+    slug: "super-happy-jump",
+    titulo: "Super Happy Jump",
+    anio: 2014,
+    ayuda: "toca o Espacio: saltar (otra vez en el aire: doble salto)",
+    color: Color::new(0.24, 0.52, 0.55, 1.0),
+    tactil: ConfigTactil {
+        cruceta: Cruceta::Ninguna,
+        botones: &[],
+        start: Some("MENÚ"),
+        zonas: &[],
+    },
+    atlas: include_bytes!("../../assets/super-happy-jump.png"),
+    nuevo: || Box::new(SuperHappyJump::nuevo()),
+};
+
+// Celdas del atlas (arte/super-happy-jump.json).
+const CORRE_A: usize = 0;
+const CORRE_B: usize = 1;
+const SALTA: usize = 2;
+const CAE: usize = 3;
+const MONEDA: usize = 4;
+const CACTUS: usize = 5;
+const CERCA: usize = 6;
+const POLVO: usize = 7;
+const FLOR: usize = 8;
+
+const SUELO: f32 = 470.0;
+const HEROE_X: f32 = 220.0;
+/// Medio ancho y medio alto de la caja del vaquero.
+const CAJA: Vec2 = vec2(16.0, 30.0);
+const GRAVEDAD: f32 = 2300.0;
+const SALTO: f32 = 800.0;
+const ANCHO_CACTUS: f32 = 56.0;
+
+struct Par {
+    x: f32,
+    /// Centro y alto del hueco entre los dos cactus.
+    hueco: f32,
+    alto: f32,
+    moneda: bool,
+}
+
+pub struct SuperHappyJump {
+    /// Distancia recorrida: la cámara.
+    x: f32,
+    y: f32,
+    vy: f32,
+    en_suelo: bool,
+    doble_salto: bool,
+    velocidad: f32,
+    pares: Vec<Par>,
+    creados: u32,
+    proximo: f32,
+    puntos: u32,
+    tiempo: f32,
+    /// Segundos desde que chocó.
+    muerto: Option<f32>,
+    polvo: Vec<(Vec2, f32)>,
+}
+
+impl SuperHappyJump {
+    fn nuevo() -> Self {
+        Self {
+            x: 0.0,
+            y: SUELO - CAJA.y,
+            vy: 0.0,
+            en_suelo: true,
+            doble_salto: true,
+            velocidad: 300.0,
+            pares: Vec::new(),
+            creados: 0,
+            proximo: ANCHO,
+            puntos: 0,
+            tiempo: 0.0,
+            muerto: None,
+            polvo: Vec::new(),
+        }
+    }
+
+    /// Los dos cactus de un par, en coordenadas de pantalla.
+    fn cactus(&self, par: &Par) -> [Rect; 2] {
+        let x = par.x - self.x - ANCHO_CACTUS / 2.0;
+        let arriba = par.hueco - par.alto / 2.0;
+        let abajo = par.hueco + par.alto / 2.0;
+        [
+            Rect::new(x, -40.0, ANCHO_CACTUS, arriba + 40.0),
+            Rect::new(x, abajo, ANCHO_CACTUS, SUELO - abajo),
+        ]
+    }
+}
+
+impl Minijuego for SuperHappyJump {
+    fn paso(&mut self, e: &Entrada) {
+        self.tiempo += DT;
+        self.polvo.retain_mut(|(_, t)| {
+            *t += DT;
+            *t < 0.4
+        });
+        if let Some(t) = &mut self.muerto {
+            *t += DT;
+            self.vy += GRAVEDAD * DT;
+            self.y += self.vy * DT;
+            return;
+        }
+
+        if e.accion() && (self.en_suelo || self.doble_salto) {
+            if !self.en_suelo {
+                self.doble_salto = false;
+            }
+            self.vy = -SALTO;
+            self.en_suelo = false;
+            self.polvo.push((vec2(HEROE_X, self.y + CAJA.y), 0.0));
+        }
+        self.vy += GRAVEDAD * DT;
+        self.y += self.vy * DT;
+        if self.y + CAJA.y >= SUELO {
+            self.y = SUELO - CAJA.y;
+            self.vy = 0.0;
+            self.en_suelo = true;
+            self.doble_salto = true;
+        }
+        if self.y < CAJA.y {
+            self.y = CAJA.y;
+            self.vy = self.vy.max(0.0);
+        }
+        self.x += self.velocidad * DT;
+
+        // Un par cada 2,5 s como en el original, cada vez más rápido y más seguido.
+        if self.x + ANCHO + 100.0 > self.proximo {
+            let alto = (230.0 - 4.0 * self.creados as f32).max(165.0);
+            let margen = 40.0 + alto / 2.0;
+            self.pares.push(Par {
+                x: self.proximo,
+                hueco: rand::gen_range(margen, SUELO - margen),
+                alto,
+                moneda: true,
+            });
+            self.creados += 1;
+            self.velocidad = (self.velocidad + 8.0).min(560.0);
+            self.proximo += self.velocidad * (2.5 - 0.03 * self.creados as f32).max(1.6);
+        }
+        self.pares.retain(|p| p.x - self.x > -ANCHO_CACTUS);
+
+        let heroe = Rect::new(
+            HEROE_X - CAJA.x,
+            self.y - CAJA.y,
+            CAJA.x * 2.0,
+            CAJA.y * 2.0,
+        );
+        let mut choca = false;
+        for i in 0..self.pares.len() {
+            choca |= self
+                .cactus(&self.pares[i])
+                .iter()
+                .any(|c| c.overlaps(&heroe));
+            let par = &mut self.pares[i];
+            if par.moneda && vec2(par.x - self.x, par.hueco).distance(vec2(HEROE_X, self.y)) < 44.0
+            {
+                par.moneda = false;
+                self.puntos += 1;
+            }
+        }
+        if choca {
+            self.muerto = Some(0.0);
+            self.vy = -600.0;
+        }
+    }
+
+    fn dibujar(&self, l: &Lienzo) {
+        clear_background(Color::from_hex(0x58b7c4));
+        draw_rectangle(0.0, 0.0, ANCHO, 180.0, Color::from_hex(0x3f8f9e));
+        // Lomas lejanas, cactus a media distancia y la cerca: tres capas de paralaje.
+        for k in 0..6 {
+            let x = k as f32 * 240.0 - (self.x * 0.15) % 240.0;
+            draw_circle(
+                x,
+                SUELO + 40.0,
+                150.0 + (k % 3) as f32 * 30.0,
+                Color::from_hex(0x8fd0c2),
+            );
+        }
+        for k in 0..8 {
+            let n = (self.x * 0.5 / 160.0) as i32 + k;
+            let x = n as f32 * 160.0 - self.x * 0.5;
+            if n % 3 != 0 {
+                l.sprite_ex(
+                    CACTUS,
+                    vec2(x, SUELO - 40.0),
+                    80.0,
+                    0.0,
+                    n % 2 == 0,
+                    Color::new(0.75, 0.9, 0.85, 1.0),
+                );
+            }
+        }
+        for k in 0..26 {
+            let x = k as f32 * 40.0 - self.x % 40.0;
+            l.sprite(CERCA, vec2(x, SUELO - 18.0), 40.0);
+        }
+        draw_rectangle(0.0, SUELO, ANCHO, ALTO - SUELO, Color::from_hex(0xe3c45a));
+        draw_rectangle(0.0, SUELO, ANCHO, 8.0, Color::from_hex(0xc9a43c));
+        for k in 0..6 {
+            let n = (self.x / 230.0) as i32 + k;
+            l.sprite(
+                FLOR,
+                vec2(n as f32 * 230.0 - self.x + 60.0, SUELO + 30.0),
+                26.0,
+            );
+        }
+
+        for par in &self.pares {
+            for (i, c) in self.cactus(par).iter().enumerate() {
+                let punta = if i == 0 { c.bottom() } else { c.y };
+                draw_rectangle(c.x, c.y, c.w, c.h, Color::from_hex(0x2f7d32));
+                draw_circle(c.center().x, punta, c.w / 2.0, Color::from_hex(0x2f7d32));
+                draw_rectangle(c.x + 10.0, c.y, 8.0, c.h, Color::from_hex(0x4caf50));
+                draw_rectangle(c.x + 34.0, c.y, 5.0, c.h, Color::from_hex(0x1f5e22));
+            }
+            if par.moneda {
+                let salto = (self.tiempo * 5.0 + par.x).sin() * 4.0;
+                l.sprite(MONEDA, vec2(par.x - self.x, par.hueco + salto), 44.0);
+            }
+        }
+
+        for (p, t) in &self.polvo {
+            let c = Color::new(1.0, 1.0, 1.0, 1.0 - t / 0.4);
+            l.sprite_ex(
+                POLVO,
+                *p - vec2(self.velocidad * t, 0.0),
+                30.0 + t * 60.0,
+                0.0,
+                false,
+                c,
+            );
+        }
+        let centro = vec2(HEROE_X, self.y - 8.0);
+        match self.muerto {
+            Some(t) => l.sprite_ex(CAE, centro, 84.0, t * 8.0, false, WHITE),
+            None if !self.en_suelo => l.sprite(SALTA, centro, 84.0),
+            None => {
+                let paso = (self.tiempo * 8.0) as i32 % 2;
+                l.sprite(if paso == 0 { CORRE_A } else { CORRE_B }, centro, 84.0);
+            }
+        }
+    }
+
+    fn puntos(&self) -> u32 {
+        self.puntos
+    }
+
+    fn terminado(&self) -> bool {
+        self.muerto.is_some_and(|t| t > 1.0)
+    }
+}

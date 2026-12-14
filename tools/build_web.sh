@@ -15,7 +15,9 @@ cargo build --release --target wasm32-unknown-unknown -p "$juego"
 destino="dist/$juego"
 rm -rf "$destino"
 mkdir -p "$destino"
-cp "target/wasm32-unknown-unknown/release/$juego.wasm" "$destino/"
+# La carpeta target puede no ser ./target (CARGO_TARGET_DIR o build.target-dir): se le pregunta a cargo.
+objetivo=$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
+cp "$objetivo/wasm32-unknown-unknown/release/$juego.wasm" "$destino/"
 
 # El título va escapado para HTML y para el reemplazo de sed.
 titulo_html=$(printf '%s' "$titulo" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/[\/&|]/\\&/g')

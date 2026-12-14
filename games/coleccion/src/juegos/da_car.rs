@@ -1,7 +1,9 @@
-// Da Car (2015): un rally Dakar en moto sobre cerros que salen al azar; se acelera con ↑, se
-// inclina la moto con ← → y, si el piloto se golpea la cabeza, se pierde. Aquí la pista no termina:
-// los cerros son cada vez más altos y seguidos, y desde atrás avanza una tormenta de arena cada vez
-// más rápida. Un punto por metro; la carrera acaba con un cabezazo o si la tormenta te alcanza.
+// Da Car (2015): un rally Dakar en moto. La primera etapa es la carrera original ("InGame" de
+// data.js, en niveles/da-car.txt): la meta a la misma distancia, los mismos cuatro cerros que
+// salen al azar delante de la moto con las reglas del grupo "Spawn" y el reloj que sigue corriendo
+// aunque te caigas. Si el piloto se golpea la cabeza, pierde una vida y la etapa vuelve a empezar.
+// Después vienen las etapas 2, 3... con las mismas reglas: más largas, con los spawns más juntos,
+// más marcas de spawn y cerros más grandes o dados vuelta. Un punto por etapa terminada.
 
 use std::f32::consts::PI;
 
@@ -37,41 +39,282 @@ const CAIDO: usize = 3;
 const POLVO: usize = 4;
 const ARCO: usize = 5;
 
-/// Altura del llano, donde empieza la moto y cada cuántos píxeles hay un metro.
-const BASE: f32 = 450.0;
-const INICIO: f32 = 300.0;
-const METRO: f32 = 50.0;
-/// Radio de las ruedas y distancia entre ellas (las ruedas del sprite de la moto).
-const R: f32 = 18.0;
-const EJE: f32 = 78.0;
-const GRAVEDAD: f32 = 1400.0;
-/// Empuje de cada rueda en el suelo y velocidad máxima.
-const ACEL: f32 = 520.0;
-const VMAX: f32 = 520.0;
-/// Inclinación: aceleración y velocidad angular máximas (el original fijaba 200°/s).
-const GIRO: f32 = 16.0;
-const GIRO_MAX: f32 = 3.5;
+/// La carrera original, extraída de data.js por tools/niveles/da-car.py.
+const ORIGINAL: &str = include_str!("../../niveles/da-car.txt");
 
-/// Un cerro: una loma de coseno centrada en `x`.
+/// Radio de las ruedas y distancia entre ellas (las del original, por 1.2).
+const R: f32 = 16.0;
+const EJE: f32 = 76.0;
+/// Box2D con gravedad 10 y 50 px por metro: 500 px/s², por 1.2.
+const GRAVEDAD: f32 = 600.0;
+/// Las ruedas giran como mucho a 2805 °/s y suben 15 °/s por tick (y bajan 10 al soltar); con
+/// el radio de la rueda eso da la velocidad del borde.
+const VMAX: f32 = 2805.0 / 180.0 * PI * R;
+const RAMPA: f32 = 15.0 / 180.0 * PI * R * 60.0;
+const BAJADA: f32 = 10.0 / 180.0 * PI * R * 60.0;
+/// Agarre de la rueda en el suelo (el original tenía fricción 500: casi no resbala).
+const AGARRE: f32 = 1500.0;
+/// Velocidad de giro de la moto al inclinarla (el original fijaba 200°/s).
+const GIRO_MAX: f32 = 200.0 / 180.0 * PI;
+/// El terreno se guarda como alturas cada PASO px.
+const PASO: f32 = 4.0;
+/// La pendiente más parada del terreno (unos 50°).
+const PENDIENTE_MAX: f32 = 1.2;
+const VIDAS: u32 = 3;
+/// Con una rueda en el suelo y sin inclinar, lo que queda del giro de la moto en cada paso.
+const AMORTIGUA: f32 = 0.8;
+/// Lo que avanza la moto en un tick a toda velocidad, para ubicar los cerros que salen mientras
+/// la tirada no da ninguno (el original vuelve a tirar en el tick siguiente).
+const AVANCE_TICK: f32 = VMAX / 60.0;
+
+/// Un xorshift propio: las etapas se generan con su semilla (y las pruebas no dependen del
+/// generador global de macroquad).
+struct Azar(u64);
+
+impl Azar {
+    fn nuevo(semilla: u64) -> Self {
+        Self(semilla.max(1))
+    }
+    /// En [0, 1).
+    fn f(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 40) as f32 / (1u64 << 24) as f32
+    }
+    fn entre(&mut self, a: f32, b: f32) -> f32 {
+        a + (b - a) * self.f()
+    }
+}
+
+/// La carrera de data.js.
+struct Original {
+    suelo: f32,
+    moto: f32,
+    spawns: Vec<f32>,
+    distancia: f32,
+    fin: f32,
+    meta: f32,
+    /// Perfil de cada cerro: (x desde su centro, y absoluta), de izquierda a derecha.
+    cerros: Vec<Vec<Vec2>>,
+}
+
+fn leer_original() -> Original {
+    let mut o = Original {
+        suelo: 0.0,
+        moto: 0.0,
+        spawns: Vec::new(),
+        distancia: 0.0,
+        fin: 0.0,
+        meta: 0.0,
+        cerros: Vec::new(),
+    };
+    for linea in ORIGINAL.lines().filter(|l| !l.starts_with('#')) {
+        let mut partes = linea.split_whitespace();
+        let (Some(clave), Some(valor)) = (partes.next(), partes.next()) else {
+            continue;
+        };
+        let n = || valor.parse::<f32>().expect("número en da-car.txt");
+        match clave {
+            "suelo" => o.suelo = n(),
+            "moto" => o.moto = n(),
+            "spawn" => o.spawns.push(n()),
+            "distancia" => o.distancia = n(),
+            "fin" => o.fin = n(),
+            "meta" => o.meta = n(),
+            "cerro" => o.cerros.push(
+                partes
+                    .map(|p| {
+                        let (x, y) = p.split_once(',').expect("punto x,y");
+                        vec2(x.parse().unwrap(), y.parse().unwrap())
+                    })
+                    .collect(),
+            ),
+            _ => panic!("línea desconocida en da-car.txt: {linea}"),
+        }
+    }
+    o
+}
+
+/// Un cerro puesto en la pista.
+#[derive(Clone, Copy)]
 struct Cerro {
     x: f32,
-    ancho: f32,
-    alto: f32,
+    tipo: usize,
+    espejo: bool,
+    escala: f32,
+}
+
+/// Una etapa: sus cerros, la meta y el terreno ya calculado.
+struct Etapa {
+    numero: u32,
+    cerros: Vec<Cerro>,
+    meta: f32,
+    alturas: Vec<f32>,
+}
+
+/// Lo que endurece cada etapa: largo (factor sobre la carrera original), distancia de spawn,
+/// marcas de spawn, escala máxima de los cerros y probabilidad de que salgan dados vuelta.
+fn dificultad(n: u32) -> (f32, f32, usize, f32, f32) {
+    let k = (n - 1) as f32;
+    if n == 1 {
+        return (1.0, 1.0, 3, 1.0, 0.0);
+    }
+    (
+        (1.0 + 0.15 * k).min(2.5),
+        (1.0 - 0.025 * k).max(0.75),
+        (3 + (n as usize - 1) / 2).min(7),
+        (1.0 + 0.025 * k).min(1.3),
+        0.3,
+    )
+}
+
+/// Arma la etapa `n` con las reglas del grupo "Spawn": cada marca, cuando la moto la pasa por
+/// `distancia`, tira round(random(0, 4)) para cada cerro (sale el que saca su número; si no sale
+/// ninguno vuelve a tirar al tick siguiente) y salta a `distancia` delante de la moto, donde
+/// nacen los cerros. Pasado `fin` ya no salen más.
+fn generar(o: &Original, n: u32, semilla: u64) -> Etapa {
+    let mut azar = Azar::nuevo(semilla);
+    let (largo, juntos, marcas, escala_max, volteo) = dificultad(n);
+    let meta = o.moto + (o.meta - o.moto) * largo;
+    let fin = meta - (o.meta - o.fin);
+    let distancia = o.distancia * juntos;
+    let mut spawns = o.spawns.clone();
+    while spawns.len() < marcas {
+        // Marcas nuevas: copias corridas de las originales.
+        let base = o.spawns[spawns.len() % o.spawns.len()];
+        spawns.push(base + azar.entre(120.0, 260.0));
+    }
+    let mut cerros = Vec::new();
+    for s in spawns {
+        let mut x = s;
+        loop {
+            let mut moto = x + distancia + azar.entre(0.0, AVANCE_TICK);
+            if moto >= fin {
+                break;
+            }
+            let salen = loop {
+                let salen: Vec<usize> = (0..o.cerros.len())
+                    .filter(|&k| (azar.f() * 4.0).round() as usize == k)
+                    .collect();
+                if !salen.is_empty() {
+                    break salen;
+                }
+                moto += AVANCE_TICK;
+            };
+            x = moto + distancia;
+            for tipo in salen {
+                cerros.push(Cerro {
+                    x,
+                    tipo,
+                    espejo: azar.f() < volteo,
+                    escala: azar.entre(1.0, escala_max),
+                });
+            }
+        }
+    }
+    let mut etapa = Etapa {
+        numero: n,
+        cerros,
+        meta,
+        alturas: Vec::new(),
+    };
+    let muestras = ((meta + 2.0 * ANCHO) / PASO) as usize;
+    etapa.alturas = (0..muestras)
+        .map(|i| altura_cerros(o, &etapa.cerros, i as f32 * PASO))
+        .collect();
+    // Las caras más paradas que PENDIENTE_MAX se rellenan al pie (como el agarre de Box2D, que
+    // no deja que la rueda se trabe contra un escalón).
+    let paso = PENDIENTE_MAX * PASO;
+    for i in 1..muestras {
+        etapa.alturas[i] = etapa.alturas[i].min(etapa.alturas[i - 1] + paso);
+    }
+    for i in (0..muestras - 1).rev() {
+        etapa.alturas[i] = etapa.alturas[i].min(etapa.alturas[i + 1] + paso);
+    }
+    etapa
+}
+
+/// La altura del terreno en x: el llano y, encima, el más alto de los cerros que lo cubren.
+fn altura_cerros(o: &Original, cerros: &[Cerro], x: f32) -> f32 {
+    let mut y = o.suelo;
+    for c in cerros {
+        let p = &o.cerros[c.tipo];
+        let mut u = (x - c.x) / c.escala;
+        if c.espejo {
+            u = -u;
+        }
+        let (a, b) = (p[0].x, p[p.len() - 1].x);
+        if u <= a || u >= b {
+            continue;
+        }
+        let i = p.windows(2).position(|w| u <= w[1].x).unwrap_or(0);
+        let t = (u - p[i].x) / (p[i + 1].x - p[i].x);
+        let alto = o.suelo - (p[i].y + (p[i + 1].y - p[i].y) * t);
+        y = y.min(o.suelo - alto * c.escala);
+    }
+    y
+}
+
+impl Etapa {
+    fn punto(&self, i: isize) -> Vec2 {
+        let i = i.clamp(0, self.alturas.len() as isize - 1);
+        vec2(i as f32 * PASO, self.alturas[i as usize])
+    }
+
+    fn altura(&self, x: f32) -> f32 {
+        let i = (x / PASO).floor() as isize;
+        let (a, b) = (self.punto(i), self.punto(i + 1));
+        a.y + (b.y - a.y) * ((x - a.x) / PASO).clamp(0.0, 1.0)
+    }
+
+    /// Saca una rueda del terreno (círculo contra la línea del terreno) y dice hacia dónde la
+    /// empuja el suelo.
+    fn apoyar(&self, mut p: Vec2) -> Option<(Vec2, Vec2)> {
+        // Si el centro quedó bajo tierra, primero vuelve arriba.
+        let h = self.altura(p.x);
+        if p.y > h {
+            p.y = h - R;
+        }
+        let mut normal = Vec2::ZERO;
+        let i0 = ((p.x - R) / PASO).floor() as isize - 1;
+        let i1 = ((p.x + R) / PASO).ceil() as isize + 1;
+        for i in i0..i1 {
+            let (a, b) = (self.punto(i), self.punto(i + 1));
+            let ab = b - a;
+            let q = a + ab * ((p - a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0);
+            let d = p - q;
+            let dist = d.length();
+            if dist < R && dist > 1e-4 {
+                let n = d / dist;
+                p += n * (R - dist);
+                normal += n;
+            }
+        }
+        (normal != Vec2::ZERO).then(|| (p, normal.normalize()))
+    }
 }
 
 pub struct DaCar {
+    original: Original,
+    etapa: Etapa,
     /// Rueda trasera y delantera (integración de Verlet: la velocidad es `ruedas - antes`).
     ruedas: [Vec2; 2],
     antes: [Vec2; 2],
-    apoyo: [bool; 2],
+    /// Hacia dónde empuja el suelo a cada rueda, si la toca.
+    apoyo: [Option<Vec2>; 2],
     giro_ruedas: f32,
-    camara: f32,
-    /// Lo más lejos que llegó la moto: los puntos.
-    lejos: f32,
-    /// Frente de la tormenta de arena.
-    tormenta: f32,
-    cerros: Vec<Cerro>,
-    proximo: f32,
+    /// La velocidad a la que se le ordena girar a las ruedas (velocidadMoto del original).
+    objetivo: f32,
+    camara: Vec2,
+    vidas: u32,
+    terminadas: u32,
+    /// El reloj de la etapa: no vuelve a cero al caerse, sí al llegar a la meta.
+    reloj: f32,
+    /// Arrancó la etapa (con ↑, como "Presiona UP para comenzar").
+    empezo: bool,
+    /// Segundos desde la meta (y el tiempo que hizo).
+    llegada: Option<(f32, f32)>,
     tiempo: f32,
     /// Segundos desde el choque, y el piloto que sale volando (posición y velocidad).
     muerto: Option<f32>,
@@ -81,52 +324,41 @@ pub struct DaCar {
 
 impl DaCar {
     fn nuevo() -> Self {
+        let original = leer_original();
+        let etapa = generar(&original, 1, rand::rand() as u64 + 1);
         let mut juego = Self {
+            original,
+            etapa,
             ruedas: [Vec2::ZERO; 2],
             antes: [Vec2::ZERO; 2],
-            apoyo: [true; 2],
+            apoyo: [None; 2],
             giro_ruedas: 0.0,
-            camara: 0.0,
-            lejos: INICIO,
-            tormenta: INICIO - 900.0,
-            cerros: Vec::new(),
-            proximo: INICIO + 700.0,
+            objetivo: 0.0,
+            camara: Vec2::ZERO,
+            vidas: VIDAS,
+            terminadas: 0,
+            reloj: 0.0,
+            empezo: false,
+            llegada: None,
             tiempo: 0.0,
             muerto: None,
             piloto: (Vec2::ZERO, Vec2::ZERO),
             polvo: Vec::new(),
         };
-        for (i, x) in [INICIO - EJE / 2.0, INICIO + EJE / 2.0]
-            .into_iter()
-            .enumerate()
-        {
-            juego.ruedas[i] = vec2(x, juego.altura(x) - R);
-        }
-        juego.antes = juego.ruedas;
+        juego.largar();
         juego
     }
 
-    fn altura(&self, x: f32) -> f32 {
-        let mut y = BASE + 14.0 * (x / 260.0).sin();
-        for c in &self.cerros {
-            let t = (x - c.x) / c.ancho;
-            if t.abs() < 1.0 {
-                y -= c.alto * (1.0 + (t * PI).cos()) / 2.0;
-            }
+    /// La moto vuelve a la línea de largada de la etapa.
+    fn largar(&mut self) {
+        let x0 = self.original.moto;
+        for (i, x) in [x0 - EJE / 2.0, x0 + EJE / 2.0].into_iter().enumerate() {
+            self.ruedas[i] = vec2(x, self.etapa.altura(x) - R);
         }
-        y
-    }
-
-    fn pendiente(&self, x: f32) -> f32 {
-        (self.altura(x + 2.0) - self.altura(x - 2.0)) / 4.0
-    }
-
-    /// Saca la rueda del suelo a lo largo de su normal, si lo toca.
-    fn apoyar(&self, p: Vec2) -> Option<Vec2> {
-        let s = self.pendiente(p.x);
-        let largo = (1.0 + s * s).sqrt();
-        let dist = (self.altura(p.x) - p.y) / largo;
-        (dist < R).then(|| p + vec2(s, -1.0) / largo * (R - dist))
+        self.antes = self.ruedas;
+        self.objetivo = 0.0;
+        self.muerto = None;
+        self.camara = vec2(x0 - 300.0, 0.0);
     }
 
     /// Centro de la moto, su eje (de la rueda trasera a la delantera) y su "arriba".
@@ -134,28 +366,87 @@ impl DaCar {
         let eje = (self.ruedas[1] - self.ruedas[0]).normalize();
         let arriba = vec2(eje.y, -eje.x);
         (
-            (self.ruedas[0] + self.ruedas[1]) / 2.0 + arriba * 24.0,
+            (self.ruedas[0] + self.ruedas[1]) / 2.0 + arriba * 22.0,
             eje,
             arriba,
         )
     }
 
-    fn generar(&mut self) {
-        while self.proximo < self.camara + ANCHO + 600.0 {
-            // Cada 120 m los cerros crecen y se juntan más.
-            let d = ((self.proximo - INICIO) / 6000.0).min(6.0);
-            let ancho = rand::gen_range(90.0, 180.0 + 20.0 * d);
-            let alto = ancho * rand::gen_range(0.12, (0.25 + 0.04 * d).min(0.45));
-            self.cerros.push(Cerro {
-                x: self.proximo + ancho,
-                ancho,
-                alto,
-            });
-            self.proximo += ancho * rand::gen_range(0.8, 2.0)
-                + rand::gen_range(0.0, (500.0 - 70.0 * d).max(40.0));
+    fn cabeza(&self) -> Vec2 {
+        let (centro, eje, arriba) = self.cuerpo();
+        centro + arriba * 60.0 - eje * 2.0
+    }
+
+    /// Un paso de la moto (sin choques ni etapas): lo comparten el juego y las pruebas.
+    fn mover(&mut self, gas: bool, inclinar: f32) {
+        // Verlet: cada rueda sigue con su velocidad y cae.
+        for i in 0..2 {
+            let v = self.ruedas[i] - self.antes[i];
+            self.antes[i] = self.ruedas[i];
+            self.ruedas[i] += v + vec2(0.0, GRAVEDAD * DT * DT);
         }
-        let camara = self.camara;
-        self.cerros.retain(|c| c.x + c.ancho > camara - 300.0);
+        // Las ruedas giran a la velocidad ordenada: en el suelo la imponen con mucho agarre.
+        self.objetivo = if gas {
+            (self.objetivo + RAMPA * DT).min(VMAX)
+        } else {
+            (self.objetivo - BAJADA * DT).max(0.0)
+        };
+        for i in 0..2 {
+            let Some(n) = self.apoyo[i] else { continue };
+            let tangente = vec2(-n.y, n.x);
+            let v = (self.ruedas[i] - self.antes[i]) / DT;
+            if gas {
+                let dv = (self.objetivo - v.dot(tangente)).clamp(-AGARRE * DT, AGARRE * DT);
+                self.ruedas[i] += tangente * dv * DT;
+            } else {
+                // Rueda libre: rueda y se frena de a poco.
+                self.antes[i] = self.ruedas[i] - (self.ruedas[i] - self.antes[i]) * 0.997;
+            }
+        }
+        // Inclinar fija la velocidad de giro de la moto en ±200 °/s, como el SetAngularVelocity
+        // del original.
+        let (_, eje, arriba) = self.cuerpo();
+        let vel = [0, 1].map(|i| self.ruedas[i] - self.antes[i]);
+        if inclinar != 0.0 {
+            let w = (vel[1] - vel[0]).dot(arriba) / (EJE * DT);
+            let k = (inclinar * GIRO_MAX - w) * EJE * DT / 2.0;
+            self.ruedas[1] += arriba * k;
+            self.ruedas[0] -= arriba * k;
+        }
+        self.giro_ruedas += vel[0].dot(eje) / R;
+
+        self.apoyo = [None; 2];
+        for _ in 0..3 {
+            let d = self.ruedas[1] - self.ruedas[0];
+            let ajuste = d * (0.5 * (d.length() - EJE) / d.length());
+            self.ruedas[0] += ajuste;
+            self.ruedas[1] -= ajuste;
+            for i in 0..2 {
+                if let Some((p, n)) = self.etapa.apoyar(self.ruedas[i]) {
+                    self.ruedas[i] = p;
+                    self.apoyo[i] = Some(n);
+                }
+            }
+        }
+        // Con una rueda en el suelo, el chasis absorbe parte del giro (si no, cada aterrizaje
+        // con una sola rueda la daría vuelta).
+        if inclinar == 0.0 && self.apoyo.iter().any(Option::is_some) {
+            let (_, _, arriba) = self.cuerpo();
+            let vel = [0, 1].map(|i| self.ruedas[i] - self.antes[i]);
+            let resto = (vel[1] - vel[0]).dot(arriba) * (1.0 - AMORTIGUA) / 2.0;
+            self.antes[1] += arriba * resto;
+            self.antes[0] -= arriba * resto;
+        }
+    }
+
+    /// La cabeza toca el suelo o un cerro.
+    fn golpe(&self) -> bool {
+        let c = self.cabeza();
+        c.y + 9.0 > self.etapa.altura(c.x)
+    }
+
+    fn velocidad(&self) -> Vec2 {
+        (self.ruedas[0] + self.ruedas[1] - self.antes[0] - self.antes[1]) / 2.0 / DT
     }
 }
 
@@ -167,207 +458,197 @@ impl Minijuego for DaCar {
             *t += DT;
         }
         self.polvo.retain(|(_, _, t)| *t < 0.7);
-        let vivo = self.muerto.is_none();
+
         if let Some(t) = &mut self.muerto {
             *t += DT;
+            let t = *t;
             // El piloto sale volando y rebota en la arena.
             let (mut p, mut v) = self.piloto;
-            v.y += GRAVEDAD * DT;
+            v.y += GRAVEDAD * 2.0 * DT;
             p += v * DT;
-            let suelo = self.altura(p.x) - 14.0;
+            let suelo = self.etapa.altura(p.x) - 14.0;
             if p.y > suelo {
                 p.y = suelo;
                 v *= vec2(0.6, -0.3);
             }
             self.piloto = (p, v);
+            self.mover(false, 0.0);
+            if t > 1.6 && self.vidas > 0 {
+                // Como "Restart layout": la etapa vuelve a empezar y el reloj sigue.
+                self.largar();
+            }
+            return;
         }
 
-        // Verlet: cada rueda sigue con su velocidad y cae.
-        for i in 0..2 {
-            let v = self.ruedas[i] - self.antes[i];
-            self.antes[i] = self.ruedas[i];
-            self.ruedas[i] += v + vec2(0.0, GRAVEDAD * DT * DT);
+        let quiere_gas = e.arriba || e.a || e.b || e.puntero.is_some();
+        if quiere_gas && self.llegada.is_none() {
+            self.empezo = true;
         }
-        let (_, eje, arriba) = self.cuerpo();
-        let gas = vivo && (e.arriba || e.a || e.b || e.puntero.is_some());
-        for i in 0..2 {
-            if !self.apoyo[i] {
-                continue;
-            }
-            let tangente = vec2(1.0, self.pendiente(self.ruedas[i].x)).normalize();
-            let v = (self.ruedas[i] - self.antes[i]) / DT;
-            if gas && v.dot(tangente) < VMAX {
-                self.ruedas[i] += tangente * ACEL * DT * DT;
-            } else if !gas {
-                self.antes[i] = self.ruedas[i] - (self.ruedas[i] - self.antes[i]) * 0.996;
-            }
+        if self.empezo && self.llegada.is_none() {
+            self.reloj += DT;
         }
-        // Inclinar: las ruedas se empujan en sentidos contrarios, hasta GIRO_MAX.
-        let inclinar = if vivo {
+        // Pasada la meta la moto sigue sola, con lo que tenía.
+        let gas = self.empezo && quiere_gas && self.llegada.is_none();
+        let inclinar = if self.empezo && self.llegada.is_none() {
             e.izquierda as i32 as f32 - e.derecha as i32 as f32
         } else {
             0.0
         };
-        let vel = [0, 1].map(|i| self.ruedas[i] - self.antes[i]);
-        let w = (vel[1] - vel[0]).dot(arriba) / (EJE * DT);
-        if inclinar * w < GIRO_MAX {
-            let k = inclinar * GIRO * EJE / 2.0 * DT * DT;
-            self.ruedas[1] += arriba * k;
-            self.ruedas[0] -= arriba * k;
+        if gas && self.objetivo < self.velocidad().x {
+            self.objetivo = self.velocidad().x;
         }
-        self.giro_ruedas += vel[0].dot(eje) / R;
+        self.mover(gas, inclinar);
 
-        self.apoyo = [false; 2];
-        for _ in 0..3 {
-            let d = self.ruedas[1] - self.ruedas[0];
-            let ajuste = d * (0.5 * (d.length() - EJE) / d.length());
-            self.ruedas[0] += ajuste;
-            self.ruedas[1] -= ajuste;
-            for i in 0..2 {
-                if let Some(p) = self.apoyar(self.ruedas[i]) {
-                    self.ruedas[i] = p;
-                    self.apoyo[i] = true;
-                }
-            }
-        }
-
-        let (centro, eje, arriba) = self.cuerpo();
-        if gas && self.apoyo[0] && rand::gen_range(0, 4) == 0 {
+        let (centro, _, _) = self.cuerpo();
+        if gas && self.apoyo[0].is_some() && rand::gen_range(0, 4) == 0 {
             let v = vec2(rand::gen_range(-90.0, -30.0), rand::gen_range(-50.0, -10.0));
             self.polvo
                 .push((self.ruedas[0] + vec2(-6.0, R - 6.0), v, 0.0));
         }
-        self.camara = centro.x - INICIO;
-        self.lejos = self.lejos.max(centro.x);
-        self.tormenta = (self.tormenta + (110.0 + 1.6 * self.tiempo) * DT).max(centro.x - 1000.0);
-        self.generar();
+        // La cámara sigue a la moto; sube si la moto salta muy alto.
+        let objetivo = vec2(centro.x - 300.0, (centro.y - 160.0).min(0.0));
+        self.camara.x = objetivo.x;
+        self.camara.y += (objetivo.y - self.camara.y) * 0.1;
 
-        // Como en el original: la cabeza contra el suelo termina la carrera.
-        let cabeza = centro + arriba * 64.0 - eje * 2.0;
-        if vivo && (cabeza.y + 9.0 > self.altura(cabeza.x) || centro.x < self.tormenta) {
+        if let Some((t, _)) = &mut self.llegada {
+            *t += DT;
+            if *t > 2.5 {
+                // Siguiente etapa: más larga y más dura, el reloj a cero.
+                self.etapa = generar(
+                    &self.original,
+                    self.etapa.numero + 1,
+                    rand::rand() as u64 + 1,
+                );
+                self.llegada = None;
+                self.empezo = false;
+                self.reloj = 0.0;
+                self.largar();
+            }
+        } else if centro.x >= self.etapa.meta {
+            self.terminadas += 1;
+            self.llegada = Some((0.0, self.reloj));
+        } else if self.golpe() {
+            self.vidas -= 1;
             self.muerto = Some(0.0);
-            self.piloto = (
-                centro + arriba * 34.0,
-                (vel[0] + vel[1]) / 2.0 / DT + vec2(0.0, -350.0),
-            );
+            let (centro, _, arriba) = self.cuerpo();
+            self.piloto = (centro + arriba * 30.0, self.velocidad() + vec2(0.0, -350.0));
         }
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        clear_background(Color::from_hex(0x9fd4f2));
-        draw_circle(780.0, 90.0, 46.0, Color::from_hex(0xfff2b0));
-        // Dunas lejanas a media velocidad y el terreno, en tiras de 8 px.
-        let arena = Color::from_hex(0xe8c58a);
-        let tierra = Color::from_hex(0xc68a3a);
-        let borde = Color::from_hex(0x9c6424);
-        for k in 0..121 {
-            let x = k as f32 * 8.0;
-            let fondo = (x + self.camara * 0.4) / 150.0;
-            let y = 340.0 + 30.0 * fondo.sin() + 18.0 * (fondo * 2.3).cos();
-            draw_rectangle(x, y, 8.0, ALTO - y, arena);
+        // El cielo celeste del original, sus cerros café y el suelo azul.
+        clear_background(Color::from_rgba(153, 204, 255, 255));
+        draw_circle(800.0, 90.0, 40.0, Color::from_hex(0xfff2b0));
+        let cam = self.camara;
+        let suelo = self.original.suelo - cam.y;
+        let cerro = Color::from_hex(0xb07818);
+        let borde = Color::from_hex(0x8a5a10);
+        let paso = 6.0;
+        for k in 0..(ANCHO / paso) as i32 + 1 {
+            let x = k as f32 * paso;
             let (y0, y1) = (
-                self.altura(self.camara + x),
-                self.altura(self.camara + x + 8.0),
+                self.etapa.altura(cam.x + x) - cam.y,
+                self.etapa.altura(cam.x + x + paso) - cam.y,
             );
-            let (a, b) = (vec2(x, y0), vec2(x + 8.0, y1));
-            draw_triangle(a, b, vec2(x + 8.0, ALTO), tierra);
-            draw_triangle(a, vec2(x + 8.0, ALTO), vec2(x, ALTO), tierra);
-            draw_line(a.x, a.y, b.x, b.y, 4.0, borde);
+            let (a, b) = (vec2(x, y0), vec2(x + paso, y1));
+            draw_triangle(a, b, vec2(x + paso, suelo), cerro);
+            draw_triangle(a, vec2(x + paso, suelo), vec2(x, suelo), cerro);
+            if y0 < suelo - 1.0 || y1 < suelo - 1.0 {
+                draw_line(a.x, a.y, b.x, b.y, 3.0, borde);
+            }
         }
-        // Un arco cada 100 m.
-        let cien = 100.0 * METRO;
-        let primero = ((self.camara - INICIO) / cien).floor() as i32;
-        for n in primero.max(1)..primero + 3 {
-            let x = INICIO + n as f32 * cien;
-            let pie = vec2(x - self.camara, self.altura(x));
-            l.sprite(ARCO, pie - vec2(0.0, 62.0), 130.0);
-            l.texto(
-                &format!("{} m", n * 100),
-                pie - vec2(0.0, 140.0),
-                22.0,
-                BLACK,
-            );
+        draw_rectangle(0.0, suelo, ANCHO, 12.0, Color::from_rgba(64, 64, 204, 255));
+        draw_rectangle(0.0, suelo + 12.0, ANCHO, ALTO, Color::from_hex(0xe8c58a));
+
+        // La meta: el arco con su cartel.
+        let meta = vec2(self.etapa.meta - cam.x, suelo);
+        if (-200.0..ANCHO + 200.0).contains(&meta.x) {
+            l.sprite(ARCO, meta - vec2(0.0, 135.0), 300.0);
+            l.texto("META", meta - vec2(0.0, 243.0), 30.0, BLACK);
         }
 
         for (p, _, t) in &self.polvo {
             let c = Color::new(1.0, 1.0, 1.0, 0.8 - t);
-            l.sprite_ex(
-                POLVO,
-                *p - vec2(self.camara, 0.0),
-                22.0 + t * 50.0,
-                *t,
-                false,
-                c,
-            );
+            l.sprite_ex(POLVO, *p - cam, 22.0 + t * 50.0, *t, false, c);
         }
         let (centro, eje, arriba) = self.cuerpo();
         let angulo = eje.y.atan2(eje.x);
-        let pantalla = |p: Vec2| p - vec2(self.camara, 0.0);
         for rueda in self.ruedas {
-            l.sprite_ex(
-                RUEDA,
-                pantalla(rueda),
-                2.0 * R,
-                self.giro_ruedas,
-                false,
-                WHITE,
-            );
+            l.sprite_ex(RUEDA, rueda - cam, 2.0 * R, self.giro_ruedas, false, WHITE);
         }
-        l.sprite_ex(MOTO, pantalla(centro), 100.0, angulo, false, WHITE);
+        l.sprite_ex(MOTO, centro - cam, 96.0, angulo, false, WHITE);
         match self.muerto {
             None => l.sprite_ex(
                 PILOTO,
-                pantalla(centro + arriba * 34.0 - eje * 4.0),
-                90.0,
+                centro + arriba * 32.0 - eje * 4.0 - cam,
+                86.0,
                 angulo,
                 false,
                 WHITE,
             ),
             Some(t) => l.sprite_ex(
                 CAIDO,
-                pantalla(self.piloto.0),
-                90.0,
+                self.piloto.0 - cam,
+                86.0,
                 angulo + t * 9.0,
                 false,
                 WHITE,
             ),
         }
 
-        // La tormenta: una pared de arena con nubes de polvo en el frente; antes de verse, oscurece
-        // el borde izquierdo.
-        let frente = self.tormenta - self.camara;
-        let color = Color::new(0.8, 0.62, 0.36, 0.9);
-        if frente > 0.0 {
-            draw_rectangle(0.0, 0.0, frente, ALTO, color);
-            for k in 0..9 {
-                let y = k as f32 * 64.0;
-                let x = frente + (self.tiempo * 3.0 + k as f32).sin() * 14.0;
-                l.sprite_ex(
-                    POLVO,
-                    vec2(x, y),
-                    110.0,
-                    self.tiempo + k as f32,
-                    k % 2 == 0,
-                    color,
-                );
-            }
-        } else if frente > -500.0 {
-            draw_rectangle(
-                0.0,
-                0.0,
-                60.0,
-                ALTO,
-                Color::new(0.8, 0.62, 0.36, 0.6 * (1.0 + frente / 500.0)),
+        // Arriba: el reloj, la etapa y las vidas; a la derecha, el mapa con la meta.
+        let negro = Color::from_rgba(0, 0, 0, 220);
+        l.texto(
+            &format!("Tiempo: {} segundos", self.reloj as u32),
+            vec2(120.0, 26.0),
+            20.0,
+            negro,
+        );
+        l.texto(
+            &format!("ETAPA {}", self.etapa.numero),
+            vec2(70.0, 58.0),
+            22.0,
+            negro,
+        );
+        for i in 0..self.vidas {
+            l.sprite(PILOTO, vec2(140.0 + i as f32 * 26.0, 58.0), 40.0);
+        }
+        let (x0, largo) = (720.0, 120.0);
+        draw_rectangle(x0, 34.0, largo, 6.0, BLACK);
+        let avance = ((centro.x - self.original.moto) / (self.etapa.meta - self.original.moto))
+            .clamp(0.0, 1.0);
+        draw_rectangle(x0 + avance * largo - 6.0, 31.0, 12.0, 12.0, YELLOW);
+
+        if !self.empezo && self.muerto.is_none() {
+            l.texto(
+                "Presiona ↑ para comenzar",
+                vec2(ANCHO / 2.0, 220.0),
+                30.0,
+                BLACK,
+            );
+        }
+        if let Some((_, t)) = self.llegada {
+            l.texto(
+                &format!("¡ETAPA {} TERMINADA!", self.etapa.numero),
+                vec2(ANCHO / 2.0, 150.0),
+                36.0,
+                BLACK,
+            );
+            l.texto(
+                &format!("Tu tiempo fue: {} segundos.", t as u32),
+                vec2(ANCHO / 2.0, 196.0),
+                26.0,
+                BLACK,
             );
         }
     }
 
     fn puntos(&self) -> u32 {
-        ((self.lejos - INICIO) / METRO) as u32
+        self.terminadas
     }
 
     fn terminado(&self) -> bool {
-        self.muerto.is_some_and(|t| t > 1.5)
+        self.vidas == 0 && self.muerto.is_some_and(|t| t > 1.5)
     }
 }
 
@@ -376,23 +657,133 @@ mod pruebas {
     use super::*;
 
     #[test]
-    fn acelerar_avanza_y_quedarse_quieto_pierde() {
-        let mut j = DaCar::nuevo();
-        let gas = Entrada {
-            arriba: true,
-            ..Default::default()
-        };
-        for _ in 0..(4.0 / DT) as u32 {
-            j.paso(&gas);
+    fn la_carrera_original_se_lee_entera() {
+        let o = leer_original();
+        assert_eq!(o.spawns.len(), 3);
+        assert_eq!(o.cerros.len(), 4);
+        assert!(o.cerros.iter().all(|c| c.len() >= 5));
+        assert_eq!((o.distancia, o.fin, o.meta), (720.0, 12000.0, 13200.0));
+        assert!(o.moto < o.spawns[0] && o.suelo == 470.0);
+        // La primera etapa usa esa meta y solo esos cerros, sin escalar ni dar vuelta.
+        let e = generar(&o, 1, 7);
+        assert_eq!(e.meta, o.meta);
+        assert!(!e.cerros.is_empty());
+        assert!(e.cerros.iter().all(|c| c.escala == 1.0 && !c.espejo));
+        // Los cerros salen detrás de las marcas, por delante de la largada y antes de la meta.
+        assert!(
+            e.cerros
+                .iter()
+                .all(|c| c.x > o.spawns[0] + 2.0 * o.distancia - 1.0)
+        );
+        assert!(e.cerros.iter().all(|c| c.x < o.fin + 2.0 * o.distancia));
+    }
+
+    /// Un piloto automático: siempre acelera e inclina la moto hacia la pendiente que tiene
+    /// debajo (en el aire, la de donde va a caer). Dice si llegó a la meta.
+    fn correr(j: &mut DaCar, segundos: f32) -> bool {
+        j.empezo = true;
+        for _ in 0..(segundos / DT) as u32 {
+            let (centro, eje, _) = j.cuerpo();
+            // En el aire mira dónde va a caer; en el suelo, lo que tiene debajo.
+            let v = j.velocidad();
+            let x = if j.apoyo.iter().any(Option::is_some) {
+                centro.x
+            } else {
+                centro.x + v.x * 0.25
+            };
+            let pendiente = (j.etapa.altura(x + 30.0) - j.etapa.altura(x - 30.0)) / 60.0;
+            let error = eje.y.atan2(eje.x) - pendiente.atan();
+            // Cuánto gira la moto hacia arriba (como en DaCar::mover), para no pasarse.
+            let arriba = vec2(eje.y, -eje.x);
+            let vel = [0, 1].map(|i| j.ruedas[i] - j.antes[i]);
+            let w = (vel[1] - vel[0]).dot(arriba) / (EJE * DT);
+            let s = error * 3.0 - w * 0.6;
+            let inclinar = if s > 0.2 {
+                1.0
+            } else if s < -0.2 {
+                -1.0
+            } else {
+                0.0
+            };
+            let e = Entrada {
+                arriba: true,
+                izquierda: inclinar > 0.0,
+                derecha: inclinar < 0.0,
+                ..Default::default()
+            };
+            j.paso(&e);
+            if j.muerto.is_some() {
+                return false;
+            }
+            if j.llegada.is_some() {
+                return true;
+            }
+        }
+        false
+    }
+
+    #[test]
+    fn las_etapas_crecen_y_se_pueden_correr() {
+        let o = leer_original();
+        let mut antes = generar(&o, 1, 1);
+        for n in 2..=50 {
+            let e = generar(&o, n, n as u64 * 7919);
+            let (largo, juntos, marcas, escala, _) = dificultad(n);
+            let (l0, j0, m0, e0, _) = dificultad(n - 1);
+            assert!(largo >= l0 && juntos <= j0 && marcas >= m0 && escala >= e0);
+            assert!(e.meta >= antes.meta);
+            // Dentro de la pantalla y nunca más que el cerro más grande, escalado.
+            let alto = o.suelo - o.cerros[3].iter().map(|p| p.y).fold(o.suelo, f32::min);
+            let mas_alto = e.alturas.iter().map(|y| o.suelo - y).fold(0.0, f32::max);
+            assert!(mas_alto <= alto * 1.3 + 0.5, "etapa {n}");
+            assert!(e.alturas.iter().all(|y| (200.0..=o.suelo).contains(y)));
+            // Ninguna cara más parada de lo que la moto puede subir.
+            let pendiente = e.alturas.windows(2).map(|w| (w[1] - w[0]).abs() / PASO);
+            assert!(
+                pendiente.fold(0.0, f32::max) <= PENDIENTE_MAX + 1e-3,
+                "etapa {n}"
+            );
+            antes = e;
+        }
+        // Un piloto automático termina casi todas: tres largadas de la carrera original y veinte etapas generadas, de la 4 a la 61.
+        let carreras = [(1, 3), (1, 5), (1, 8)]
+            .into_iter()
+            .chain((1..=20).map(|k| (1 + k * 3, 11 + k as u64 * 7)));
+        let (mut ganadas, mut total) = (0, 0);
+        for (n, semilla) in carreras {
+            let mut j = DaCar::nuevo();
+            j.etapa = generar(&o, n, semilla);
+            j.largar();
+            ganadas += correr(&mut j, 200.0) as u32;
+            total += 1;
         }
         assert!(
-            j.muerto.is_none() && j.puntos() >= 10,
-            "{} puntos",
-            j.puntos()
+            ganadas + 2 >= total,
+            "el piloto automático solo terminó {ganadas} de {total}"
         );
-        for _ in 0..(60.0 / DT) as u32 {
+    }
+
+    #[test]
+    fn un_cabezazo_cuesta_una_vida_y_vuelve_a_largar() {
+        let mut j = DaCar::nuevo();
+        // Inclinada hacia atrás sin parar, la moto termina dándose vuelta.
+        let e = Entrada {
+            arriba: true,
+            izquierda: true,
+            ..Default::default()
+        };
+        for _ in 0..(10.0 / DT) as u32 {
+            j.paso(&e);
+            if j.muerto.is_some() {
+                break;
+            }
+        }
+        assert_eq!(j.vidas, VIDAS - 1);
+        let reloj = j.reloj;
+        for _ in 0..(2.0 / DT) as u32 {
             j.paso(&Entrada::default());
         }
-        assert!(j.terminado(), "la tormenta no alcanzó a la moto parada");
+        assert!(j.muerto.is_none() && j.reloj >= reloj && !j.terminado());
+        assert!((j.cuerpo().0.x - j.original.moto).abs() < 5.0);
     }
 }

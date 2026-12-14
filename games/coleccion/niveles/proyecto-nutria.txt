@@ -1,0 +1,39 @@
+# Proyecto Nutria, Nivel_1 (2009). Generado por tools/niveles/proyecto-nutria.py desde
+# games/proyecto-nutria/src/nivel.rs y menu.rs. Coordenadas de la colección: x * 0.7,
+# y * 0.7 - 140. Un objeto por línea:
+#   ancho W                    paredes en x = 0 y x = W
+#   roca x y w h               roca fija, se pisa desde arriba
+#   movil h|v x y w desde hasta  roca que va y vuelve en x (h) o en y (v)
+#   rampa x0 y0 x1 y1          subida de 45 grados (piedras en fila)
+#   caja x y                   caja con pistola (centro de la base)
+#   coipo x y / pollo x y      personajes (centro de los pies)
+ancho 1995.0
+roca 21.0 105.0 434.0 21.0
+roca 630.0 105.0 791.0 21.0
+roca 1561.0 105.0 434.0 21.0
+roca 406.0 182.0 301.0 21.0
+movil v 1421.0 182.0 137.9 119.0 315.0
+roca 1694.0 182.0 301.0 21.0
+roca 1694.0 259.0 301.0 21.0
+roca 161.0 259.0 175.0 21.0
+rampa 329.0 259.0 406.0 182.0
+roca 714.0 259.0 231.0 21.0
+movil h 0.0 336.0 137.9 0.0 700.0
+roca 938.0 336.0 308.0 21.0
+roca 1575.0 336.0 420.0 21.0
+roca 0.0 413.0 231.0 21.0
+roca 399.0 413.0 455.0 21.0
+roca 1260.0 413.0 315.0 21.0
+roca 0.0 490.0 1995.0 21.0
+rampa 1190.0 490.0 1267.0 413.0
+caja 1078.0 105.0
+caja 378.0 105.0
+caja 1778.0 105.0
+caja 1918.0 259.0
+caja 798.0 259.0
+caja 98.0 413.0
+caja 728.0 413.0
+caja 1498.0 413.0
+caja 1918.0 490.0
+coipo 60.2 105.0
+pollo 1844.5 469.0

@@ -93,7 +93,8 @@ impl SuperHappyJump {
             doble_salto: true,
             velocidad: VELOCIDAD,
             pares: Vec::new(),
-            proximo: ANCHO,
+            // 1,5 s más de carrera antes del primer par.
+            proximo: ANCHO + 1.5 * VELOCIDAD,
             puntos: 0,
             tiempo: 0.0,
             muerto: None,

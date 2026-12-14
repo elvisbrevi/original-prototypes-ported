@@ -1,5 +1,8 @@
 // Lo que comparten los minijuegos: la pantalla virtual, la entrada de cada paso, el lienzo con el
-// atlas de sprites y la ficha con la que cada juego se presenta en el menú.
+// atlas de sprites, la ficha con la que cada juego se presenta en el menú y los efectos de sonido
+// que piden.
+
+use std::cell::RefCell;
 
 use macroquad::prelude::*;
 use museo::ConfigTactil;
@@ -8,6 +11,36 @@ pub const ANCHO: f32 = 960.0;
 pub const ALTO: f32 = 540.0;
 /// Los minijuegos avanzan a pasos fijos de 1/60 s.
 pub const DT: f32 = 1.0 / 60.0;
+
+thread_local! {
+    /// Los efectos pedidos desde el último frame: los sueltos y los continuos. Los toca sonido.rs.
+    static PEDIDOS: RefCell<(Vec<&'static str>, Vec<&'static str>)> =
+        const { RefCell::new((Vec::new(), Vec::new())) };
+}
+
+/// Toca una vez el efecto `nombre` del juego (sus nombres están en games/coleccion/sonido.json).
+pub fn sonar(nombre: &'static str) {
+    // El tope evita que crezca en los tests, que avanzan sin nadie que toque los efectos.
+    PEDIDOS.with_borrow_mut(|(sueltos, _)| {
+        if sueltos.len() < 8 && !sueltos.contains(&nombre) {
+            sueltos.push(nombre)
+        }
+    });
+}
+
+/// Mantiene sonando en loop el efecto `nombre` mientras se pida en cada paso (un motor, un imán).
+pub fn sostener(nombre: &'static str) {
+    PEDIDOS.with_borrow_mut(|(_, continuos)| {
+        if !continuos.contains(&nombre) {
+            continuos.push(nombre)
+        }
+    });
+}
+
+/// Los efectos pedidos (sueltos, continuos) desde la última vez; quedan vacíos.
+pub fn pedidos() -> (Vec<&'static str>, Vec<&'static str>) {
+    PEDIDOS.with_borrow_mut(std::mem::take)
+}
 
 /// La entrada de un paso, igual con teclado, ratón o controles táctiles.
 #[derive(Clone, Copy, Default)]

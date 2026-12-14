@@ -5,11 +5,13 @@
 
 mod comun;
 mod juegos;
+mod sonido;
 
 use comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego};
 use juegos::LISTA;
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta, Pantalla, PasoFijo, Preferencias, Pulsados, Tactil};
+use sonido::Sonido;
 
 /// En el menú no hay controles en pantalla: las tarjetas se tocan.
 const MENU: ConfigTactil = ConfigTactil {
@@ -103,12 +105,16 @@ fn tarjeta(i: usize) -> Rect {
     Rect::new(x0 + col * (w + hueco), 96.0 + fila * (h + 12.0), w, h)
 }
 
-fn dibujar_menu(lienzos: &[Lienzo], preferencias: &Preferencias, elegido: usize) {
+fn dibujar_menu(lienzos: &[Lienzo], preferencias: &Preferencias, elegido: usize, con_sonido: bool) {
     clear_background(Color::from_hex(0x1d1b26));
     let l = &lienzos[0];
     l.texto("MUSEO INFINITO", vec2(ANCHO / 2.0, 42.0), 40.0, WHITE);
     l.texto(
-        "prototipos 2009-2015, ahora sin final",
+        if con_sonido {
+            "prototipos 2009-2015, ahora sin final · M: silenciar"
+        } else {
+            "prototipos 2009-2015, ahora sin final · M: activar el sonido"
+        },
         vec2(ANCHO / 2.0, 74.0),
         18.0,
         GRAY,
@@ -212,6 +218,7 @@ async fn main() {
         .map(|i| Partida::nueva(i, &preferencias));
     // De qué juego son los controles en pantalla (None: los del menú).
     let mut controles_de = None;
+    let mut sonido = Sonido::nuevo(&preferencias).await;
 
     loop {
         let jugando = partida.as_ref().map(|p| p.indice);
@@ -220,6 +227,10 @@ async fn main() {
             tactil = Tactil::nuevo(jugando.map_or(MENU, |i| LISTA[i].tactil));
             tactil.activo = activo;
             controles_de = jugando;
+            sonido.cambiar(jugando.map(|i| LISTA[i].slug)).await;
+        }
+        if is_key_pressed(KeyCode::M) {
+            sonido.alternar(&preferencias);
         }
         let pulsados = tactil.actualizar(&pantalla);
         let mut e = leer_entrada(&pulsados, puntero(&pantalla, &tactil), &antes);
@@ -241,6 +252,9 @@ async fn main() {
                 .map(|(_, d)| d)
                 .sum::<isize>();
                 elegido = (elegido as isize + d).rem_euclid(LISTA.len() as isize) as usize;
+                if d != 0 {
+                    sonido.efecto("elegir");
+                }
                 let tocada = e
                     .puntero
                     .filter(|_| e.toque)
@@ -249,13 +263,14 @@ async fn main() {
                     elegido = i;
                 }
                 if tocada.is_some() || enter || e.a_pulsado || e.b_pulsado {
+                    sonido.efecto("elegir");
                     partida = Some(Partida::nueva(elegido, &preferencias));
                     // Que el toque que eligió el juego no cuente como el primero de la partida.
                     pendiente = Entrada::default();
                     paso = PasoFijo::nuevo(DT as f64);
                 }
                 pantalla.vista(Vec2::ZERO);
-                dibujar_menu(&lienzos, &preferencias, elegido);
+                dibujar_menu(&lienzos, &preferencias, elegido, sonido.activo());
             }
             Some(p) => {
                 let ficha = &LISTA[p.indice];
@@ -286,6 +301,7 @@ async fn main() {
                             break;
                         }
                     }
+                    sonido.tocar_pedidos(pasos > 0);
                     if p.juego.terminado() {
                         p.fin = Some(0.0);
                         let puntos = p.juego.puntos();
@@ -293,6 +309,8 @@ async fn main() {
                             preferencias.guardar_entero(ficha.slug, puntos as i32);
                             p.nuevo_record = true;
                         }
+                        sonido.callar_continuos();
+                        sonido.efecto(if p.nuevo_record { "record" } else { "fin" });
                     }
                 }
                 pantalla.vista(Vec2::ZERO);

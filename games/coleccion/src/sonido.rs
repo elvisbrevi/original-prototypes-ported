@@ -1,0 +1,212 @@
+// El sonido de la colección: la música de cada juego en loop y sus efectos, generados con
+// ElevenLabs (games/coleccion/sonido.json) y convertidos con tools/sonido.sh. Los juegos los piden
+// con comun::sonar y comun::sostener; aquí se cargan al entrar a un juego y se sueltan al salir.
+
+use std::collections::HashMap;
+
+use macroquad::audio::{
+    PlaySoundParams, Sound, load_sound_from_bytes, play_sound, play_sound_once, stop_sound,
+};
+use museo::Preferencias;
+
+use crate::comun;
+
+/// La música va más baja que los efectos.
+const VOLUMEN_MUSICA: f32 = 0.45;
+
+macro_rules! ogg {
+    ($juego:literal, $nombre:literal) => {
+        (
+            $juego,
+            $nombre,
+            include_bytes!(concat!("../assets/sonido/", $juego, "/", $nombre, ".ogg")) as &[u8],
+        )
+    };
+}
+
+/// (juego, nombre, archivo): "menu" es el del menú; "musica" es la de cada juego.
+static ARCHIVOS: &[(&str, &str, &[u8])] = &[
+    ogg!("menu", "musica"),
+    ogg!("menu", "elegir"),
+    ogg!("menu", "fin"),
+    ogg!("menu", "record"),
+    ogg!("super-happy-jump", "musica"),
+    ogg!("super-happy-jump", "salto"),
+    ogg!("super-happy-jump", "moneda"),
+    ogg!("super-happy-jump", "choque"),
+    ogg!("que-no-caiga", "musica"),
+    ogg!("que-no-caiga", "patada"),
+    ogg!("que-no-caiga", "caida"),
+    ogg!("que-no-caiga", "explosion"),
+    ogg!("retro-penal", "musica"),
+    ogg!("retro-penal", "tiro"),
+    ogg!("retro-penal", "gol"),
+    ogg!("retro-penal", "atajada"),
+    ogg!("da-car", "musica"),
+    ogg!("da-car", "motor"),
+    ogg!("da-car", "choque"),
+    ogg!("da-car", "meta"),
+    ogg!("go-ball", "musica"),
+    ogg!("go-ball", "rebote"),
+    ogg!("go-ball", "caja"),
+    ogg!("go-ball", "explosion"),
+    ogg!("go-ball", "objetivo"),
+    ogg!("iman", "musica"),
+    ogg!("iman", "salto"),
+    ogg!("iman", "iman"),
+    ogg!("iman", "metal"),
+    ogg!("iman", "salida"),
+    ogg!("the-electric-eel-attack", "musica"),
+    ogg!("the-electric-eel-attack", "salto"),
+    ogg!("the-electric-eel-attack", "disparo"),
+    ogg!("the-electric-eel-attack", "electricidad"),
+    ogg!("the-electric-eel-attack", "mapa"),
+    ogg!("the-electric-eel-attack", "vortice"),
+    ogg!("the-electric-eel-attack", "anguila"),
+    ogg!("neuro-battle", "musica"),
+    ogg!("neuro-battle", "union"),
+    ogg!("neuro-battle", "disparo"),
+    ogg!("neuro-battle", "virus"),
+    ogg!("the-meaning-of-christmas", "musica"),
+    ogg!("the-meaning-of-christmas", "regalo"),
+    ogg!("the-meaning-of-christmas", "fuego"),
+    ogg!("the-meaning-of-christmas", "dinero"),
+    ogg!("one-button-prototype", "musica"),
+    ogg!("one-button-prototype", "salto"),
+    ogg!("one-button-prototype", "estrella"),
+    ogg!("one-button-prototype", "muerte"),
+    ogg!("proyecto-nutria", "musica"),
+    ogg!("proyecto-nutria", "salto"),
+    ogg!("proyecto-nutria", "disparo"),
+    ogg!("proyecto-nutria", "gallina"),
+    ogg!("proyecto-nutria", "dano"),
+];
+
+async fn cargar(juego: &str) -> HashMap<&'static str, Sound> {
+    let mut sonidos = HashMap::new();
+    for (j, nombre, datos) in ARCHIVOS.iter().filter(|(j, _, _)| *j == juego) {
+        let sonido = load_sound_from_bytes(datos).await;
+        sonidos.insert(
+            *nombre,
+            sonido.unwrap_or_else(|_| panic!("{j}/{nombre}.ogg")),
+        );
+    }
+    sonidos
+}
+
+pub struct Sonido {
+    /// Se apaga y se prende con la tecla M; se recuerda entre partidas.
+    activo: bool,
+    menu: HashMap<&'static str, Sound>,
+    /// Los del juego que se está jugando (vacío en el menú).
+    juego: HashMap<&'static str, Sound>,
+    /// Los efectos continuos que suenan ahora.
+    continuos: Vec<&'static str>,
+}
+
+impl Sonido {
+    pub async fn nuevo(preferencias: &Preferencias) -> Self {
+        let sonido = Self {
+            activo: preferencias.leer_entero("sonido", 1) != 0,
+            menu: cargar("menu").await,
+            juego: HashMap::new(),
+            continuos: Vec::new(),
+        };
+        sonido.tocar_musica();
+        sonido
+    }
+
+    fn musica(&self) -> Option<&Sound> {
+        let de = if self.juego.is_empty() {
+            &self.menu
+        } else {
+            &self.juego
+        };
+        de.get("musica")
+    }
+
+    fn tocar_musica(&self) {
+        if let Some(musica) = self.musica().filter(|_| self.activo) {
+            let params = PlaySoundParams {
+                looped: true,
+                volume: VOLUMEN_MUSICA,
+            };
+            play_sound(musica, params);
+        }
+    }
+
+    fn callar(&mut self) {
+        if let Some(musica) = self.musica() {
+            stop_sound(musica);
+        }
+        self.callar_continuos();
+    }
+
+    /// Entra a un juego (o vuelve al menú con None): suelta los sonidos del anterior y carga los
+    /// del nuevo.
+    pub async fn cambiar(&mut self, juego: Option<&str>) {
+        self.callar();
+        self.juego = match juego {
+            Some(slug) => cargar(slug).await,
+            None => HashMap::new(),
+        };
+        comun::pedidos();
+        self.tocar_musica();
+    }
+
+    pub fn activo(&self) -> bool {
+        self.activo
+    }
+
+    pub fn alternar(&mut self, preferencias: &Preferencias) {
+        self.callar();
+        self.activo = !self.activo;
+        preferencias.guardar_entero("sonido", self.activo as i32);
+        self.tocar_musica();
+    }
+
+    /// Un efecto del juego o, si no lo tiene, del menú.
+    pub fn efecto(&self, nombre: &str) {
+        let sonido = self.juego.get(nombre).or_else(|| self.menu.get(nombre));
+        if let Some(sonido) = sonido.filter(|_| self.activo) {
+            play_sound_once(sonido);
+        }
+    }
+
+    /// Toca lo que pidieron los juegos. Los continuos solo se renuevan si en este frame corrió
+    /// algún paso de lógica: sin pasos nadie los volvió a pedir, pero tienen que seguir sonando.
+    pub fn tocar_pedidos(&mut self, hubo_pasos: bool) {
+        let (sueltos, continuos) = comun::pedidos();
+        for nombre in sueltos {
+            self.efecto(nombre);
+        }
+        if !hubo_pasos {
+            return;
+        }
+        for nombre in self.continuos.iter().filter(|n| !continuos.contains(n)) {
+            if let Some(sonido) = self.juego.get(nombre) {
+                stop_sound(sonido);
+            }
+        }
+        for nombre in continuos.iter().filter(|n| !self.continuos.contains(n)) {
+            if let Some(sonido) = self.juego.get(nombre).filter(|_| self.activo) {
+                play_sound(
+                    sonido,
+                    PlaySoundParams {
+                        looped: true,
+                        volume: 1.0,
+                    },
+                );
+            }
+        }
+        self.continuos = continuos;
+    }
+
+    pub fn callar_continuos(&mut self) {
+        for nombre in self.continuos.drain(..) {
+            if let Some(sonido) = self.juego.get(nombre) {
+                stop_sound(sonido);
+            }
+        }
+    }
+}

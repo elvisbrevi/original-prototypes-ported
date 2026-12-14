@@ -7,5 +7,5 @@ edition = "2024"
 titulo = "Museo Infinito"
 
 [dependencies]
-macroquad = "0.4"
+macroquad = { version = "0.4", features = ["audio"] }
 museo = { path = "../../crates/museo" }

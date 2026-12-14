@@ -10,7 +10,7 @@
 use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "go-ball",
@@ -1017,6 +1017,9 @@ impl GoBall {
                     let (c, q) = coord(&self.n.cajas[i], p);
                     (i, c - q)
                 });
+            if self.agarrada.is_some() {
+                sonar("caja");
+            }
         }
         let objetivo = match (self.agarrada, e.puntero) {
             (Some((i, d)), Some(p)) => Some((i, coord(&self.n.cajas[i], p + cam).1 + d)),
@@ -1144,6 +1147,7 @@ impl GoBall {
         self.vidas -= 1;
         self.agarrada = None;
         if estalla {
+            sonar("explosion");
             self.estallo = true;
             self.chispazo(self.pos, 30, ORANGE);
             self.chispazo(self.pos, 12, WHITE);
@@ -1201,6 +1205,7 @@ impl Minijuego for GoBall {
         let salta = (e.arriba && !self.arriba_antes && manda) || e.b_pulsado;
         self.arriba_antes = e.arriba;
         if salta && self.apoyo.is_some() {
+            sonar("rebote");
             self.vel.y = -SALTO;
         }
         self.vel.y = (self.vel.y + G * DT).min(900.0);
@@ -1225,6 +1230,7 @@ impl Minijuego for GoBall {
         } else if p.y > self.n.limite {
             self.morir(false);
         } else if p.distance(self.n.diamante) < R + TOQUE {
+            sonar("objetivo");
             self.ganado = Some(0.0);
             self.puntos += 1;
             self.chispazo(self.n.diamante, 30, YELLOW);

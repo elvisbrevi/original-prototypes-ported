@@ -1475,16 +1475,16 @@ fn dificultad(numero: u32) -> (usize, usize, usize, f32) {
     )
 }
 
-/// Un nivel nuevo con tramos de los originales; si algo quedara fuera de alcance prueba otra vez.
+/// Un nivel nuevo con tramos de los originales; si algo quedara fuera de alcance prueba otra vez,
+/// y si ninguna semilla sirve repite el primer nivel original, que siempre se puede completar.
 fn generar(numero: u32, originales: &[Nivel], piezas: &[Pieza]) -> Nivel {
-    let mut nivel = armar(numero, 0, originales, piezas);
-    for intento in 1..30 {
-        if valido(&nivel) {
-            break;
-        }
-        nivel = armar(numero, intento, originales, piezas);
-    }
-    nivel
+    (0..30)
+        .map(|intento| armar(numero, intento, originales, piezas))
+        .find(valido)
+        .unwrap_or_else(|| Nivel {
+            numero,
+            ..originales[0].clone()
+        })
 }
 
 /// Se pueden tomar los mapas y llegar al vórtice.

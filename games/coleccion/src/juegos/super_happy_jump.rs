@@ -1,7 +1,8 @@
 // Super Happy Jump (2014): el vaquero corre solo; se salta tocando y se vuelve a saltar en el aire.
 // Cada par de cactus deja un hueco con una moneda, que da un punto; tocar un cactus termina la
 // carrera. Ya era infinito y aquí juega igual (la misma física, un par cada 2,5 s, el mismo hueco a
-// las mismas alturas); lo único nuevo es que el vaquero corre un poco más rápido con cada par.
+// las mismas alturas); lo nuevo es que el vaquero corre un poco más rápido con cada par y que su caja
+// es tan ancha como su dibujo (en el original medía 0,38 u, unos 22 px), para que se vea dónde choca.
 
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
@@ -306,5 +307,9 @@ mod pruebas {
         assert!(salto > ALTURA_HUECO[0] - HUECO / 2.0);
         assert!(salto + alto < ALTURA_HUECO[0] + HUECO / 2.0);
         assert!(2.0 * salto > ALTURA_HUECO[1] - HUECO / 2.0);
+        // Con la caja ancha aún se cruza un par a la velocidad más lenta: lo que cae alrededor de la
+        // cima del salto mientras atraviesa el cactus cabe en el hueco que le sobra.
+        let t = (ANCHO_CACTUS + 2.0 * CAJA.x) / VELOCIDAD;
+        assert!(GRAVEDAD * t * t / 8.0 < HUECO - alto);
     }
 }

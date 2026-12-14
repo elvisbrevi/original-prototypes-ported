@@ -10,7 +10,7 @@ use std::f32::consts::PI;
 use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego};
+use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, sonar, sostener};
 
 pub const FICHA: Ficha = Ficha {
     slug: "da-car",
@@ -66,26 +66,6 @@ const AMORTIGUA: f32 = 0.8;
 /// Lo que avanza la moto en un tick a toda velocidad, para ubicar los cerros que salen mientras
 /// la tirada no da ninguno (el original vuelve a tirar en el tick siguiente).
 const AVANCE_TICK: f32 = VMAX / 60.0;
-
-/// Un xorshift propio: las etapas se generan con su semilla (y las pruebas no dependen del
-/// generador global de macroquad).
-struct Azar(u64);
-
-impl Azar {
-    fn nuevo(semilla: u64) -> Self {
-        Self(semilla.max(1))
-    }
-    /// En [0, 1).
-    fn f(&mut self) -> f32 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        (self.0 >> 40) as f32 / (1u64 << 24) as f32
-    }
-    fn entre(&mut self, a: f32, b: f32) -> f32 {
-        a + (b - a) * self.f()
-    }
-}
 
 /// La carrera de data.js.
 struct Original {
@@ -498,6 +478,9 @@ impl Minijuego for DaCar {
             self.objetivo = self.velocidad().x;
         }
         self.mover(gas, inclinar);
+        if self.empezo && self.muerto.is_none() && self.llegada.is_none() {
+            sostener("motor");
+        }
 
         let (centro, _, _) = self.cuerpo();
         if gas && self.apoyo[0].is_some() && rand::gen_range(0, 4) == 0 {
@@ -525,9 +508,11 @@ impl Minijuego for DaCar {
                 self.largar();
             }
         } else if centro.x >= self.etapa.meta {
+            sonar("meta");
             self.terminadas += 1;
             self.llegada = Some((0.0, self.reloj));
         } else if self.golpe() {
+            sonar("choque");
             self.vidas -= 1;
             self.muerto = Some(0.0);
             let (centro, _, arriba) = self.cuerpo();

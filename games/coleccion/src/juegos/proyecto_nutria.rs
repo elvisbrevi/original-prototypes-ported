@@ -12,7 +12,7 @@
 use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego};
+use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "proyecto-nutria",
@@ -89,26 +89,6 @@ const VIDAS: u32 = 3;
 const INVULNERABLE: f32 = 1.5;
 const TINTE_POLLO: Color = Color::new(1.0, 0.78, 0.62, 1.0);
 const ROJO: Color = Color::new(1.0, 0.3, 0.3, 1.0);
-
-/// Un xorshift propio: los niveles salen de su semilla (y las pruebas no dependen del generador
-/// global de macroquad).
-struct Azar(u64);
-
-impl Azar {
-    fn nuevo(semilla: u64) -> Self {
-        Self(semilla.max(1))
-    }
-    /// En [0, 1).
-    fn f(&mut self) -> f32 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        (self.0 >> 40) as f32 / (1u64 << 24) as f32
-    }
-    fn entre(&mut self, a: f32, b: f32) -> f32 {
-        a + (b - a) * self.f()
-    }
-}
 
 /// Una roca que va y viene entre `desde` y `hasta`, en x (`horizontal`) o en y.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -632,6 +612,7 @@ impl ProyectoNutria {
     }
 
     fn herir(&mut self) {
+        sonar("dano");
         self.vidas -= 1;
         self.invulnerable = INVULNERABLE;
         self.coipo.vy = -GOLPE;
@@ -712,6 +693,9 @@ impl Minijuego for ProyectoNutria {
         let dir = e.derecha as i32 as f32 - e.izquierda as i32 as f32;
         let salta = e.b_pulsado || (e.arriba && !self.arriba_antes);
         self.arriba_antes = e.arriba;
+        if salta && self.coipo.en_suelo {
+            sonar("salto");
+        }
         self.coipo
             .paso(&self.nivel, &arrastre, dir, salta, e.b || e.arriba);
         if self.coipo.en_suelo && dir != 0.0 && rand::gen_range(0, 6) == 0 {
@@ -723,6 +707,7 @@ impl Minijuego for ProyectoNutria {
         }
         if e.a_pulsado && self.balas > 0 {
             self.balas -= 1;
+            sonar("disparo");
             self.lasers.push(Laser {
                 pos: self.coipo.centro() + vec2(self.coipo.mira * 40.0, 4.0),
                 vx: self.coipo.mira * LASER_COIPO,
@@ -790,6 +775,7 @@ impl Minijuego for ProyectoNutria {
                 p.cuerpo.vy = -GOLPE;
                 p.cuerpo.vx = l.vx.signum() * 150.0;
                 *derribados += 1;
+                sonar("gallina");
                 return false;
             }
             (-60.0..ancho + 60.0).contains(&l.pos.x)

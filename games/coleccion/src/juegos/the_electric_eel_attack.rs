@@ -17,7 +17,7 @@ use std::f32::consts::PI;
 use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
+use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "the-electric-eel-attack",
@@ -1464,36 +1464,6 @@ fn mezclar(a: Color, b: Color, t: f32) -> Color {
 // ---------------------------------------------------------------------------------------------
 // Niveles generados.
 
-/// Xorshift con semilla: el mismo número de nivel da siempre el mismo nivel.
-struct Azar(u64);
-
-impl Azar {
-    fn nuevo(semilla: u64) -> Self {
-        Self(semilla.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
-    }
-
-    fn sig(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
-    }
-
-    fn hasta(&mut self, n: usize) -> usize {
-        (self.sig() % n as u64) as usize
-    }
-
-    fn real(&mut self, a: f32, b: f32) -> f32 {
-        a + (b - a) * (self.sig() % 10_000) as f32 / 10_000.0
-    }
-
-    fn barajar<T>(&mut self, v: &mut [T]) {
-        for i in (1..v.len()).rev() {
-            v.swap(i, self.hasta(i + 1));
-        }
-    }
-}
-
 /// Lo que sube con el número de nivel: piezas, anguilas extra y velocidad de las anguilas.
 fn dificultad(numero: u32) -> (usize, usize, usize, f32) {
     let d = numero.saturating_sub(ORIGINALES) as usize;
@@ -1633,8 +1603,8 @@ fn armar(numero: u32, intento: u64, originales: &[Nivel], piezas: &[Pieza]) -> N
         }
         let s = superficies[az.hasta(superficies.len())];
         let (a, b) = (s.x.max(300.0), s.right().min(ancho - 220.0) - 40.0);
-        let largo = az.real(100.0, 220.0).min(b - a);
-        let x0 = az.real(a, b - largo);
+        let largo = az.entre(100.0, 220.0).min(b - a);
+        let x0 = az.entre(a, b - largo);
         let zona = Rect::new(x0, s.y - 30.0, largo + 40.0, 30.0);
         if !libre(zona, s)
             || n.hunters.iter().any(|h| {
@@ -1646,7 +1616,7 @@ fn armar(numero: u32, intento: u64, originales: &[Nivel], piezas: &[Pieza]) -> N
         {
             continue;
         }
-        let pos = vec2(az.real(x0, x0 + largo), s.y - 30.0);
+        let pos = vec2(az.entre(x0, x0 + largo), s.y - 30.0);
         n.hunters.push(Hunter {
             pos,
             cuerpo: cuerpo(pos, T_HUNTER),
@@ -1656,7 +1626,7 @@ fn armar(numero: u32, intento: u64, originales: &[Nivel], piezas: &[Pieza]) -> N
             gravedad: false,
             espejo: false,
             fuerza: 0.0,
-            fase: az.sig() as u8,
+            fase: az.hasta(256) as u8,
             activo: true,
             muerto: false,
             reaparece: None,
@@ -1674,7 +1644,7 @@ fn armar(numero: u32, intento: u64, originales: &[Nivel], piezas: &[Pieza]) -> N
             break;
         }
         let s = suelos[az.hasta(suelos.len())];
-        let x = az.real(s.x.max(300.0), s.right().min(ancho - 220.0) - 20.0);
+        let x = az.entre(s.x.max(300.0), s.right().min(ancho - 220.0) - 20.0);
         let columna = Rect::new(x - 30.0, s.y - 200.0, 80.0, 200.0);
         if !libre(columna, s)
             || n.kamikazes.iter().any(|k| (k.pos.x - x).abs() < 70.0)
@@ -1689,7 +1659,7 @@ fn armar(numero: u32, intento: u64, originales: &[Nivel], piezas: &[Pieza]) -> N
         }
         let (y0, y1) = (s.y - 180.0, s.y + 20.0);
         n.kamikazes.push(Kamikaze {
-            pos: vec2(x, az.real(y0, y1)),
+            pos: vec2(x, az.entre(y0, y1)),
             v: 2.0 * mult,
             y0,
             y1,
@@ -1867,7 +1837,7 @@ fn decorar(n: &mut Nivel, az: &mut Azar, ancho: f32) {
     while x < ancho {
         match n.tema {
             Tema::Campo => {
-                let (w, h) = (az.real(220.0, 330.0), az.real(120.0, 190.0));
+                let (w, h) = (az.entre(220.0, 330.0), az.entre(120.0, 190.0));
                 n.decor.push(Decor {
                     tipo: TipoDecor::Montana,
                     r: Rect::new(x, 580.0 - h, w, h),
@@ -1881,7 +1851,7 @@ fn decorar(n: &mut Nivel, az: &mut Azar, ancho: f32) {
                 x += w * 0.7;
             }
             Tema::Ciudad => {
-                let (w, h) = (az.real(80.0, 150.0), az.real(150.0, 300.0));
+                let (w, h) = (az.entre(80.0, 150.0), az.entre(150.0, 300.0));
                 let tintes = [0x4169e1, 0xff6347, 0xfffafa, 0x90ee90, 0xffffff];
                 n.decor.push(Decor {
                     tipo: TipoDecor::Edificio,
@@ -1889,7 +1859,7 @@ fn decorar(n: &mut Nivel, az: &mut Azar, ancho: f32) {
                     lejos: true,
                     tinte: Color::from_hex(tintes[az.hasta(tintes.len())]),
                 });
-                x += w + az.real(10.0, 80.0);
+                x += w + az.entre(10.0, 80.0);
             }
             Tema::Cueva | Tema::Fabrica => return,
         }

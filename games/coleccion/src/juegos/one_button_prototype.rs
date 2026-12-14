@@ -11,7 +11,7 @@ use std::collections::{HashSet, VecDeque};
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
+use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "one-button-prototype",
@@ -412,30 +412,6 @@ fn resoluble(n: &Nivel) -> bool {
 
 // --- Niveles generados ---------------------------------------------------------------------------
 
-/// Generador xorshift con semilla: el mismo número de nivel da el mismo nivel.
-struct Azar(u64);
-
-impl Azar {
-    fn nuevo(semilla: u64) -> Self {
-        Self(semilla.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
-    }
-
-    fn sig(&mut self) -> f32 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        (self.0 >> 40) as f32 / (1u64 << 24) as f32
-    }
-
-    fn rango(&mut self, a: f32, b: f32) -> f32 {
-        a + (b - a) * self.sig()
-    }
-
-    fn entero(&mut self, n: usize) -> usize {
-        ((self.sig() * n as f32) as usize).min(n - 1)
-    }
-}
-
 /// La dificultad de un nivel generado, de 0 (el primero) a 1 (desde el nivel 24).
 fn dificultad(n: u32) -> f32 {
     (n.saturating_sub(4) as f32 / 20.0).min(1.0)
@@ -481,8 +457,8 @@ impl Generador {
     /// Pinchos en el suelo que hay que saltar (nivel 1).
     fn pinchos_suelo(&mut self) {
         let (r, w) = (
-            self.a.rango(100.0, 160.0),
-            self.a.rango(60.0, 90.0 + 70.0 * self.dif),
+            self.a.entre(100.0, 160.0),
+            self.a.entre(60.0, 90.0 + 70.0 * self.dif),
         );
         let x = self.x;
         self.suelo(x, x + r + w + 120.0, self.g);
@@ -492,10 +468,10 @@ impl Generador {
 
     /// Pinchos al borde de un acantilado con pinchos en la cara y un suelo más bajo (nivel 1).
     fn acantilado(&mut self) {
-        let d = self.a.rango(60.0, 110.0).min(BASE - self.g);
+        let d = self.a.entre(60.0, 110.0).min(BASE - self.g);
         let (r, w) = (
-            self.a.rango(100.0, 160.0),
-            self.a.rango(60.0, 80.0 + 60.0 * self.dif),
+            self.a.entre(100.0, 160.0),
+            self.a.entre(60.0, 80.0 + 60.0 * self.dif),
         );
         let borde = self.x + r + w;
         self.suelo(self.x, borde, self.g);
@@ -515,10 +491,10 @@ impl Generador {
     /// Un foso con pinchos en el fondo; el otro lado puede estar más alto o más bajo.
     fn foso(&mut self) {
         let (r, w) = (
-            self.a.rango(100.0, 150.0),
-            self.a.rango(70.0, 100.0 + 60.0 * self.dif),
+            self.a.entre(100.0, 150.0),
+            self.a.entre(70.0, 100.0 + 60.0 * self.dif),
         );
-        let g2 = (self.g + self.a.rango(-45.0, 45.0)).clamp(CIMA, BASE);
+        let g2 = (self.g + self.a.entre(-45.0, 45.0)).clamp(CIMA, BASE);
         let borde = self.x + r;
         let fondo = self.g.max(g2) + 90.0;
         self.suelo(self.x, borde, self.g);
@@ -531,18 +507,18 @@ impl Generador {
 
     /// Un escalón: su cara es una pared que devuelve al robot (el bloque del nivel 1).
     fn escalon(&mut self) {
-        let borde = self.x + self.a.rango(120.0, 180.0);
+        let borde = self.x + self.a.entre(120.0, 180.0);
         self.suelo(self.x, borde, self.g);
-        let subir = self.g - 80.0 >= CIMA && (self.g > 400.0 || self.a.sig() < 0.5);
+        let subir = self.g - 80.0 >= CIMA && (self.g > 400.0 || self.a.f() < 0.5);
         if subir || self.g + 40.0 > BASE {
-            let h = self.a.rango(30.0, 45.0 + 30.0 * self.dif);
+            let h = self.a.entre(30.0, 45.0 + 30.0 * self.dif);
             self.g -= h;
             self.solido(
                 Tipo::ParedDer,
                 Rect::new(borde - 2.0, self.g + 2.0, 6.0, h - 2.0),
             );
         } else {
-            let h = self.a.rango(40.0, 110.0).min(BASE - self.g);
+            let h = self.a.entre(40.0, 110.0).min(BASE - self.g);
             self.solido(
                 Tipo::ParedIzq,
                 Rect::new(borde - 4.0, self.g + 2.0, 6.0, h - 2.0),
@@ -555,20 +531,20 @@ impl Generador {
 
     /// Plataformas con topes sobre un campo de pinchos (el nivel 1 y el 2).
     fn plataformas(&mut self) {
-        let inicio = self.x + self.a.rango(110.0, 160.0);
-        let cuantas = 1 + self.a.entero(1 + (self.dif * 2.0) as usize);
-        let (mut x, mut alto) = (inicio + self.a.rango(10.0, 40.0), self.a.rango(66.0, 84.0));
+        let inicio = self.x + self.a.entre(110.0, 160.0);
+        let cuantas = 1 + self.a.hasta(1 + (self.dif * 2.0) as usize);
+        let (mut x, mut alto) = (inicio + self.a.entre(10.0, 40.0), self.a.entre(66.0, 84.0));
         let mut fin = x;
         for i in 0..cuantas {
-            let largo = self.a.rango(110.0, 190.0 - 50.0 * self.dif);
+            let largo = self.a.entre(110.0, 190.0 - 50.0 * self.dif);
             self.plataforma(x, self.g - alto, largo);
             fin = x + largo;
             if i + 1 < cuantas {
-                x = fin + self.a.rango(50.0, 70.0 + 60.0 * self.dif);
-                alto = (alto + self.a.rango(-30.0, 30.0)).clamp(62.0, 92.0);
+                x = fin + self.a.entre(50.0, 70.0 + 60.0 * self.dif);
+                alto = (alto + self.a.entre(-30.0, 30.0)).clamp(62.0, 92.0);
             }
         }
-        let fin = fin + self.a.rango(30.0, 60.0 + 40.0 * self.dif);
+        let fin = fin + self.a.entre(30.0, 60.0 + 40.0 * self.dif);
         self.suelo(self.x, fin + 140.0, self.g);
         self.pinchos(
             Rect::new(inicio, self.g - PINCHO, fin - inicio, PINCHO),
@@ -579,15 +555,15 @@ impl Generador {
 
     /// Un corral hundido entre dos paredes con dragones que van y vienen (nivel 3).
     fn corral(&mut self) {
-        let d = self.a.rango(45.0, 70.0);
+        let d = self.a.entre(45.0, 70.0);
         if self.g + d > BASE {
             return self.escalon();
         }
-        let e1 = self.x + self.a.rango(100.0, 150.0);
-        let largo = self.a.rango(360.0, 480.0);
+        let e1 = self.x + self.a.entre(100.0, 150.0);
+        let largo = self.a.entre(360.0, 480.0);
         let e2 = e1 + largo;
         let abajo = self.g + d;
-        let g2 = abajo - self.a.rango(45.0, 72.0);
+        let g2 = abajo - self.a.entre(45.0, 72.0);
         self.suelo(self.x, e1, self.g);
         self.solido(
             Tipo::ParedIzq,
@@ -613,11 +589,11 @@ impl Generador {
     /// Una pared alta que no se salta: hay que darse vuelta, subir a una plataforma con un poste
     /// que lo devuelve y desde ahí subir a lo alto de la pared (el nivel 2).
     fn torre(&mut self) {
-        let alto = self.a.rango(66.0, 78.0);
-        let pared = alto + self.a.rango(45.0, 68.0);
-        let x_pared = self.x + self.a.rango(100.0, 150.0) + self.a.rango(300.0, 360.0);
-        let este = x_pared - self.a.rango(110.0, 140.0);
-        let oeste = este - self.a.rango(130.0, 170.0);
+        let alto = self.a.entre(66.0, 78.0);
+        let pared = alto + self.a.entre(45.0, 68.0);
+        let x_pared = self.x + self.a.entre(100.0, 150.0) + self.a.entre(300.0, 360.0);
+        let este = x_pared - self.a.entre(110.0, 140.0);
+        let oeste = este - self.a.entre(130.0, 170.0);
         self.suelo(self.x, x_pared, self.g);
         self.plataforma(oeste, self.g - alto, este - oeste);
         self.solido(
@@ -636,16 +612,16 @@ impl Generador {
     /// La estrella, en uno de los tres sitios de los originales, y la pared del final.
     fn meta(&mut self) {
         let x = self.x;
-        let fin = match self.a.entero(3) {
+        let fin = match self.a.hasta(3) {
             // Sobre una cornisa (nivel 1).
             0 => {
-                let r = self.a.rango(150.0, 220.0);
+                let r = self.a.entre(150.0, 220.0);
                 self.n.estrella = vec2(x + r, self.g - 40.0);
                 x + r + 100.0
             }
             // Sobre pinchos (nivel 2).
             1 => {
-                let w = self.a.rango(90.0, 142.0);
+                let w = self.a.entre(90.0, 142.0);
                 self.pinchos(
                     Rect::new(x + 120.0, self.g - PINCHO, w, PINCHO),
                     Punta::Arriba,
@@ -655,11 +631,11 @@ impl Generador {
             }
             // En el aire, más allá del borde, sobre un foso de pinchos (nivel 3).
             _ => {
-                let borde = x + self.a.rango(150.0, 200.0);
+                let borde = x + self.a.entre(150.0, 200.0);
                 self.suelo(x, borde, self.g);
                 self.n.estrella = vec2(
-                    borde + self.a.rango(80.0, 120.0),
-                    self.g - self.a.rango(70.0, 90.0),
+                    borde + self.a.entre(80.0, 120.0),
+                    self.g - self.a.entre(70.0, 90.0),
                 );
                 let fondo = self.g + 100.0;
                 self.suelo(borde, borde + 320.0, fondo);
@@ -711,7 +687,7 @@ fn construir(n: u32, intento: u32, facil: bool) -> Nivel {
         if k >= 2 && g.g - 146.0 >= CIMA {
             opciones.push(Generador::torre);
         }
-        let i = g.a.entero(opciones.len());
+        let i = g.a.hasta(opciones.len());
         opciones[i](&mut g);
     }
     g.meta();
@@ -723,14 +699,14 @@ fn construir(n: u32, intento: u32, facil: bool) -> Nivel {
             .map(|s| s.r)
             .collect();
     for r in suelos {
-        let x = g.a.rango(r.x + 30.0, r.right() - 30.0);
+        let x = g.a.entre(r.x + 30.0, r.right() - 30.0);
         let p = vec2(x, r.y - 20.0);
         if g.n
             .pinchos
             .iter()
             .all(|k| (k.r.center().x - x).abs() > k.r.w / 2.0 + 30.0)
         {
-            let (celda, lado) = if g.a.sig() < 0.7 {
+            let (celda, lado) = if g.a.f() < 0.7 {
                 (HIERBA, 52.0)
             } else {
                 (FLOR, 44.0)

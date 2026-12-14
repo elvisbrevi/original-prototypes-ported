@@ -17,7 +17,7 @@ use std::f32::consts::PI;
 use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "the-electric-eel-attack",
@@ -605,6 +605,7 @@ impl ElectricEel {
 
     fn morir(&mut self) {
         if self.estado == Estado::Jugando {
+            sonar("electricidad");
             self.estado = Estado::Muriendo(0.0);
             self.vidas = self.vidas.saturating_sub(1);
         }
@@ -625,6 +626,7 @@ impl ElectricEel {
                 v: 9.0,
             });
             self.bateria -= 10;
+            sonar("disparo");
         }
         h.camina = e.izquierda != e.derecha;
         if e.derecha {
@@ -636,6 +638,7 @@ impl ElectricEel {
             h.izquierda = true;
         }
         if !h.saltando && e.b_pulsado && h.t.sobre {
+            sonar("salto");
             h.distancia = h.pos.y - 50.0;
             h.fuerza = -6.0;
             h.saltando = true;
@@ -677,6 +680,9 @@ impl ElectricEel {
             for h in n.hunters.iter_mut().filter(|h| h.activo) {
                 if cruza(r, h.cuerpo) {
                     gastada = true;
+                    if !h.muerto {
+                        sonar("anguila");
+                    }
                     self.puntos += u32::from(!h.muerto);
                     h.muerto = true;
                 }
@@ -684,6 +690,9 @@ impl ElectricEel {
             for k in n.kamikazes.iter_mut().filter(|k| k.activo) {
                 if cruza(r, cuerpo(k.pos, T_KAMIKAZE)) {
                     gastada = true;
+                    if !k.muerto {
+                        sonar("anguila");
+                    }
                     self.puntos += u32::from(!k.muerto);
                     k.muerto = true;
                 }
@@ -697,6 +706,7 @@ impl ElectricEel {
             n.hunters.iter_mut().for_each(|h| h.activo = false);
             n.kamikazes.iter_mut().for_each(|k| k.activo = false);
             if cruza(yo, Rect::new(n.vortice.x, n.vortice.y, 10.0, 10.0)) {
+                sonar("vortice");
                 self.estado = Estado::Saliendo(0.0);
                 self.puntos += 5;
                 return;
@@ -704,6 +714,9 @@ impl ElectricEel {
         }
         let antes = n.mapas.len();
         n.mapas.retain(|m| !cruza(yo, cuerpo(*m, T_MAPA)));
+        if n.mapas.len() < antes {
+            sonar("mapa");
+        }
         self.puntos += (antes - n.mapas.len()) as u32;
         let antes = n.pilas.len();
         n.pilas.retain(|p| !cruza(yo, cuerpo(*p, T_PILA)));
@@ -763,6 +776,7 @@ impl ElectricEel {
                 if pisar(heroe, h.cuerpo) && !h.electrico() {
                     h.muerto = true;
                     self.puntos += 1;
+                    sonar("anguila");
                 } else {
                     muere = true;
                 }
@@ -782,6 +796,7 @@ impl ElectricEel {
                 if pisar(heroe, c) && k.baja {
                     k.muerto = true;
                     self.puntos += 1;
+                    sonar("anguila");
                 } else {
                     muere = true;
                 }

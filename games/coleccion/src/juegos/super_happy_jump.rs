@@ -6,7 +6,7 @@
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "super-happy-jump",
@@ -130,6 +130,7 @@ impl Minijuego for SuperHappyJump {
             }
             self.vy = -SALTO;
             self.en_suelo = false;
+            sonar("salto");
             self.polvo.push((vec2(HEROE_X, self.y + CAJA.y), 0.0));
         }
         self.vy += GRAVEDAD * DT;
@@ -176,11 +177,13 @@ impl Minijuego for SuperHappyJump {
             {
                 par.moneda = false;
                 self.puntos += 1;
+                sonar("moneda");
             }
         }
         if choca {
             self.muerto = Some(0.0);
             self.vy = -600.0;
+            sonar("choque");
         }
     }
 

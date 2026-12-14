@@ -11,7 +11,7 @@
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "the-meaning-of-christmas",
@@ -142,7 +142,9 @@ impl MeaningOfChristmas {
             }
         }
         (self.regalos[i].quemado, self.regalos[i].elegido) = (true, true);
+        sonar("regalo");
         if self.regalos.iter().filter(|r| r.elegido).count() == 3 {
+            sonar("fuego");
             for r in &mut self.regalos {
                 r.elegido = false;
             }
@@ -211,6 +213,9 @@ impl Minijuego for MeaningOfChristmas {
         self.regalos.retain(|r| r.pos.y + MEDIO / 2.0 < dinero);
         if !self.regalos.iter().any(|r| r.elegido) {
             self.franja = None;
+        }
+        if quemados > 0 {
+            sonar("dinero");
         }
         self.puntos += 25 * quemados;
         self.dinero = (self.dinero + BAJA * quemados as f32 - SUBE * perdidos as f32).min(FONDO);

@@ -9,7 +9,7 @@
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "que-no-caiga",
@@ -174,6 +174,7 @@ impl Minijuego for QueNoCaiga {
             if patea && c.y > PIES[0] && c.y <= PIES[1] {
                 c.vy = -subida;
                 c.brilla |= c.bomba;
+                sonar("patada");
             }
             if c.y > PIES[1] {
                 c.y = PIES[1];
@@ -189,6 +190,7 @@ impl Minijuego for QueNoCaiga {
         self.cosas
             .retain(|c| !(c.bomba && (c.y >= PIES[1] || c.brilla && c.vy > 0.0)));
         for (y, en_los_pies) in estallidos {
+            sonar("explosion");
             self.explosiones
                 .push((y - R, 0.0, if en_los_pies { 260.0 } else { 150.0 }));
             if en_los_pies {
@@ -197,6 +199,7 @@ impl Minijuego for QueNoCaiga {
             }
         }
         if cayo {
+            sonar("caida");
             self.muerto = Some(0.0);
         }
     }

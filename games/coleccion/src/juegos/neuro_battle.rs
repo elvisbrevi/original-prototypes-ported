@@ -15,7 +15,7 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "neuro-battle",
@@ -334,6 +334,7 @@ impl Minijuego for NeuroBattle {
             for n in self.unidas.iter().filter(|n| n.celda == ATAQUE) {
                 let dir = Vec2::from_angle(self.giro + n.giro + FRAC_PI_2);
                 self.balas.push((self.en_el_mundo(n), dir * VEL_BALA, 0.0));
+                sonar("disparo");
             }
         }
 
@@ -351,6 +352,7 @@ impl Minijuego for NeuroBattle {
             };
             match padre {
                 Some(padre) => {
+                    sonar("union");
                     self.sueltas.swap_remove(i);
                     self.unidas.push(Unida {
                         id: self.proximo_id,
@@ -457,6 +459,7 @@ impl Minijuego for NeuroBattle {
         let est = &mut self.estallidos;
         self.enemigos.retain(|z| {
             if z.vida == 0 {
+                sonar("virus");
                 est.push((z.p, 0.0, MAROON));
             }
             z.vida > 0

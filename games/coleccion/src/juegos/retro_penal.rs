@@ -9,7 +9,7 @@
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "retro-penal",
@@ -133,6 +133,7 @@ impl RetroPenal {
     }
 
     fn fallo(&mut self, cartel: &'static str) {
+        sonar("atajada");
         self.fallos += 1;
         self.resultado = Some((false, cartel, 0.0));
     }
@@ -180,6 +181,7 @@ impl Minijuego for RetroPenal {
                 self.carrera = Some(t + DT);
                 if t + DT >= SALE && self.vel == Vec2::ZERO {
                     self.vel = vec2(self.tiro.sin(), -self.tiro.cos()) * RAPIDEZ;
+                    sonar("tiro");
                     // El arquero se tira hacia donde iba su marca, o se agacha si estaba al medio.
                     self.tirada = Some(if self.marca.abs() < 3.0 {
                         0.0
@@ -211,6 +213,7 @@ impl Minijuego for RetroPenal {
                 self.vel = Vec2::ZERO;
                 self.goles += 1;
                 self.resultado = Some((true, "GOL", 0.0));
+                sonar("gol");
             } else {
                 self.fallo("¡AFUERA!");
             }

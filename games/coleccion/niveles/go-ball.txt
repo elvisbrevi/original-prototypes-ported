@@ -1,0 +1,126 @@
+# Go Ball (2011): los cinco niveles originales, de games/go-ball/assets/escena.json.
+# Lo escribe tools/niveles/go-ball.py (no editar a mano). Píxeles de la pantalla virtual:
+# x = 80 * x de Unity, y = 370 - 80 * y de Unity (crece hacia abajo).
+#   nivel N
+#   pelota X Y                    centro de la pelota al empezar
+#   diamante X Y                  centro del diamante: tocarlo pasa de nivel
+#   limite Y                      la pelota que cae más abajo se pierde
+#   caja TIPO X Y ANCHO ALTO [MOV]  TIPO: pasto | piedra | madera; X Y: esquina de arriba a la izquierda
+#     arrastre-v YMIN YMAX        el jugador la arrastra en vertical (rango de su borde de arriba)
+#     arrastre-h XMIN XMAX        el jugador la arrastra en horizontal (rango de su borde izquierdo)
+#     vaiven-v YMIN YMAX VEL SUBE va y viene sola a VEL px/s; SUBE: 1 si empieza subiendo
+#     vaiven-h XMIN XMAX VEL DER  va y viene sola; DER: 1 si empieza hacia la derecha
+#   sierra X Y RADIO [CAJA]       gira siempre; CAJA: índice (desde 0, en este nivel) de la caja de la que cuelga
+#   fuego X Y ANCHO ALTO          el rectángulo que quema
+#   adorno TIPO X Y TAM [CAJA]    roca | planta | arbol | caja; X Y: el pie, TAM: el lado; CAJA: en la que apoya
+
+nivel 1
+pelota -46 358
+diamante 319 212
+limite 530
+caja pasto -80 377 160 200 arrastre-v 190 377
+caja pasto 79 190 160 200 arrastre-v 190 374
+caja pasto 239 360 160 200 arrastre-v 190 374
+adorno planta 258 360 36 2
+adorno planta 179 190 134 1
+adorno roca 379 360 96 2
+adorno roca 119 190 87 1
+
+nivel 2
+pelota 149 271
+diamante 685 254
+limite 530
+caja piedra 78 291 160 200
+caja pasto 240 291 160 200 arrastre-v 150 291
+caja piedra 402 291 160 200
+caja piedra 562 291 160 200
+fuego 423 176 64 115
+adorno roca 82 291 42 0
+adorno roca 346 291 66 1
+adorno caja 517 291 68 2
+adorno caja 443 291 54 2
+adorno caja 457 253 55
+adorno caja 488 291 40 2
+
+nivel 3
+pelota 153 263
+diamante 800 46
+limite 530
+caja pasto 79 281 160 200 arrastre-v 126 382
+caja piedra 241 383 160 200
+caja piedra 401 383 160 200
+caja madera 463 134 200 80 vaiven-h 252 684 56 0
+caja piedra 560 383 160 200
+caja piedra 720 383 160 200
+fuego 806 296 64 87
+fuego 256 296 64 87
+fuego 710 296 64 87
+fuego 597 296 64 87
+fuego 495 296 64 87
+fuego 365 296 64 87
+adorno caja 313 383 56 1
+adorno caja 558 383 51 2
+adorno caja 850 383 46 5
+adorno caja 646 383 46 4
+adorno caja 260 383 51 1
+adorno caja 594 383 46 4
+adorno caja 498 383 51 2
+adorno caja 795 383 46 5
+adorno caja 753 383 68 5
+adorno caja 647 383 68 4
+adorno caja 697 383 46 4
+adorno caja 392 383 51 1
+adorno caja 488 383 46 2
+adorno caja 461 345 51
+adorno caja 446 383 46 2
+adorno caja 364 383 63 1
+
+nivel 4
+pelota -18 369
+diamante 800 310
+limite 530
+caja piedra -79 385 160 200
+caja piedra 81 385 160 200
+caja madera 81 142 160 200 vaiven-v -50 142 144 0
+caja piedra 240 385 160 200
+caja madera 242 -50 160 200 vaiven-v -50 142 144 0
+caja madera 399 142 160 200 vaiven-v -50 142 144 0
+caja piedra 400 385 160 200
+caja pasto 560 237 160 200 arrastre-v 110 382
+caja piedra 720 385 160 200
+sierra 445 340 45 5
+sierra 513 340 45 5
+sierra 356 148 45 4
+sierra 288 148 45 4
+sierra 127 340 45 2
+sierra 195 340 45 2
+adorno arbol 860 385 280 8
+adorno planta -75 385 80 0
+adorno arbol -51 385 405 0
+
+nivel 5
+pelota 153 263
+diamante 861 222
+limite 530
+caja pasto 79 281 160 200 arrastre-v 126 382
+caja madera 238 384 160 200
+caja madera 335 2 160 200 vaiven-v -130 2 120 0
+caja madera 400 384 160 200
+caja madera 557 384 160 200
+caja pasto 567 235 200 80 arrastre-h 252 684
+caja madera 615 -130 160 200 vaiven-v -130 2 120 0
+caja madera 718 384 160 200
+sierra 381 195 45 2
+sierra 449 195 45 2
+sierra 729 63 45 6
+sierra 661 63 45 6
+sierra 832 393 45 7
+sierra 763 393 45 7
+sierra 352 393 45 1
+sierra 284 393 45 1
+sierra 445 393 45 3
+sierra 514 393 45 3
+sierra 671 391 45 4
+sierra 603 391 45 4
+adorno planta 107 281 75 0
+adorno planta 214 281 156 0

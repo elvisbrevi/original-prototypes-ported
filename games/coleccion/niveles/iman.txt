@@ -1,0 +1,38 @@
+# IMAN: los dos escenarios del original, extraídos de games/iman/src/escenarios.rs por
+# tools/niveles/iman.py (no editar a mano). Coordenadas del mundo en píxeles de la pantalla virtual
+# de la colección (1 px del original = 1 px), con y hacia abajo.
+#   repisa x y ancho alto        se pisa solo desde arriba (en el original la dibujaba el fondo)
+#   bloque x y ancho alto        sólido por todos lados
+#   viga x y ancho alto          losa que se pisa solo desde arriba
+#   caja x y ancho alto          cae, se pisa desde arriba y el imán la arrastra
+#   barril x y ancho alto        igual que la caja, pero alto
+#   ascensor x y ancho alto recorrido velocidad
+#                                baja `recorrido` px desde y y vuelve, a `velocidad` px por paso
+#   nino x y                     dónde empieza el niño (esquina de arriba a la izquierda)
+#   limites x0 x1                el niño no sale de esas x
+#   meta x y                     el nivel se gana con el niño en x >= meta.x e y < meta.y
+
+nivel 1
+repisa 0 510 600 25
+bloque 550 400 200 150
+viga 0 300 160 18
+viga 100 370 160 18
+caja 550 300 50 50
+ascensor 40 0 150 20 220 1
+nino 50 390
+limites 0 750
+meta 0 20
+
+nivel 2
+repisa 0 785 600 25
+bloque 600 600 200 400
+repisa 0 520 265 25
+repisa 190 305 270 25
+repisa 580 225 240 25
+barril 300 500 50 100
+ascensor 505 330 150 20 50 1
+ascensor 300 320 150 20 70 2
+ascensor 35 120 150 20 200 2
+nino 50 680
+limites 0 750
+meta 660 150

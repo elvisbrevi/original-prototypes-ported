@@ -1,0 +1,220 @@
+# The Electric Eel Attack (2011): los cuatro niveles originales, un objeto por línea.
+# Generado por tools/niveles/the-electric-eel-attack.py desde los mapas XML del original.
+# Unidades: píxeles del original (pantalla de 640x480); la colección los dibuja x1,125
+# con una cámara que sigue a Yerko dentro del rectángulo de `nivel`.
+#
+# nivel N tema x0 y0 x1 y1           cámara
+# heroe x y                          esquina de Yerko (40x40)
+# solido nombre x y w h S|L|T|I [mueve x0 x1 v] [electrica hunter]
+#   S: se pisa desde arriba, L: muro, T: todo, I: techo. Los «pared» frenan las balas.
+# caja nombre x y w h choque [empuja]   bloque con gravedad
+# hunter nombre x y v x0 x1 gravedad espejo   anguila que patrulla (40x30)
+# reaparece hunter x y segundos [zona x0 y0 x1 y1]
+# kamikaze nombre x y v y0 y1        anguila que sube y baja (20x40)
+# mapa x y · pila x y · vortice x y · pajaro x y v y_destino · fachada x y w h
+# decor tipo x y w h paralaje rrggbb · portal x0 y0 x1 y1 x y · maquina x y w h
+# barril nombre x y w h · canon x y mira_x mira_y artillero
+
+nivel 1 campo 0 -2 1020 598
+solido suelo 0 580 780 20 S
+solido suelo2 780 560 220 40 T
+solido pared1 520 483 20 100 L
+solido plataforma1 200 520 60 20 S
+solido plataforma2 500 560 20 20 T
+heroe 36 541
+solido pared2 1000 440 20 160 L
+solido pared3 -20 400 20 200 L
+solido plataforma3 340 480 200 20 S
+solido plataforma4 700 500 40 20 S
+solido plataforma5 640 460 40 20 S
+hunter hunter1 399 450 2 340 500 0 0
+hunter hunter2 577 550 2 540 740 0 0
+hunter hunter3 729 550 2 540 740 0 0
+mapa 402 540
+mapa 655 540
+mapa 960 520
+vortice 702 400
+kamikaze kamikaze1 800 516 2 398 598
+kamikaze kamikaze2 840 504 2 398 598
+kamikaze kamikaze3 880 516 2 398 598
+kamikaze kamikaze4 920 512 2 398 598
+decor montaña 224 461 218 124 0.05 ffdab9
+decor montaña 635 446 248 141 0.05 ffdab9
+decor montaña -5 444 239 136 0.1 ffffff
+decor montaña 394 440 282 160 0.1 ffffff
+decor montaña 761 416 327 186 0.1 ffffff
+decor arbusto 104 538 50 43 0 ffffff
+decor arbusto 175 538 50 43 0 ffffff
+decor arbusto 225 538 50 43 0 ffffff
+decor arbusto 489 492 107 92 0 ffffff
+decor arbusto 432 537 50 43 0 ffffff
+decor arbusto 954 520 50 43 0 ffffff
+decor arbusto 894 521 50 43 0 ffffff
+pajaro 234 511 5 139
+pajaro 239 511 4 119
+pajaro 249 511 3 99
+
+nivel 2 cueva 0 -100 640 600
+caja bloque1 527 531 50 50 T empuja
+caja ladrillo1 521 492 40 40 T
+caja ladrillo2 551 453 40 40 S
+caja ladrillo3 580 414 40 40 S
+solido techo2 60 420 420 20 I
+caja bloque2 348 351 30 30 T empuja
+heroe 30 520
+hunter hunter1 90 551 2 80 200 1 0
+reaparece hunter1 80 400 2
+hunter hunter2 486 391 1 480 540 1 0
+hunter hunter3 150 31 2 40 260 0 0
+hunter hunter4 221 31 2 40 260 1 0
+hunter hunter5 184 31 2 40 260 1 0
+kamikaze kamikaze1 140 388 1 260 390
+kamikaze kamikaze2 160 388 1 260 390
+kamikaze kamikaze3 180 388 1 260 390
+kamikaze kamikaze5 260 390 1 260 390
+kamikaze kamikaze6 280 390 1 260 390
+kamikaze kamikaze7 300 390 1 260 390
+kamikaze kamikaze9 380 390 1 260 390
+kamikaze kamikaze10 400 390 1 260 390
+kamikaze kamikaze11 420 390 1 260 390
+kamikaze kamikaze12 240 143 1 80 170
+kamikaze kamikaze13 260 141 1 80 170
+kamikaze kamikaze14 280 141 1 80 170
+kamikaze kamikaze15 380 137 1 80 170
+kamikaze kamikaze4 360 137 1 80 170
+kamikaze kamikaze8 340 137 1 80 170
+mapa 307 235
+mapa 356 24
+mapa 258 25
+solido techo 0 0 640 20 I
+solido pared1 0 80 40 80 T
+solido pared2 600 80 40 80 T
+solido pared3 300 20 40 60 L
+solido pared4 220 160 200 40 T
+solido pared5 0 220 20 80 L
+solido pared6 0 300 60 80 T
+solido pared7 460 382 20 40 L
+solido pared8 620 220 20 380 L
+solido pared9 0 440 20 120 L
+solido pared10 240 500 40 40 T
+solido pared11 240 540 60 40 T
+solido suelo1 80 580 540 20 S
+solido suelo2 20 560 60 40 T
+solido suelo3 60 380 420 20 S
+solido suelo4 480 420 100 20 S
+solido suelo5 -60 200 140 20 T
+solido suelo6 560 200 140 20 T
+solido suelo7 160 200 320 20 T
+solido suelo8 -60 60 360 20 S
+solido suelo9 400 60 300 20 S
+vortice 500 110
+solido plataforma1 100 280 80 20 S mueve 60 500 2
+solido plataforma2 510 240 20 20 S
+pila 32 266
+pila 568 167
+portal 640 120 9999 9999 20 20
+portal -9999 120 0 9999 600 20
+portal -9999 -9999 0 120 600 160
+portal 640 -9999 9999 100 20 160
+
+nivel 3 ciudad 0 -150 1020 600
+vortice 940 530
+solido suelo1 0 580 1020 20 S
+solido suelo2 140 502 200 20 S
+solido arbusto1 100 560 40 20 T
+solido arbusto2 340 560 40 20 T
+solido pared1 500 0 40 470 L
+solido pared2 740 46 40 560 T
+solido pared3 980 0 40 600 L
+solido suelo3 540 100 100 20 S
+solido suelo4 540 220 100 20 S
+solido suelo5 540 340 100 20 S
+solido suelo6 540 460 100 20 S
+solido suelo7 660 40 200 20 S
+solido suelo8 880 100 100 20 S
+solido suelo9 880 220 100 20 S
+solido suelo10 880 340 100 20 S
+solido suelo11 880 460 100 20 S
+heroe 20 540
+hunter hunter1 263 472 2 140 300 1 0
+hunter hunter2 802 130 1 780 840 1 0
+hunter hunter3 781 250 1 780 840 1 0
+hunter hunter4 813 370 1 780 840 1 0
+hunter hunter5 791 490 1 780 840 1 0
+hunter hunter6 625 71 2 540 700 1 0
+reaparece hunter6 540 0 5 698 539 9999 9999
+hunter hunter7 824 8 2 780 940 1 0
+reaparece hunter7 940 0 5 790 539 9999 9999
+hunter hunter8 895 311 2 780 940 1 0
+reaparece hunter8 940 0 5 -9999 539 790 9999
+hunter hunter9 625 311 2 540 700 1 0
+reaparece hunter9 540 0 5 698 539 9999 9999
+mapa 221 548
+mapa 750 6
+mapa 787 366
+pila 231 400
+solido pared4 -16 418 20 200 L
+decor edificio 440 401 93 186 0.05 4169e1
+decor edificio 234 448 76 152 0.02 ff6347
+decor edificio -1 430 90 180 0.02 fffafa
+decor edificio 333 350 150 300 0.05 ffffff
+decor edificio 118 410 111 222 0.04 90ee90
+pila 549 68
+pajaro 564 91 5 141
+pajaro 558 91 4 121
+solido plataforma1 680 160 200 20 S electrica hunter2
+solido plataforma2 680 280 200 20 S electrica hunter3
+solido plataforma3 680 400 200 20 S electrica hunter4
+solido plataforma4 680 520 200 20 S electrica hunter5
+fachada 500 69 260 511
+fachada 760 40 260 540
+
+nivel 4 fabrica 0 0 640 480
+hunter hunter3 17 231 0 17 17 1 0
+solido plataforma3 -71 260 200 20 S mueve -140 600 1.5 electrica hunter3
+hunter hunter1 442 191 2 420 580 1 0
+hunter hunter2 427 271 2 280 440 1 0
+hunter hunter4 235 351 2 20 320 0 0
+hunter hunter5 147 351 2 20 320 0 0
+hunter hunter6 63 351 2 20 320 0 0
+hunter hunter7 317 351 2 20 320 0 0
+hunter hunter8 260 91 0 260 260 0 1
+solido plataforma1 420 220 200 20 S electrica hunter1
+solido plataforma2 286 300 200 20 S electrica hunter2
+pila 119 93
+mapa 30 95
+mapa 580 119
+mapa 477 427
+solido techo 0 60 640 20 I
+solido pared1 0 80 20 320 L
+solido pared2 140 420 20 50 L
+solido pared3 620 80 20 390 L
+solido pared4 305 80 55 60 L
+solido suelo1 100 120 260 20 S
+solido suelo2 560 160 60 20 S
+solido suelo3 0 380 360 40 T
+solido suelo4 360 385 70 20 S
+solido suelo5 550 385 70 20 S
+solido suelo6 150 460 500 20 S
+solido suelo7 20 142 40 20 S
+solido suelo8 20 202 40 20 S
+solido suelo9 20 262 40 20 S
+solido suelo10 20 322 40 20 S
+solido suelo11 560 420 60 40 T
+heroe 560 340
+vortice 200 440
+maquina 280 80 60 40
+barril barril1 431 380 24 36
+barril barril2 455 380 24 36
+barril barril3 479 380 24 36
+barril barril4 503 380 24 36
+barril barril5 527 380 24 36
+canon 300 105 295 208 hunter8
+
+# Piezas de los niveles generados: tramos de los originales que se cruzan por el suelo.
+# pieza nivel x0 x1 dy [abre muro y_final]...
+pieza 1 0 780 0
+pieza 1 780 1000 0
+pieza 3 0 500 0
+pieza 3 500 1020 0 abre pared3 470
+pieza 4 0 640 200 abre pared1 320 abre pared3 320

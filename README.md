@@ -13,10 +13,16 @@ builds everything natively and for wasm ([GitHub Actions](.github/workflows/buil
 ## Museo Infinito: all of them in one endless game
 
 [games/coleccion](games/coleccion) gathers every port into a single game with a menu. Each prototype
-becomes an **endless** game with its original mechanic (it keeps getting harder until you lose, and
-keeps your record), drawn with minimalist remastered art: one 4x4 atlas of 128 px sprites per game,
+becomes an **endless** game that stays true to the original: the games with designed levels start with
+their **original levels** (extracted from the original data by `tools/niveles/<slug>.py` into
+`games/coleccion/niveles/`) and then keep going with **generated levels** built from pieces of those
+levels, each one checked to be solvable; the arcade games keep their original rules and just keep
+getting harder. You have 3 lives and the menu keeps your record. Art is minimalist and remastered: one 4x4 atlas of 128 px sprites per game,
 redrawn from the original sprites with the OpenAI Images API by [tools/arte.py](tools/arte.py)
-(one call per game, about US$0.03; backgrounds are drawn with shapes, not assets).
+(one call per game, about US$0.03; backgrounds are drawn with shapes, not assets). Music and sound
+effects were generated with ElevenLabs from the prompts in
+[games/coleccion/sonido.json](games/coleccion/sonido.json) and converted to mono Ogg by
+[tools/sonido.sh](tools/sonido.sh): a looping theme per game plus its effects.
 
 ```sh
 cargo run --release -p coleccion [slug]   # PC (with a slug it starts in that game)
@@ -24,7 +30,7 @@ tools/build_web.sh coleccion              # web, in dist/coleccion
 python3 -I tools/arte.py generar [slug]   # new art (needs OPENAI_API_KEY; cached in target/arte)
 ```
 
-Controls: arrows/WASD, Z (A) and X/Space (B), mouse or touch; Esc or MENÚ returns to the menu.
+Controls: arrows/WASD, Z (A) and X/Space (B), mouse or touch; Esc or MENÚ returns to the menu, M mutes.
 
 ## Showroom
 

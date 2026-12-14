@@ -1,0 +1,23 @@
+# Da Car, carrera "InGame" (2015). Generado por tools/niveles/da-car.py desde
+# games/da-car/assets/data.js. Coordenadas de la colección: x * 1.2; y * 1.2 con el
+# suelo en y = 470. Un objeto por línea:
+#   suelo y                 altura del llano
+#   moto x                  centro de la moto al largar
+#   spawn x                 marcas de spawn: cuando la moto las pasa por `distancia`,
+#                           cada cerro tira round(random(0, 4)) y sale si saca su número
+#   distancia d             DISTANCIASPAWN: el cerro nace a esa distancia delante
+#   fin x                   con la moto pasada de x se borran los spawns
+#   meta x                  línea de meta
+#   cerro n x,y x,y ...     perfil del cerro n (x desde su centro, y absoluta)
+suelo 470.0
+moto 404.0
+spawn 609.6
+spawn 960.0
+spawn 1327.2
+distancia 720.0
+fin 12000.0
+meta 13200.0
+cerro 1 -120.0,472.6 -84.3,450.4 -44.3,425.8 1.2,437.5 41.7,428.5 69.7,441.4 118.8,472.6
+cerro 2 -118.8,471.4 -56.4,455.2 -40.2,460.9 -12.3,446.8 24.3,454.9 40.7,451.4 58.1,458.4 70.8,454.1 99.7,458.1 118.8,471.4
+cerro 3 -133.6,468.7 -72.9,441.1 -59.1,408.6 -28.3,409.1 -9.5,401.4 34.7,376.3 91.4,436.9 147.6,468.0
+cerro 4 -300.0,471.4 -249.8,447.2 -236.3,415.9 -125.5,411.7 -83.5,347.3 -31.3,384.3 104.0,385.8 137.5,437.0 264.8,418.5 295.8,471.4

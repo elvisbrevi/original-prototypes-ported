@@ -1,5 +1,8 @@
 // Lo que comparten los minijuegos: la pantalla virtual, la entrada de cada paso, el lienzo con el
-// atlas de sprites y la ficha con la que cada juego se presenta en el menú.
+// atlas de sprites, la ficha con la que cada juego se presenta en el menú y los efectos de sonido
+// que piden.
+
+use std::cell::RefCell;
 
 use macroquad::prelude::*;
 use museo::ConfigTactil;
@@ -8,6 +11,69 @@ pub const ANCHO: f32 = 960.0;
 pub const ALTO: f32 = 540.0;
 /// Los minijuegos avanzan a pasos fijos de 1/60 s.
 pub const DT: f32 = 1.0 / 60.0;
+
+thread_local! {
+    /// Los efectos pedidos desde el último frame: los sueltos y los continuos. Los toca sonido.rs.
+    static PEDIDOS: RefCell<(Vec<&'static str>, Vec<&'static str>)> =
+        const { RefCell::new((Vec::new(), Vec::new())) };
+}
+
+/// Toca una vez el efecto `nombre` del juego (sus nombres están en games/coleccion/sonido.json).
+pub fn sonar(nombre: &'static str) {
+    // El tope evita que crezca en los tests, que avanzan sin nadie que toque los efectos.
+    PEDIDOS.with_borrow_mut(|(sueltos, _)| {
+        if sueltos.len() < 8 && !sueltos.contains(&nombre) {
+            sueltos.push(nombre)
+        }
+    });
+}
+
+/// Mantiene sonando en loop el efecto `nombre` mientras se pida en cada paso (un motor, un imán).
+pub fn sostener(nombre: &'static str) {
+    PEDIDOS.with_borrow_mut(|(_, continuos)| {
+        if !continuos.contains(&nombre) {
+            continuos.push(nombre)
+        }
+    });
+}
+
+/// Los efectos pedidos (sueltos, continuos) desde la última vez; quedan vacíos.
+pub fn pedidos() -> (Vec<&'static str>, Vec<&'static str>) {
+    PEDIDOS.with_borrow_mut(std::mem::take)
+}
+
+/// Xorshift con semilla para los niveles generados: el mismo número de nivel da el mismo nivel, y
+/// las pruebas no dependen del generador global de macroquad.
+pub struct Azar(u64);
+
+impl Azar {
+    pub fn nuevo(semilla: u64) -> Self {
+        Self(semilla.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
+    }
+
+    /// En [0, 1).
+    pub fn f(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 40) as f32 / (1u64 << 24) as f32
+    }
+
+    pub fn entre(&mut self, a: f32, b: f32) -> f32 {
+        a + (b - a) * self.f()
+    }
+
+    /// Un entero en [0, n).
+    pub fn hasta(&mut self, n: usize) -> usize {
+        ((self.f() * n as f32) as usize).min(n - 1)
+    }
+
+    pub fn barajar<T>(&mut self, v: &mut [T]) {
+        for i in (1..v.len()).rev() {
+            v.swap(i, self.hasta(i + 1));
+        }
+    }
+}
 
 /// La entrada de un paso, igual con teclado, ratón o controles táctiles.
 #[derive(Clone, Copy, Default)]

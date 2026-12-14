@@ -1,0 +1,105 @@
+{
+  "_": "Sonido de la colección, generado con ElevenLabs (música: eleven_music_v2_5 instrumental; efectos: eleven_text_to_sound_v3). Cada juego: una música en loop y sus efectos, inspirados en los sonidos del original. Los archivos van en games/coleccion/assets/sonido/<juego>/<nombre>.ogg (Vorbis mono).",
+  "menu": {
+    "musica": "Relaxed retro arcade lounge music, warm chiptune synth melody over soft electric piano and a gentle shuffle beat, nostalgic and inviting, mid tempo, seamless loop.",
+    "efectos": {
+      "elegir": ["Short soft UI select blip, bright clean chiptune click", 0.5],
+      "fin": ["Short descending retro game over jingle, three chiptune notes, slightly sad", 2.0],
+      "record": ["Short triumphant chiptune fanfare for a new high score, bright and happy", 2.0]
+    }
+  },
+  "super-happy-jump": {
+    "musica": "Cheerful western country instrumental, bouncy banjo and whistled melody over a galloping acoustic guitar strum, fast tempo, playful and happy, seamless loop.",
+    "efectos": {
+      "salto": ["Short springy cartoon jump boing, light and bright", 0.6],
+      "moneda": ["Short bright coin pickup chime, metallic ding", 0.5],
+      "choque": ["Cartoon crash into a cactus, soft thud with a comic bonk", 1.0]
+    }
+  },
+  "que-no-caiga": {
+    "musica": "Playful upbeat samba instrumental with light percussion, whistles and a bouncy bass, happy kick-ups in the park mood, mid-fast tempo, seamless loop.",
+    "efectos": {
+      "patada": ["Single soccer ball kick, crisp leather thump, close-mic", 0.5],
+      "caida": ["Soccer ball bouncing once on grass, dull soft thud", 0.6],
+      "explosion": ["Small cartoon bomb explosion, short punchy boom", 1.2]
+    }
+  },
+  "retro-penal": {
+    "musica": "Retro 8-bit stadium anthem, energetic chiptune melody with a marching drum beat, football chant feel, fast tempo, seamless loop.",
+    "efectos": {
+      "tiro": ["Hard soccer ball strike, powerful leather thump", 0.5],
+      "gol": ["Stadium crowd erupting in a goal cheer, short burst", 2.5],
+      "atajada": ["Stadium crowd groaning in disappointment, short", 2.0]
+    }
+  },
+  "da-car": {
+    "musica": "Driving desert rally rock instrumental, gritty electric guitar riff, pounding drums and bass, adventurous and fast, seamless loop.",
+    "efectos": {
+      "motor": ["Dirt bike engine idling and revving, steady two-stroke buzz", 2.0, true],
+      "choque": ["Motorbike crash into sand, metal clatter and a heavy thud", 1.2],
+      "meta": ["Short rally checkpoint horn with a small crowd cheer", 2.0]
+    }
+  },
+  "go-ball": {
+    "musica": "Light celtic hornpipe on tin whistle and fiddle with a bouncy bodhran beat, cheerful puzzle game mood, mid tempo, seamless loop.",
+    "efectos": {
+      "rebote": ["Soccer ball bouncing on a wooden box, short hollow knock", 0.5],
+      "caja": ["Short wooden crate sliding, rough wood scrape", 0.6],
+      "explosion": ["Small puff explosion with sparks, short pop", 1.0],
+      "objetivo": ["Magical sparkle chime, ascending bright twinkle", 1.2]
+    }
+  },
+  "iman": {
+    "musica": "Calm quirky electronic puzzle music, soft synth arpeggios and a gentle steady beat, curious and friendly, mid tempo, seamless loop.",
+    "efectos": {
+      "salto": ["Short light cartoon jump whoosh", 0.5],
+      "iman": ["Electromagnet humming, low electric buzz", 1.5, true],
+      "metal": ["Metal crate landing on the floor, heavy clank", 0.6],
+      "salida": ["Short cheerful level complete jingle, bright synth", 1.5]
+    }
+  },
+  "the-electric-eel-attack": {
+    "musica": "Tense retro action chiptune, fast pulsing bassline and urgent square-wave melody, arcade danger mood, fast tempo, seamless loop.",
+    "efectos": {
+      "salto": ["Short retro jump sound, quick rising chiptune blip", 0.5],
+      "disparo": ["Short retro laser shot, zappy pew", 0.5],
+      "electricidad": ["Electric shock crackle, sharp buzzing zap", 0.8],
+      "mapa": ["Paper map picked up, quick crisp rustle", 0.5],
+      "vortice": ["Swirling magical vortex whoosh, rising", 1.5],
+      "anguila": ["Squishy cartoon splat, short wet pop", 0.5]
+    }
+  },
+  "neuro-battle": {
+    "musica": "Organic ambient techno, pulsing heartbeat-like kick, bubbling squelchy synths and a hypnotic bassline, mysterious and driving, mid tempo, seamless loop.",
+    "efectos": {
+      "union": ["Soft wet squelch of two cells joining, short gooey pop", 0.5],
+      "disparo": ["Short organic spit shot, wet pew", 0.5],
+      "virus": ["Small bubble popping burst, wet pop", 0.5]
+    }
+  },
+  "the-meaning-of-christmas": {
+    "musica": "Gentle music box and celesta Christmas lullaby in the style of Silent Night, soft bells and warm strings, calm and tender, slow tempo, seamless loop.",
+    "efectos": {
+      "regalo": ["Short sleigh bell jingle, bright and festive", 0.5],
+      "fuego": ["Short fire whoosh igniting, warm crackle", 1.0],
+      "dinero": ["Cash register cha-ching with coins", 1.0]
+    }
+  },
+  "one-button-prototype": {
+    "musica": "Minimal electronic chiptune with a steady four-on-the-floor beat, a hypnotic one-note bass and sparkling arpeggios, focused and driving, mid-fast tempo, seamless loop.",
+    "efectos": {
+      "salto": ["Short robotic jump, mechanical spring with a servo whir", 0.5],
+      "estrella": ["Bright star collect sparkle, ascending twinkle", 0.8],
+      "muerte": ["Robot breaking apart, short metallic crunch with electric fizzle", 1.0]
+    }
+  },
+  "proyecto-nutria": {
+    "musica": "Quirky Andean folk instrumental with charango, panpipes and a bouncy bombo drum, cheerful and mischievous, mid-fast tempo, seamless loop.",
+    "efectos": {
+      "salto": ["Short cartoon jump boing, soft and springy", 0.5],
+      "disparo": ["Small toy gun shot, short pop", 0.5],
+      "gallina": ["Startled chicken squawk, short", 0.8],
+      "dano": ["Cartoon hurt hit, short comic smack", 0.5]
+    }
+  }
+}

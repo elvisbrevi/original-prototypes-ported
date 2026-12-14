@@ -1,29 +1,26 @@
-// Que No Caiga (2015): dominadas con tema del Mundial. Cada toque es una patada, que solo alcanza
-// a la pelota si está a la altura de los pies; si llega al pasto se acaba. Contaba los segundos,
-// sumaba una pelota a los 9 y otra a los 40, y desde los 50 caían bombas: pateadas brillan y
-// explotan en el aire, pero si llegan a los pies queman al jugador. Ahora el jugador también se
-// mueve a los lados, las patadas desvían la pelota y lo nuevo cae cada vez más lejos de él: llega
-// una cuarta pelota, la gravedad sube con el tiempo y las bombas (desde los 20 s) son cada vez
-// más seguidas. Sigue contando segundos.
+// Que No Caiga (2015): dominadas con tema del Mundial. El jugador no se mueve: cada toque es una
+// patada, que solo alcanza a lo que esté a la altura de los pies; si la pelota llega al pasto se
+// acaba. Cuenta los segundos; a los 9 y a los 40 cae otra pelota en la misma columna, desde los
+// 20 s cada patada sube a una altura al azar y desde los 50 caen bombas: pateadas brillan y
+// explotan en el aire, pero si llegan a los pies queman al jugador. Todo eso es como en el
+// original; para que no termine de ponerse difícil, después del minuto las bombas son cada vez más
+// seguidas y la gravedad sube de a poco.
 
 use macroquad::prelude::*;
-use museo::{Boton, ConfigTactil, Cruceta};
+use museo::{ConfigTactil, Cruceta};
 
-use crate::comun::{ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "que-no-caiga",
     titulo: "Que No Caiga",
     anio: 2015,
-    ayuda: "toca, Espacio o B: patear (la pelota a los pies) · ← →: moverse",
+    ayuda: "tap or Space: kick (when the ball reaches your feet)",
     color: Color::new(0.82, 0.2, 0.2, 1.0),
     tactil: ConfigTactil {
-        cruceta: Cruceta::Horizontal,
-        botones: &[Boton {
-            letra: "B",
-            etiqueta: "PATEAR",
-        }],
-        start: Some("MENÚ"),
+        cruceta: Cruceta::Ninguna,
+        botones: &[],
+        start: Some("MENU"),
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/que-no-caiga.png"),
@@ -41,65 +38,62 @@ const BRILLA: usize = 6;
 const EXPLOSION: usize = 7;
 const HUMO: usize = 8;
 
-/// La línea de los pies: lo que la toca, cayó.
-const SUELO: f32 = 480.0;
+/// Escala vertical del original (500 px de alto) a esta pantalla.
+const E: f32 = ALTO / 500.0;
+/// La columna por la que cae todo (Pelota.X()) y el jugador, un poco a su izquierda.
+const COLUMNA: f32 = ANCHO / 2.0;
+const JUGADOR: f32 = COLUMNA - 40.0;
+/// La línea de los pies (y del Limite).
+const SUELO: f32 = 385.0 * E;
 const HORIZONTE: f32 = 150.0;
-/// Radio de las pelotas y las bombas.
+/// Radio de las pelotas y las bombas (dibujadas).
 const R: f32 = 22.0;
-const VELOCIDAD: f32 = 460.0;
-/// La patada alcanza lo que pase por los pies mientras dura (la animación "patear" del
-/// original) y no deja moverse; después hay que recoger la pierna antes de patear otra vez.
-const PATADA: f32 = 0.15;
-const RECOGER: f32 = 0.05;
-const ALCANCE: f32 = 58.0;
-const ALTURA_PATADA: f32 = 70.0;
-/// Hasta dónde quema una bomba que explota en el pasto.
-const ONDA: f32 = 120.0;
-/// Segundos en que llegan la segunda, la tercera y la cuarta pelota.
-const MAS_PELOTAS: [f32; 3] = [9.0, 40.0, 90.0];
-/// Segundos que se avisa arriba dónde va a caer algo nuevo.
-const AVISO: f32 = 1.0;
+/// LimiteCorrecto: lo que tenga el borde de abajo entre estas alturas se puede patear.
+const PIES: [f32; 2] = [361.0 * E, 384.5 * E];
+/// La animación «patear» (un cuadro a 5 por segundo).
+const PATADA: f32 = 0.2;
+/// VelocidadSubida, GravedadPelota y la caída máxima del Platform.
+const SUBIDA: f32 = 350.0 * E;
+const GRAVEDAD: f32 = 400.0 * E;
+const CAIDA_MAX: f32 = 1000.0 * E;
 
-/// Una pelota o una bomba.
+/// Una pelota o una bomba; `y` es su borde de abajo.
 struct Cosa {
-    p: Vec2,
-    v: Vec2,
+    y: f32,
+    vy: f32,
     bomba: bool,
     /// Bomba pateada: explota en el aire en cuanto empieza a caer.
     brilla: bool,
-    aviso: f32,
 }
 
 pub struct QueNoCaiga {
-    x: f32,
-    /// Segundos que le quedan a la patada (negativo: desde que terminó).
+    /// Segundos que le quedan a la animación de la patada.
     patada: f32,
     cosas: Vec<Cosa>,
-    pelotas: usize,
-    proxima_bomba: f32,
+    /// Segundos enteros que se llevan contados.
+    segundos: u32,
+    proxima_bomba: u32,
     tiempo: f32,
     /// Segundos desde que perdió, y si fue quemado por una bomba.
     muerto: Option<f32>,
     quemado: bool,
-    /// Centro, segundos y tamaño de cada explosión.
-    explosiones: Vec<(Vec2, f32, f32)>,
+    /// Altura, segundos y tamaño de cada explosión.
+    explosiones: Vec<(f32, f32, f32)>,
 }
 
 impl QueNoCaiga {
     fn nuevo() -> Self {
         Self {
-            x: ANCHO / 2.0,
-            patada: -1.0,
+            patada: 0.0,
             // Como el primer toque del original: la pelota sale hacia arriba desde los pies.
             cosas: vec![Cosa {
-                p: vec2(ANCHO / 2.0, SUELO - 90.0),
-                v: vec2(0.0, -640.0),
+                y: 383.0 * E,
+                vy: -SUBIDA,
                 bomba: false,
                 brilla: false,
-                aviso: 0.0,
             }],
-            pelotas: 1,
-            proxima_bomba: 20.0,
+            segundos: 0,
+            proxima_bomba: 50,
             tiempo: 0.0,
             muerto: None,
             quemado: false,
@@ -107,26 +101,41 @@ impl QueNoCaiga {
         }
     }
 
+    /// 400 y desde los 30 s 450, como el original; después del minuto sube de a poco.
     fn gravedad(&self) -> f32 {
-        (700.0 + 8.0 * self.tiempo).min(1500.0)
+        let extra = if self.tiempo < 30.0 { 0.0 } else { 50.0 * E };
+        GRAVEDAD + extra + (3.0 * (self.tiempo - 60.0)).clamp(0.0, 250.0)
     }
 
-    fn soltar(&mut self, bomba: bool) {
-        // Cae cerca del jugador, y cada vez más lejos.
-        let lejos = rand::gen_range(0.0, (40.0 + 2.0 * self.tiempo).min(300.0));
-        let lado = if rand::gen_range(0, 2) == 0 {
-            -1.0
-        } else {
-            1.0
-        };
-        let x = (self.x + lado * lejos).clamp(80.0, ANCHO - 80.0);
-        self.cosas.push(Cosa {
-            p: vec2(x, -R),
-            v: Vec2::ZERO,
+    /// A qué velocidad sale una pelota pateada (VelocidadAzar).
+    fn subida(&self) -> f32 {
+        match self.segundos {
+            0..20 => SUBIDA,
+            20..30 => rand::gen_range(250.0, 400.0) * E,
+            _ => rand::gen_range(350.0, 450.0) * E,
+        }
+    }
+
+    /// Cada segundo, lo que cae nuevo (siempre por la misma columna).
+    fn contar(&mut self) {
+        self.segundos += 1;
+        let cae = |y: f32, bomba| Cosa {
+            y,
+            vy: 0.0,
             bomba,
             brilla: false,
-            aviso: AVISO,
-        });
+        };
+        if matches!(self.segundos, 9 | 40) {
+            self.cosas.push(cae(97.0 * E, false));
+        }
+        if self.segundos == self.proxima_bomba {
+            self.cosas.push(cae(95.0 * E, true));
+            // A los 50 y a los 56, y luego cada 6 s; después del minuto, cada vez más seguido.
+            self.proxima_bomba += match self.segundos {
+                50 => 6,
+                s => (6 - (s.saturating_sub(60) / 60) as i32).max(3) as u32,
+            };
+        }
     }
 }
 
@@ -136,106 +145,61 @@ impl Minijuego for QueNoCaiga {
             *t += DT;
             *t < 0.6
         });
-        let g = self.gravedad();
         if let Some(t) = &mut self.muerto {
             *t += DT;
-            // Lo que queda en el aire cae y bota en el pasto.
-            for c in self.cosas.iter_mut().filter(|c| c.aviso <= 0.0) {
-                c.v.y += g * DT;
-                c.p += c.v * DT;
-                if c.p.y + R > SUELO {
-                    c.p.y = SUELO - R;
-                    c.v = vec2(c.v.x * 0.7, -c.v.y.abs() * 0.45);
-                }
-            }
             return;
         }
 
         self.tiempo += DT;
-        if self.patada <= 0.0 {
-            let dir = e.derecha as i32 as f32 - e.izquierda as i32 as f32;
-            self.x = (self.x + dir * VELOCIDAD * DT).clamp(40.0, ANCHO - 40.0);
+        if self.tiempo >= (self.segundos + 1) as f32 {
+            self.contar();
         }
         self.patada -= DT;
-        if e.accion() && self.patada <= -RECOGER {
+        if e.accion() {
             self.patada = PATADA;
         }
 
-        if self.pelotas < 1 + MAS_PELOTAS.iter().filter(|&&s| self.tiempo >= s).count() {
-            self.pelotas += 1;
-            self.soltar(false);
-        }
-        if self.tiempo >= self.proxima_bomba {
-            self.soltar(true);
-            self.proxima_bomba += (7.0 - self.tiempo / 25.0).max(2.5);
-        }
-
-        let (x, patea) = (self.x, self.patada > 0.0);
-        let desvio = (20.0 + self.tiempo / 2.0).min(80.0);
-        // Cuándo llega cada cosa al pasto, para no mandar dos a caer a la vez.
-        let llegadas: Vec<f32> = self
-            .cosas
-            .iter()
-            .map(|c| {
-                c.aviso.max(0.0)
-                    + (-c.v.y + (c.v.y * c.v.y + 2.0 * g * (SUELO - R - c.p.y).max(0.0)).sqrt()) / g
-            })
-            .collect();
+        let (g, patea) = (self.gravedad(), self.patada > 0.0);
         let mut estallidos = Vec::new();
         let mut cayo = false;
-        self.cosas.retain_mut(|c| {
-            if c.aviso > 0.0 {
-                c.aviso -= DT;
-                return true;
-            }
-            c.v.y += g * DT;
-            c.p += c.v * DT;
-            if c.p.x < R || c.p.x > ANCHO - R {
-                c.v.x = -c.v.x;
-                c.p.x = c.p.x.clamp(R, ANCHO - R);
-            }
-            let a_los_pies = (c.p.x - x).abs() < ALCANCE && c.p.y > SUELO - ALTURA_PATADA;
-            if patea && a_los_pies && c.v.y > 0.0 {
-                // Sube a una de cuatro alturas al azar, la que caiga más lejos en el tiempo de
-                // las demás (una ayuda que no se ve), y se desvía a un lado, cada vez más.
-                let vuelo = |h: f32| 2.0 * (2.0 * h / g).sqrt();
-                let separada = |h: f32| {
-                    llegadas
-                        .iter()
-                        .map(|t| (vuelo(h) - t).abs())
-                        .fold(f32::MAX, f32::min)
-                };
-                let h = (0..4)
-                    .map(|_| rand::gen_range(190.0, 300.0))
-                    .max_by(|a: &f32, b: &f32| separada(*a).total_cmp(&separada(*b)))
-                    .unwrap_or(240.0);
-                c.v.y = -(2.0 * g * h).sqrt();
-                c.v.x = rand::gen_range(-desvio, desvio);
+        for i in 0..self.cosas.len() {
+            let subida = if self.cosas[i].bomba {
+                SUBIDA
+            } else {
+                self.subida()
+            };
+            let c = &mut self.cosas[i];
+            c.vy = (c.vy + g * DT).min(CAIDA_MAX);
+            c.y += c.vy * DT;
+            if patea && c.y > PIES[0] && c.y <= PIES[1] {
+                c.vy = -subida;
                 c.brilla |= c.bomba;
+                sonar("patada");
             }
-            if c.brilla && c.v.y > 0.0 {
-                estallidos.push((c.p, false));
-                return false;
-            }
-            if c.p.y + R >= SUELO && c.v.y > 0.0 {
-                c.p.y = SUELO - R;
+            if c.y > PIES[1] {
+                c.y = PIES[1];
                 if c.bomba {
-                    estallidos.push((c.p, true));
-                    return false;
+                    estallidos.push((c.y, true));
+                } else {
+                    cayo = true;
                 }
-                cayo = true;
+            } else if c.brilla && c.vy > 0.0 {
+                estallidos.push((c.y, false));
             }
-            true
-        });
-        for (p, en_el_pasto) in estallidos {
+        }
+        self.cosas
+            .retain(|c| !(c.bomba && (c.y >= PIES[1] || c.brilla && c.vy > 0.0)));
+        for (y, en_los_pies) in estallidos {
+            sonar("explosion");
             self.explosiones
-                .push((p, 0.0, if en_el_pasto { 260.0 } else { 150.0 }));
-            if en_el_pasto && (p.x - self.x).abs() < ONDA {
+                .push((y - R, 0.0, if en_los_pies { 260.0 } else { 150.0 }));
+            if en_los_pies {
                 self.quemado = true;
                 self.muerto = Some(0.0);
             }
         }
         if cayo {
+            sonar("caida");
             self.muerto = Some(0.0);
         }
     }
@@ -274,20 +238,15 @@ impl Minijuego for QueNoCaiga {
         draw_rectangle(0.0, 260.0, ANCHO, 4.0, linea);
         draw_rectangle(0.0, SUELO + 26.0, ANCHO, 6.0, linea);
 
-        // Sombras: dicen dónde va a caer cada cosa.
         let sombra = Color::new(0.0, 0.0, 0.0, 0.22);
-        draw_ellipse(self.x, SUELO, 30.0, 7.0, 0.0, sombra);
+        draw_ellipse(JUGADOR, SUELO, 30.0, 7.0, 0.0, sombra);
         for c in &self.cosas {
-            let alto = ((SUELO - c.p.y) / 500.0).clamp(0.0, 1.0);
-            draw_ellipse(c.p.x, SUELO, R * (1.3 - 0.7 * alto), 5.0, 0.0, sombra);
+            let alto = ((SUELO - c.y) / 500.0).clamp(0.0, 1.0);
+            draw_ellipse(COLUMNA, SUELO, R * (1.3 - 0.7 * alto), 5.0, 0.0, sombra);
         }
 
-        let mira_arriba = self
-            .cosas
-            .iter()
-            .filter(|c| c.aviso <= 0.0)
-            .min_by(|a, b| (a.p.x - self.x).abs().total_cmp(&(b.p.x - self.x).abs()))
-            .is_some_and(|c| c.v.y < 0.0);
+        // Mira hacia arriba mientras la pelota sube, como las animaciones «mirar» y «bajar».
+        let mira_arriba = self.cosas.iter().any(|c| !c.bomba && c.vy < 0.0);
         let cuadro = match self.muerto {
             Some(_) if self.quemado => QUEMADO,
             Some(_) => PARADO,
@@ -295,32 +254,18 @@ impl Minijuego for QueNoCaiga {
             None if mira_arriba => MIRA,
             None => PARADO,
         };
-        l.sprite(cuadro, vec2(self.x, SUELO - 56.0), 140.0);
+        l.sprite(cuadro, vec2(JUGADOR, SUELO - 56.0), 140.0);
 
         for c in &self.cosas {
-            if c.aviso > 0.0 {
-                // El aviso parpadea arriba: blanco para pelotas, rojo para bombas.
-                if (c.aviso * 8.0) as i32 % 2 == 0 {
-                    let color = if c.bomba {
-                        Color::from_hex(0xe53935)
-                    } else {
-                        WHITE
-                    };
-                    draw_triangle(
-                        vec2(c.p.x - 14.0, 6.0),
-                        vec2(c.p.x + 14.0, 6.0),
-                        vec2(c.p.x, 30.0),
-                        color,
-                    );
-                }
-            } else if c.bomba {
+            let p = vec2(COLUMNA, c.y - R);
+            if c.bomba {
                 let brilla = c.brilla && (self.tiempo * 10.0) as i32 % 2 == 0;
-                l.sprite(if brilla { BRILLA } else { BOMBA }, c.p, 64.0);
+                l.sprite(if brilla { BRILLA } else { BOMBA }, p, 64.0);
             } else {
-                l.sprite_ex(PELOTA, c.p, 56.0, c.p.x / R, false, WHITE);
+                l.sprite_ex(PELOTA, p, 56.0, c.y / R, false, WHITE);
             }
         }
-        for (p, t, lado) in &self.explosiones {
+        for (y, t, lado) in &self.explosiones {
             let (cuadro, alfa) = if *t < 0.3 {
                 (EXPLOSION, 1.0)
             } else {
@@ -328,7 +273,7 @@ impl Minijuego for QueNoCaiga {
             };
             l.sprite_ex(
                 cuadro,
-                *p,
+                vec2(COLUMNA, *y),
                 lado * (0.7 + t),
                 0.0,
                 false,
@@ -338,10 +283,45 @@ impl Minijuego for QueNoCaiga {
     }
 
     fn puntos(&self) -> u32 {
-        self.tiempo as u32
+        self.segundos
     }
 
     fn terminado(&self) -> bool {
         self.muerto.is_some_and(|t| t > 1.0)
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    /// Patea justo cuando lo más bajo que cae llega a los pies.
+    fn a_tiempo(j: &QueNoCaiga) -> Entrada {
+        let toca = j
+            .cosas
+            .iter()
+            .any(|c| c.vy > 0.0 && c.y + c.vy * DT > PIES[0] && j.patada <= 0.0);
+        Entrada {
+            toque: toca,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn todo_cae_a_los_pies_y_se_aguanta_pateando_a_tiempo() {
+        let mut j = QueNoCaiga::nuevo();
+        for _ in 0..(70.0 / DT) as u32 {
+            let e = a_tiempo(&j);
+            j.paso(&e);
+            assert!(j.muerto.is_none(), "perdió a los {} s", j.segundos);
+        }
+        // Dos pelotas más (a los 9 y a los 40) y ya cayeron bombas, pateadas y explotadas.
+        assert_eq!(j.cosas.iter().filter(|c| !c.bomba).count(), 3);
+        assert!(j.proxima_bomba > 62);
+        // Sin patear, la pelota llega al pasto.
+        for _ in 0..(5.0 / DT) as u32 {
+            j.paso(&Entrada::default());
+        }
+        assert!(j.terminado() && !j.quemado);
     }
 }

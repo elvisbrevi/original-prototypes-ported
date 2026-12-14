@@ -1,25 +1,26 @@
 // Retro Penal (2015): penales con la Roja. Una flecha va y viene sobre el punto penal y al tocar
 // el jugador patea hacia donde apunta; el arquero se tira a un lado o se agacha según una marca
 // invisible que va y viene, y el arquero y los postes desvían la pelota. Con tres fallos se
-// acababa y cada gol aceleraba la flecha y la marca, con tope. Ahora se patea hasta el tercer
-// fallo y la flecha, la marca y la estirada del arquero aceleran con topes mucho más altos. La
-// marca ya no es invisible: el arquero se balancea con ella y se tira hacia donde va.
+// acababa y cada gol aceleraba la flecha y la marca, con tope (15 y 28): ya era sin fin hasta el
+// tercer fallo, y ahora solo los topes son más altos para que siga poniéndose difícil. Como en el
+// original, la marca es invisible y el gol vale si la pelota entra entera en un cuadro algo más
+// angosto que el arco.
 
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "retro-penal",
     titulo: "Retro Penal",
     anio: 2015,
-    ayuda: "toca o Espacio: patear hacia la flecha (el arquero se tira hacia donde se balancea)",
+    ayuda: "tap or Space: shoot towards the arrow",
     color: Color::new(0.16, 0.3, 0.62, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Ninguna,
         botones: &[],
-        start: Some("MENÚ"),
+        start: Some("MENU"),
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/retro-penal.png"),
@@ -49,8 +50,14 @@ const ARQUERO_Y: f32 = 150.0;
 const RAPIDEZ: f32 = 640.0;
 /// La patada sale en el tercer cuadro de la carrera, como en el original.
 const SALE: f32 = 0.4;
-/// Segundos que se ve el resultado antes del tiro siguiente.
-const ESPERA: f32 = 1.6;
+/// El cuadro del gol (CuadroGol, de x = 51 a 350 en el original): la pelota tiene que entrar entera.
+const CUADRO_GOL: [f32; 2] = [338.0, 623.0];
+/// Hasta dónde se tira el arquero (x = 75 o 320 en el original) y a qué rapidez (3 px por cuadro).
+const ESTIRADA: [f32; 2] = [-119.0, 114.0];
+const VUELO: f32 = 171.0;
+/// Segundos que se ve el resultado antes del tiro siguiente: lo que dura el sonido del gol, o 3 s.
+const ESPERA_GOL: f32 = 1.9;
+const ESPERA: f32 = 3.0;
 const INTENTOS: u32 = 3;
 
 pub struct RetroPenal {
@@ -122,16 +129,11 @@ impl RetroPenal {
             Some(0.0) => (76.0, 40.0, 24.0),
             Some(_) => (110.0, 54.0, 10.0),
         };
-        let x = self.arquero_x
-            + if self.tirada.is_none() {
-                self.marca * 2.0
-            } else {
-                0.0
-            };
-        Rect::new(x - w / 2.0, ARQUERO_Y + dy - h / 2.0, w, h)
+        Rect::new(self.arquero_x - w / 2.0, ARQUERO_Y + dy - h / 2.0, w, h)
     }
 
     fn fallo(&mut self, cartel: &'static str) {
+        sonar("atajada");
         self.fallos += 1;
         self.resultado = Some((false, cartel, 0.0));
     }
@@ -156,16 +158,15 @@ impl Minijuego for RetroPenal {
                 }
             }
             Some(lado) => {
-                let meta = PENAL.x + lado * 125.0;
-                let paso = (200.0 + 10.0 * goles).min(360.0) * DT;
-                self.arquero_x += (meta - self.arquero_x).clamp(-paso, paso);
+                let paso = VUELO * DT;
+                self.arquero_x += (meta(lado) - self.arquero_x).clamp(-paso, paso);
             }
         }
         self.pelota += self.vel * DT;
 
         if let Some(r) = &mut self.resultado {
             r.2 += DT;
-            if r.2 > ESPERA && self.fallos < INTENTOS {
+            if r.2 > espera(r.0) && self.fallos < INTENTOS {
                 self.preparar();
             }
             return;
@@ -180,8 +181,8 @@ impl Minijuego for RetroPenal {
                 self.carrera = Some(t + DT);
                 if t + DT >= SALE && self.vel == Vec2::ZERO {
                     self.vel = vec2(self.tiro.sin(), -self.tiro.cos()) * RAPIDEZ;
+                    sonar("tiro");
                     // El arquero se tira hacia donde iba su marca, o se agacha si estaba al medio.
-                    self.arquero_x += self.marca * 2.0;
                     self.tirada = Some(if self.marca.abs() < 3.0 {
                         0.0
                     } else {
@@ -203,17 +204,18 @@ impl Minijuego for RetroPenal {
                 self.vel.x * 0.4 + rand::gen_range(-200.0, 200.0),
                 self.vel.y.abs() * 0.5,
             );
-            self.fallo("¡ATAJÓ!");
+            self.fallo("SAVED!");
         } else if en_el_arco && POSTES.iter().any(|x| (self.pelota.x - x).abs() < r + 4.0) {
             self.vel = vec2(-self.vel.x * 0.8, self.vel.y.abs() * 0.4);
-            self.fallo("¡PALO!");
+            self.fallo("POST!");
         } else if self.pelota.y < RED {
-            if self.pelota.x > POSTES[0] && self.pelota.x < POSTES[1] {
+            if self.pelota.x - r >= CUADRO_GOL[0] && self.pelota.x + r <= CUADRO_GOL[1] {
                 self.vel = Vec2::ZERO;
                 self.goles += 1;
-                self.resultado = Some((true, "GOL", 0.0));
+                self.resultado = Some((true, "GOAL", 0.0));
+                sonar("gol");
             } else {
-                self.fallo("¡AFUERA!");
+                self.fallo("WIDE!");
             }
         }
     }
@@ -290,7 +292,7 @@ impl Minijuego for RetroPenal {
         let (cuadro, lado) = match self.tirada {
             None => (ARQUERO, 110.0),
             Some(0.0) => (AGACHADO, 100.0),
-            Some(lado) if (PENAL.x + lado * 125.0 - self.arquero_x).abs() > 1.0 => (VUELA, 160.0),
+            Some(lado) if (meta(lado) - self.arquero_x).abs() > 1.0 => (VUELA, 160.0),
             Some(_) => (TIRADO, 150.0),
         };
         l.sprite_ex(cuadro, a.center(), lado, 0.0, espejo, WHITE);
@@ -360,6 +362,44 @@ impl Minijuego for RetroPenal {
     }
 
     fn terminado(&self) -> bool {
-        self.fallos >= INTENTOS && self.resultado.is_some_and(|r| r.2 > ESPERA)
+        self.fallos >= INTENTOS && self.resultado.is_some_and(|r| r.2 > espera(r.0))
+    }
+}
+
+/// Dónde termina la estirada hacia `lado` (-1, 1; 0 es agacharse).
+fn meta(lado: f32) -> f32 {
+    PENAL.x
+        + match lado {
+            l if l < 0.0 => ESTIRADA[0],
+            l if l > 0.0 => ESTIRADA[1],
+            _ => 0.0,
+        }
+}
+
+fn espera(gol: bool) -> f32 {
+    if gol { ESPERA_GOL } else { ESPERA }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn el_gol_vale_solo_si_entra_entera_en_el_cuadro() {
+        // Un tiro pegado al palo entra en la red pero no cuenta; uno al medio, con el arquero
+        // tirado al otro lado, es gol.
+        for (x, gol) in [(POSTES[0] + 22.0, false), (PENAL.x - 60.0, true)] {
+            let mut j = RetroPenal::nuevo();
+            (j.pelota, j.vel, j.tirada, j.arquero_x) =
+                (vec2(x, 200.0), vec2(0.0, -RAPIDEZ), Some(1.0), meta(1.0));
+            for _ in 0..30 {
+                j.paso(&Entrada::default());
+            }
+            assert_eq!(
+                (j.goles, j.fallos),
+                (gol as u32, !gol as u32),
+                "tiro en x = {x}"
+            );
+        }
     }
 }

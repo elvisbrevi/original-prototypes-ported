@@ -264,7 +264,11 @@ impl Minijuego for SuperHappyJump {
             None if !self.en_suelo => l.sprite(SALTA, centro, LADO_HEROE),
             None => {
                 let paso = (self.tiempo * 8.0) as i32 % 2;
-                l.sprite(if paso == 0 { CORRE_A } else { CORRE_B }, centro, LADO_HEROE);
+                l.sprite(
+                    if paso == 0 { CORRE_A } else { CORRE_B },
+                    centro,
+                    LADO_HEROE,
+                );
             }
         }
     }

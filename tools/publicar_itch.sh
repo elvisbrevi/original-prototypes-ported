@@ -8,6 +8,7 @@ juego="${1:?uso: tools/publicar_itch.sh <juego>}"
 # El proyecto de itch.io de cada juego (casi todos se llaman como su carpeta).
 case "$juego" in
     one-button-prototype) proyecto=prototipo-2000 ;;
+    coleccion) proyecto=museo-infinito ;;
     *) proyecto="$juego" ;;
 esac
 tools/build_web.sh "$juego"

@@ -18,21 +18,21 @@ pub const FICHA: Ficha = Ficha {
     slug: "proyecto-nutria",
     titulo: "Proyecto Nutria",
     anio: 2009,
-    ayuda: "←/→: correr · X o ↑: saltar (mantén: más alto) · Z: disparar · derriba a los pollos",
+    ayuda: "←/→: run · X or ↑: jump (hold: higher) · Z: shoot · knock down the chickens",
     color: Color::new(0.29, 0.47, 0.78, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Completa,
         botones: &[
             Boton {
                 letra: "B",
-                etiqueta: "SALTO",
+                etiqueta: "JUMP",
             },
             Boton {
                 letra: "A",
-                etiqueta: "DISPARO",
+                etiqueta: "SHOOT",
             },
         ],
-        start: Some("MENÚ"),
+        start: Some("MENU"),
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/proyecto-nutria.png"),
@@ -971,7 +971,7 @@ impl Minijuego for ProyectoNutria {
         }
         // A la derecha de la barra, para no tapar al coipo en la roca de arriba.
         l.texto(
-            &format!("NIVEL {}", self.nivel.numero),
+            &format!("LEVEL {}", self.nivel.numero),
             vec2(236.0, 29.0),
             22.0,
             WHITE,
@@ -992,7 +992,7 @@ impl Minijuego for ProyectoNutria {
             color,
         );
         if self.superado.is_some() {
-            let texto = format!("¡NIVEL {} SUPERADO!", self.nivel.numero);
+            let texto = format!("LEVEL {} COMPLETE!", self.nivel.numero);
             l.texto(&texto, vec2(ANCHO / 2.0 + 2.0, 202.0), 44.0, BLACK);
             l.texto(&texto, vec2(ANCHO / 2.0, 200.0), 44.0, GOLD);
         }

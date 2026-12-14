@@ -111,9 +111,9 @@ fn dibujar_menu(lienzos: &[Lienzo], preferencias: &Preferencias, elegido: usize,
     l.texto("MUSEO INFINITO", vec2(ANCHO / 2.0, 42.0), 40.0, WHITE);
     l.texto(
         if con_sonido {
-            "prototipos 2009-2015, ahora sin final · M: silenciar"
+            "prototypes 2009-2015, now endless · M: mute"
         } else {
-            "prototipos 2009-2015, ahora sin final · M: activar el sonido"
+            "prototypes 2009-2015, now endless · M: sound on"
         },
         vec2(ANCHO / 2.0, 74.0),
         18.0,
@@ -135,7 +135,7 @@ fn dibujar_menu(lienzos: &[Lienzo], preferencias: &Preferencias, elegido: usize,
         let record = preferencias.leer_entero(ficha.slug, 0);
         if record > 0 {
             l.texto(
-                &format!("récord {record}"),
+                &format!("best {record}"),
                 vec2(r.x + r.w - 44.0, r.y + 14.0),
                 14.0,
                 WHITE,
@@ -171,21 +171,21 @@ fn dibujar_partida(partida: &Partida, ficha: &Ficha, l: &Lienzo) {
     }
     if partida.fin.is_some() {
         banda(0.0, ALTO, 0.55);
-        l.texto("FIN", vec2(ANCHO / 2.0, 170.0), 64.0, WHITE);
+        l.texto("GAME OVER", vec2(ANCHO / 2.0, 170.0), 64.0, WHITE);
         l.texto(
-            &format!("{} puntos", partida.juego.puntos()),
+            &format!("{} points", partida.juego.puntos()),
             vec2(ANCHO / 2.0, 240.0),
             36.0,
             WHITE,
         );
         let record = if partida.nuevo_record {
-            "¡nuevo récord!".to_owned()
+            "new record!".to_owned()
         } else {
-            format!("récord: {}", partida.record)
+            format!("best: {}", partida.record)
         };
         l.texto(&record, vec2(ANCHO / 2.0, 286.0), 24.0, GOLD);
         l.texto(
-            "toca o pulsa Espacio para jugar otra vez · Esc o MENÚ para volver",
+            "tap or press Space to play again · Esc or MENU to go back",
             vec2(ANCHO / 2.0, 380.0),
             18.0,
             LIGHTGRAY,

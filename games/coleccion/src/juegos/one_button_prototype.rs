@@ -17,12 +17,12 @@ pub const FICHA: Ficha = Ficha {
     slug: "one-button-prototype",
     titulo: "One Button Prototype",
     anio: 2015,
-    ayuda: "toca, clic o Espacio: saltar (el robot corre solo y se da vuelta en las paredes)",
+    ayuda: "tap, click or Space: jump (the robot runs on its own and turns at walls)",
     color: Color::new(0.45, 0.33, 0.5, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Ninguna,
         botones: &[],
-        start: Some("MENÚ"),
+        start: Some("MENU"),
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/one-button-prototype.png"),
@@ -1036,7 +1036,7 @@ impl Minijuego for OneButton {
 
         // El número de nivel y las vidas.
         let sombra = Color::new(0.0, 0.0, 0.0, 0.5);
-        let nombre = format!("nivel {}", self.numero);
+        let nombre = format!("level {}", self.numero);
         l.texto(&nombre, vec2(92.0, 34.0), 28.0, sombra);
         l.texto(&nombre, vec2(90.0, 32.0), 28.0, WHITE);
         for i in 0..self.vidas {
@@ -1045,9 +1045,9 @@ impl Minijuego for OneButton {
         if self.en_nivel < 1.5 && self.ganado.is_none() {
             let alfa = (1.5 - self.en_nivel).min(1.0);
             let origen = if self.numero <= 3 {
-                "nivel original"
+                "original level"
             } else {
-                "nivel nuevo"
+                "new level"
             };
             l.texto(
                 &nombre,
@@ -1063,7 +1063,7 @@ impl Minijuego for OneButton {
             );
         }
         if self.ganado.is_some() {
-            l.texto("¡nivel superado!", vec2(ANCHO / 2.0, 200.0), 48.0, GOLD);
+            l.texto("level complete!", vec2(ANCHO / 2.0, 200.0), 48.0, GOLD);
         }
     }
 

@@ -18,21 +18,21 @@ pub const FICHA: Ficha = Ficha {
     slug: "iman",
     titulo: "IMAN",
     anio: 2009,
-    ayuda: "flechas: caminar · B: saltar · A: imán por la espalda (con arriba: hacia arriba) · abajo: rendirse",
+    ayuda: "arrows: walk · B: jump · A: magnet from your backpack (with up: upward) · down: give up",
     color: Color::new(0.27, 0.52, 0.78, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Completa,
         botones: &[
             Boton {
                 letra: "B",
-                etiqueta: "SALTO",
+                etiqueta: "JUMP",
             },
             Boton {
                 letra: "A",
-                etiqueta: "IMAN",
+                etiqueta: "MAGNET",
             },
         ],
-        start: Some("MENÚ"),
+        start: Some("MENU"),
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/iman.png"),
@@ -438,7 +438,7 @@ impl Iman {
             tiempo: 0.0,
             muerto: None,
         };
-        j.cargar(nivel, "escenario original");
+        j.cargar(nivel, "original level");
         j
     }
 
@@ -483,8 +483,8 @@ impl Iman {
         self.numero += 1;
         let i = self.numero as usize - 1;
         match self.originales.get(i) {
-            Some(n) => self.cargar(n.clone(), "escenario original"),
-            None => self.cargar(generar((i - self.originales.len()) as u32), "nivel nuevo"),
+            Some(n) => self.cargar(n.clone(), "original level"),
+            None => self.cargar(generar((i - self.originales.len()) as u32), "new level"),
         }
     }
 
@@ -495,9 +495,9 @@ impl Iman {
             self.vy = -10.0;
         } else {
             let motivo = if self.reloj <= 0.0 {
-                "¡se acabó el tiempo!"
+                "time's up!"
             } else {
-                "otra vez"
+                "try again"
             };
             self.cargar(self.nivel.clone(), motivo);
         }
@@ -837,7 +837,7 @@ impl Minijuego for Iman {
         // Nivel y vidas arriba a la izquierda; el reloj arriba a la derecha.
         draw_rectangle(12.0, 10.0, 170.0, 70.0, Color::new(0.0, 0.0, 0.0, 0.35));
         l.texto(
-            &format!("NIVEL {}", self.numero),
+            &format!("LEVEL {}", self.numero),
             vec2(97.0, 28.0),
             24.0,
             WHITE,
@@ -876,7 +876,7 @@ impl Minijuego for Iman {
             );
             let blanco = Color::new(1.0, 1.0, 1.0, alfa);
             l.texto(
-                &format!("NIVEL {}", self.numero),
+                &format!("LEVEL {}", self.numero),
                 vec2(ANCHO / 2.0, 238.0),
                 48.0,
                 blanco,

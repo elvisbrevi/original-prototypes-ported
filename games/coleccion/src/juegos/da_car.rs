@@ -16,7 +16,7 @@ pub const FICHA: Ficha = Ficha {
     slug: "da-car",
     titulo: "Da Car",
     anio: 2015,
-    ayuda: "↑, Espacio o toca: acelerar · ← →: inclinar la moto (¡cuidado con la cabeza!)",
+    ayuda: "↑, Space or tap: throttle · ← →: tilt the bike (mind your head!)",
     color: Color::new(0.78, 0.5, 0.18, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Horizontal,
@@ -24,7 +24,7 @@ pub const FICHA: Ficha = Ficha {
             letra: "B",
             etiqueta: "GAS",
         }],
-        start: Some("MENÚ"),
+        start: Some("MENU"),
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/da-car.png"),
@@ -549,7 +549,7 @@ impl Minijuego for DaCar {
         let meta = vec2(self.etapa.meta - cam.x, suelo);
         if (-200.0..ANCHO + 200.0).contains(&meta.x) {
             l.sprite(ARCO, meta - vec2(0.0, 135.0), 300.0);
-            l.texto("META", meta - vec2(0.0, 243.0), 30.0, BLACK);
+            l.texto("FINISH", meta - vec2(0.0, 243.0), 30.0, BLACK);
         }
 
         for (p, _, t) in &self.polvo {
@@ -584,13 +584,13 @@ impl Minijuego for DaCar {
         // Arriba: el reloj, la etapa y las vidas; a la derecha, el mapa con la meta.
         let negro = Color::from_rgba(0, 0, 0, 220);
         l.texto(
-            &format!("Tiempo: {} segundos", self.reloj as u32),
+            &format!("Time: {} seconds", self.reloj as u32),
             vec2(120.0, 26.0),
             20.0,
             negro,
         );
         l.texto(
-            &format!("ETAPA {}", self.etapa.numero),
+            &format!("STAGE {}", self.etapa.numero),
             vec2(70.0, 58.0),
             22.0,
             negro,
@@ -605,22 +605,17 @@ impl Minijuego for DaCar {
         draw_rectangle(x0 + avance * largo - 6.0, 31.0, 12.0, 12.0, YELLOW);
 
         if !self.empezo && self.muerto.is_none() {
-            l.texto(
-                "Presiona ↑ para comenzar",
-                vec2(ANCHO / 2.0, 220.0),
-                30.0,
-                BLACK,
-            );
+            l.texto("Press ↑ to start", vec2(ANCHO / 2.0, 220.0), 30.0, BLACK);
         }
         if let Some((_, t)) = self.llegada {
             l.texto(
-                &format!("¡ETAPA {} TERMINADA!", self.etapa.numero),
+                &format!("STAGE {} COMPLETE!", self.etapa.numero),
                 vec2(ANCHO / 2.0, 150.0),
                 36.0,
                 BLACK,
             );
             l.texto(
-                &format!("Tu tiempo fue: {} segundos.", t as u32),
+                &format!("Your time: {} seconds.", t as u32),
                 vec2(ANCHO / 2.0, 196.0),
                 26.0,
                 BLACK,

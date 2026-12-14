@@ -15,12 +15,12 @@ pub const FICHA: Ficha = Ficha {
     slug: "retro-penal",
     titulo: "Retro Penal",
     anio: 2015,
-    ayuda: "toca o Espacio: patear hacia la flecha",
+    ayuda: "tap or Space: shoot towards the arrow",
     color: Color::new(0.16, 0.3, 0.62, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Ninguna,
         botones: &[],
-        start: Some("MENÚ"),
+        start: Some("MENU"),
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/retro-penal.png"),
@@ -204,18 +204,18 @@ impl Minijuego for RetroPenal {
                 self.vel.x * 0.4 + rand::gen_range(-200.0, 200.0),
                 self.vel.y.abs() * 0.5,
             );
-            self.fallo("¡ATAJÓ!");
+            self.fallo("SAVED!");
         } else if en_el_arco && POSTES.iter().any(|x| (self.pelota.x - x).abs() < r + 4.0) {
             self.vel = vec2(-self.vel.x * 0.8, self.vel.y.abs() * 0.4);
-            self.fallo("¡PALO!");
+            self.fallo("POST!");
         } else if self.pelota.y < RED {
             if self.pelota.x - r >= CUADRO_GOL[0] && self.pelota.x + r <= CUADRO_GOL[1] {
                 self.vel = Vec2::ZERO;
                 self.goles += 1;
-                self.resultado = Some((true, "GOL", 0.0));
+                self.resultado = Some((true, "GOAL", 0.0));
                 sonar("gol");
             } else {
-                self.fallo("¡AFUERA!");
+                self.fallo("WIDE!");
             }
         }
     }

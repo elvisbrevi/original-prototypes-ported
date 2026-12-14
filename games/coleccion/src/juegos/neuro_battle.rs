@@ -21,21 +21,21 @@ pub const FICHA: Ficha = Ficha {
     slug: "neuro-battle",
     titulo: "Neuro Battle",
     anio: 2015,
-    ayuda: "flechas: nadar · B: girar · A: disparar · toca otras neuronas para unirlas",
+    ayuda: "arrows: swim · B: rotate · A: shoot · touch other neurons to join them",
     color: Color::new(0.72, 0.27, 0.15, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Completa,
         botones: &[
             Boton {
                 letra: "B",
-                etiqueta: "GIRAR",
+                etiqueta: "ROTATE",
             },
             Boton {
                 letra: "A",
-                etiqueta: "DISPARAR",
+                etiqueta: "SHOOT",
             },
         ],
-        start: Some("MENÚ"),
+        start: Some("MENU"),
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/neuro-battle.png"),

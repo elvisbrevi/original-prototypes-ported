@@ -16,15 +16,15 @@ pub const FICHA: Ficha = Ficha {
     slug: "go-ball",
     titulo: "Go Ball",
     anio: 2011,
-    ayuda: "← →: rodar · ↑ o Espacio: saltar · arrastra las cajas (o Z + flechas; Z sola: otra caja)",
+    ayuda: "← →: roll · ↑ or Space: jump · drag the boxes (or Z + arrows; Z alone: next box)",
     color: Color::new(0.3, 0.6, 0.28, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Horizontal,
         botones: &[Boton {
             letra: "B",
-            etiqueta: "SALTO",
+            etiqueta: "JUMP",
         }],
-        start: Some("MENÚ"),
+        start: Some("MENU"),
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/go-ball.png"),
@@ -1379,7 +1379,7 @@ impl Minijuego for GoBall {
         // El nivel y las vidas, arriba a la izquierda.
         draw_rectangle(16.0, 14.0, 150.0, 64.0, Color::new(0.0, 0.0, 0.0, 0.3));
         l.texto(
-            &format!("NIVEL {}", self.numero),
+            &format!("LEVEL {}", self.numero),
             vec2(91.0, 32.0),
             24.0,
             WHITE,
@@ -1519,7 +1519,7 @@ mod pruebas {
         let niveles = originales();
         assert_eq!(niveles.len(), 5);
         for (k, n) in niveles.iter().enumerate() {
-            assert!(n.cajas.len() >= 3, "nivel {}", k + 1);
+            assert!(n.cajas.len() >= 3, "level {}", k + 1);
             assert!(n.cajas.iter().any(|c| c.arrastrable().is_some()));
             // La pelota empieza sobre una caja y el diamante está en la pantalla.
             assert!(n.cajas.iter().any(|c| c.r.x <= n.pelota.x

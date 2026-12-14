@@ -23,21 +23,21 @@ pub const FICHA: Ficha = Ficha {
     slug: "the-electric-eel-attack",
     titulo: "The Electric Eel Attack",
     anio: 2011,
-    ayuda: "← →: caminar · X o Espacio: saltar (pisa anguilas) · Z: disparar (con pila) · 3 mapas abren el vórtice",
+    ayuda: "← →: walk · X or Space: jump (stomp the eels) · Z: shoot (needs battery) · 3 maps open the vortex",
     color: Color::new(0.2, 0.45, 0.75, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Horizontal,
         botones: &[
             Boton {
                 letra: "B",
-                etiqueta: "SALTO",
+                etiqueta: "JUMP",
             },
             Boton {
                 letra: "A",
-                etiqueta: "DISPARO",
+                etiqueta: "SHOOT",
             },
         ],
-        start: Some("MENÚ"),
+        start: Some("MENU"),
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/the-electric-eel-attack.png"),
@@ -1376,7 +1376,7 @@ impl ElectricEel {
             let a = (2.2 - self.t_nivel).min(1.0);
             let sombra = Color::new(0.0, 0.0, 0.0, 0.6 * a);
             let numero = self.n.numero;
-            let titulo = format!("NIVEL {numero}");
+            let titulo = format!("LEVEL {numero}");
             l.texto(&titulo, vec2(ANCHO / 2.0 + 3.0, 203.0), 56.0, sombra);
             l.texto(
                 &titulo,
@@ -1385,9 +1385,9 @@ impl ElectricEel {
                 Color::new(1.0, 1.0, 1.0, a),
             );
             let sub = if numero <= ORIGINALES {
-                "nivel original de 2011"
+                "original 2011 level"
             } else {
-                "nivel nuevo con tramos de los originales"
+                "new level built from the originals"
             };
             l.texto(
                 sub,
@@ -1419,7 +1419,7 @@ impl ElectricEel {
         }
         let naranja = Color::from_hex(0xff8a5c);
         l.texto(
-            &format!("nivel {}", self.n.numero),
+            &format!("level {}", self.n.numero),
             vec2(212.0, 25.0),
             22.0,
             naranja,

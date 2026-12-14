@@ -1,4 +1,4 @@
-// Test de humo de la versión nativa de un juego del museo: ejecuta target/release/<juego> en un
+// Test de humo de la versión nativa de un juego del museo: ejecuta el binario release de <juego> en un
 // servidor X virtual (Xvfb), sigue los pasos de games/<juego>/humo.json con xdotool y guarda
 // capturas de la ventana con ImageMagick. Es el mismo humo.json que usa web.mjs (ver allí el
 // formato); aquí cuentan "esperar", "tecla", "zona" (clic), "despues" y "captura".
@@ -20,7 +20,11 @@ if (!juego) {
     process.exit(2);
 }
 const salida = resolve(process.argv[3] ?? join("/tmp", `humo-${juego}`, "nativo"));
-const binario = join(raiz, "target", "release", juego);
+// La carpeta target puede no ser ./target (CARGO_TARGET_DIR o build.target-dir): se le pregunta a cargo.
+const objetivo = JSON.parse(
+  execFileSync("cargo", ["metadata", "--format-version", "1", "--no-deps"], { cwd: raiz }),
+).target_directory;
+const binario = join(objetivo, "release", juego);
 if (!existsSync(binario)) {
     console.error(`falta ${binario}: ejecuta antes cargo build --release -p ${juego}`);
     process.exit(2);

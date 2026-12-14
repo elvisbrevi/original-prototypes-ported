@@ -16,7 +16,7 @@ destino="dist/$juego"
 rm -rf "$destino"
 mkdir -p "$destino"
 # La carpeta target puede no ser ./target (CARGO_TARGET_DIR o build.target-dir): se le pregunta a cargo.
-objetivo=$(cargo metadata --format-version 1 --no-deps | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')
+objetivo=$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
 cp "$objetivo/wasm32-unknown-unknown/release/$juego.wasm" "$destino/"
 
 # El título va escapado para HTML y para el reemplazo de sed.

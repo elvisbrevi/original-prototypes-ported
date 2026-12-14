@@ -12,7 +12,7 @@ use macroquad::prelude::*;
 use macroquad::rand::gen_range;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar, sostener};
 
 pub const FICHA: Ficha = Ficha {
     slug: "iman",
@@ -574,6 +574,7 @@ impl Minijuego for Iman {
         let mut d = vec2(eje * CAMINAR, 0.0);
         if e.b_pulsado && self.suelo.is_some() {
             self.salto = Some(SALTO);
+            sonar("salto");
         }
         match self.salto {
             Some(v) if e.b => {
@@ -592,6 +593,9 @@ impl Minijuego for Iman {
         let r = self.r;
         self.haz = None;
         self.colgado = false;
+        if e.a {
+            sostener("iman");
+        }
         if e.a && self.arriba {
             // Hacia arriba levanta al niño hasta el ascensor que tenga encima y lo deja colgado.
             let campo = Rect::new(r.x, r.y - HUECO - ALCANCE, r.w, ALCANCE);
@@ -645,7 +649,12 @@ impl Minijuego for Iman {
                     d.x = (nino.x - c.r.right()).min(TIRON);
                 }
             }
+            // Más de dos pasos cayendo: al tocar suelo suena el golpe.
+            let cayendo = c.vy > 2.0;
             if mover(&mut c.r, d, &bloques, &pisables).suelo.is_some() {
+                if cayendo {
+                    sonar("metal");
+                }
                 c.vy = 0.0;
             }
             c.r.x = c.r.x.clamp(x0, x1 - c.r.w);
@@ -653,6 +662,7 @@ impl Minijuego for Iman {
 
         let meta = self.nivel.meta;
         if self.r.x >= meta.x && self.r.y < meta.y {
+            sonar("salida");
             self.siguiente();
             return;
         }

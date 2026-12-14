@@ -1,0 +1,26 @@
+# generado por tools/niveles/neuro-battle.py desde games/neuro-battle/assets/escena.json
+arena -70.12 -36.12 25.22 20.41
+jugador 7.40 -24.40
+neurona basica -27.41 -11.38
+neurona larga -23.50 11.70
+neurona ataque -33.45 -10.28
+neurona defensa -37.94 15.41
+enemigo -55.10 -8.90 5
+generador 23.40 -8.20 5
+generador -41.20 18.30 5
+generador 14.90 -34.80 5
+generador 15.60 18.10 5
+generador -68.50 12.30 5
+generador 23.80 11.00 5
+generador -60.90 -35.20 5
+generador -69.10 -26.20 5
+generador -4.00 -34.80 5
+generador 15.00 -36.90 10
+generador -3.10 18.10 5
+generador -68.90 -7.30 5
+generador -41.50 -35.00 5
+generador 23.40 -27.60 5
+generador -60.10 18.80 5
+generador -22.50 -35.00 5
+generador -22.70 19.00 5
+aparicion basica basica basica defensa ataque ataque ataque ataque ataque ataque defensa defensa defensa defensa defensa ataque defensa larga larga larga

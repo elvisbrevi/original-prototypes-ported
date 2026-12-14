@@ -1,6 +1,7 @@
 // Super Happy Jump (2014): el vaquero corre solo; se salta tocando y se vuelve a saltar en el aire.
 // Cada par de cactus deja un hueco con una moneda, que da un punto; tocar un cactus termina la
-// carrera. Ya era infinito: ahora además acelera y los huecos se estrechan con cada par.
+// carrera. Ya era infinito y aquí juega igual (la misma física, un par cada 2,5 s, el mismo hueco a
+// las mismas alturas); lo único nuevo es que el vaquero corre un poco más rápido con cada par.
 
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
@@ -38,8 +39,20 @@ const SUELO: f32 = 470.0;
 const HEROE_X: f32 = 220.0;
 /// Medio ancho y medio alto de la caja del vaquero.
 const CAJA: Vec2 = vec2(16.0, 30.0);
-const GRAVEDAD: f32 = 2300.0;
-const SALTO: f32 = 800.0;
+/// Píxeles por unidad de Unity: la caja del vaquero mide 1,03 unidades en el original.
+const U: f32 = 58.0;
+/// Gravedad 9,81 × 1,5 (gravityScale) y el salto de jumpForce 400 en un paso de 0,02 s: 8 u/s.
+const GRAVEDAD: f32 = 9.81 * 1.5 * U;
+const SALTO: f32 = 8.0 * U;
+/// maxSpeed 8, y hasta 1,5 veces eso.
+const VELOCIDAD: f32 = 8.0 * U;
+const VELOCIDAD_MAX: f32 = 1.5 * VELOCIDAD;
+/// Un par cada 2,5 s (Spawn: spawnMin = spawnMax = 2,5).
+const CADA: f32 = 2.5;
+/// El hueco entre los dos cactus del prefab «muro»: 2 unidades.
+const HUECO: f32 = 2.0 * U;
+/// Altura del centro del hueco sobre el suelo: yMin y yMax de Spawn más 4, desde el suelo (-1,85).
+const ALTURA_HUECO: [f32; 2] = [2.45 * U, 4.85 * U];
 const ANCHO_CACTUS: f32 = 56.0;
 
 struct Par {
@@ -59,7 +72,6 @@ pub struct SuperHappyJump {
     doble_salto: bool,
     velocidad: f32,
     pares: Vec<Par>,
-    creados: u32,
     proximo: f32,
     puntos: u32,
     tiempo: f32,
@@ -76,9 +88,8 @@ impl SuperHappyJump {
             vy: 0.0,
             en_suelo: true,
             doble_salto: true,
-            velocidad: 300.0,
+            velocidad: VELOCIDAD,
             pares: Vec::new(),
-            creados: 0,
             proximo: ANCHO,
             puntos: 0,
             tiempo: 0.0,
@@ -135,19 +146,16 @@ impl Minijuego for SuperHappyJump {
         }
         self.x += self.velocidad * DT;
 
-        // Un par cada 2,5 s como en el original, cada vez más rápido y más seguido.
+        // Un par cada 2,5 s como en el original, cada vez un poco más rápido.
         if self.x + ANCHO + 100.0 > self.proximo {
-            let alto = (230.0 - 4.0 * self.creados as f32).max(165.0);
-            let margen = 40.0 + alto / 2.0;
             self.pares.push(Par {
                 x: self.proximo,
-                hueco: rand::gen_range(margen, SUELO - margen),
-                alto,
+                hueco: SUELO - rand::gen_range(ALTURA_HUECO[0], ALTURA_HUECO[1]),
+                alto: HUECO,
                 moneda: true,
             });
-            self.creados += 1;
-            self.velocidad = (self.velocidad + 8.0).min(560.0);
-            self.proximo += self.velocidad * (2.5 - 0.03 * self.creados as f32).max(1.6);
+            self.velocidad = (self.velocidad * 1.01).min(VELOCIDAD_MAX);
+            self.proximo += self.velocidad * CADA;
         }
         self.pares.retain(|p| p.x - self.x > -ANCHO_CACTUS);
 
@@ -260,5 +268,37 @@ impl Minijuego for SuperHappyJump {
 
     fn terminado(&self) -> bool {
         self.muerto.is_some_and(|t| t > 1.0)
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn los_huecos_son_los_del_original_y_se_alcanzan() {
+        let mut j = SuperHappyJump::nuevo();
+        let mut antes: Option<f32> = None;
+        for _ in 0..60 * 20 {
+            j.paso(&Entrada::default());
+            j.muerto = None;
+            if let Some(p) = j.pares.last() {
+                let altura = SUELO - p.hueco;
+                assert!(p.alto == HUECO && (ALTURA_HUECO[0]..=ALTURA_HUECO[1]).contains(&altura));
+                if antes.is_some_and(|x| x != p.x) {
+                    // Entre un par y el siguiente pasan 2,5 s a la velocidad del momento.
+                    let d = p.x - antes.unwrap();
+                    assert!((d / j.velocidad - CADA).abs() < 0.05, "{d}");
+                }
+                antes = Some(p.x);
+            }
+        }
+        // Un salto llega al hueco más bajo sin tocar su cactus de arriba; con el doble salto se
+        // llega al más alto.
+        let salto = SALTO * SALTO / (2.0 * GRAVEDAD);
+        let alto = CAJA.y * 2.0;
+        assert!(salto > ALTURA_HUECO[0] - HUECO / 2.0);
+        assert!(salto + alto < ALTURA_HUECO[0] + HUECO / 2.0);
+        assert!(2.0 * salto > ALTURA_HUECO[1] - HUECO / 2.0);
     }
 }

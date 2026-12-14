@@ -1,9 +1,14 @@
 // Neuro Battle (2015, GameJam Santo Tomás Concepción): una neurona verde nada en un tejido rojo y
-// se une a las neuronas que toca con sus patas, que giran con ella; los virus que entran por los
-// bordes la persiguen y si la tocan termina la partida, pero si chocan con una neurona unida mueren
-// los dos, y las neuronas de ataque disparan. Ya era de aguantar: ahora los virus llegan cada vez
-// más seguido y más rápido, siguen apareciendo neuronas sueltas (la roja aguanta dos golpes y la
-// amarilla tres) y se suma un punto por segundo y cinco por virus muerto.
+// se une a las neuronas sueltas que toca con sus patas, que desde entonces giran con ella. Los
+// enemigos salen de 17 generadores repartidos por el nivel cada 5 s, patrullan hasta un punto y
+// persiguen a la neurona cuando está a menos de 15 unidades; si la tocan termina la partida, pero
+// si chocan con otra neurona mueren las dos (con todo lo que cuelga de ella), y las neuronas de
+// ataque unidas les disparan (cinco balas para matar uno). Se cuentan los segundos. Es el nivel
+// del original (tools/niveles/neuro-battle.py): la misma arena, las mismas cuatro neuronas sueltas
+// y los mismos generadores. Ya era sin fin y cada vez más difícil, porque los enemigos se van
+// acumulando; lo único que cambia es que los generadores siguen clonando aunque muera el enemigo
+// de la escena (en el original dejaban de salir). La tecla de soltar la última neurona y el zoom
+// no están: la colección no tiene más botones.
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
@@ -46,74 +51,233 @@ const ATAQUE: usize = 4;
 const VIRUS: [usize; 2] = [5, 6];
 const BALA: usize = 7;
 
-/// Grosor de las paredes del vaso que rodea la pantalla.
-const BORDE: f32 = 26.0;
-const RADIO_NUCLEO: f32 = 22.0;
-const RADIO: f32 = 20.0;
-const RADIO_VIRUS: f32 = 18.0;
-/// Largo de las patas: hasta dónde alcanza para unirse.
-const PATA: f32 = 10.0;
-const NADO: f32 = 260.0;
-const GIRO: f32 = 2.6;
-const VEL_BALA: f32 = 560.0;
-const RECARGA: f32 = 0.35;
+/// El nivel del original, en unidades de Unity con y hacia arriba.
+const NIVEL: &str = include_str!("../../niveles/neuro-battle.txt");
+/// Píxeles por unidad: la cámara ortográfica de tamaño 9 muestra 18 unidades de alto.
+const PX: f32 = ALTO / 18.0;
+/// Grosor de las paredes (lateral_A: 0,64 × 10).
+const PARED: f32 = 6.4;
+/// BaseMovimiento, y la sensibilidad y gravedad de los ejes de Unity.
+const NADO: f32 = 6.0;
+const EJE: f32 = 3.0;
+/// BaseRotacion: 100 grados por segundo.
+const GIRO: f32 = 100.0 * TAU / 360.0;
+/// Media caja de una neurona (1 × 1) y de un enemigo (0,73).
+const CAJA: f32 = 0.5;
+const CAJA_ENEMIGO: f32 = 0.365;
+/// Distancia entre centros a la que se tocan las patas de dos neuronas.
+const ALCANCE: f32 = 2.2;
+/// La bala avanza una unidad por cuadro; se pierde a los 2 s (en el original seguía de largo).
+const VEL_BALA: f32 = 60.0;
+const VIDA_BALA: f32 = 2.0;
+const CAJA_BALA: f32 = 0.42;
+/// IA_Enemy: velocidad en x y en y, a qué distancia persigue, a cuánto del punto deja de
+/// patrullar, a cuánto del jugador desaparece y cuánto se queda quieto.
+const VEL_ENEMIGO: Vec2 = vec2(3.0, 1.5);
+const PERSIGUE: f32 = 15.0;
+const LLEGO: f32 = 4.0;
+const DESAPARECE: f32 = 1.1;
+const QUIETO: f32 = 5.0;
+/// Aparicion: una neurona suelta cada 6 s.
+const APARICION: f32 = 6.0;
 
-struct Neurona {
-    /// Celda del atlas: BASICA, LARGA, DEFENSA o ATAQUE.
-    celda: usize,
-    /// Suelta: dónde está. Unida: dónde está respecto del núcleo sin girar.
-    p: Vec2,
-    v: Vec2,
-    vida: u8,
-    recarga: f32,
+struct Nivel {
+    /// Interior de las paredes: x0, y0, x1, y1.
+    arena: [f32; 4],
+    jugador: Vec2,
+    neuronas: Vec<(usize, Vec2)>,
+    enemigo: (Vec2, u8),
+    generadores: Vec<(Vec2, f32)>,
+    aparicion: Vec<usize>,
 }
 
-struct Virus {
+fn celda(tipo: &str) -> usize {
+    match tipo {
+        "larga" => LARGA,
+        "defensa" => DEFENSA,
+        "ataque" => ATAQUE,
+        _ => BASICA,
+    }
+}
+
+fn leer_nivel() -> Nivel {
+    let mut n = Nivel {
+        arena: [0.0; 4],
+        jugador: Vec2::ZERO,
+        neuronas: Vec::new(),
+        enemigo: (Vec2::ZERO, 5),
+        generadores: Vec::new(),
+        aparicion: Vec::new(),
+    };
+    for linea in NIVEL.lines().filter(|l| !l.starts_with('#')) {
+        let c: Vec<&str> = linea.split_whitespace().collect();
+        let f = |i: usize| c[i].parse::<f32>().expect("número del nivel");
+        match c[0] {
+            "arena" => n.arena = [f(1), f(2), f(3), f(4)],
+            "jugador" => n.jugador = vec2(f(1), f(2)),
+            "neurona" => n.neuronas.push((celda(c[1]), vec2(f(2), f(3)))),
+            "enemigo" => n.enemigo = (vec2(f(1), f(2)), f(3) as u8),
+            "generador" => n.generadores.push((vec2(f(1), f(2)), f(3))),
+            "aparicion" => n.aparicion = c[1..].iter().map(|t| celda(t)).collect(),
+            _ => panic!("línea del nivel desconocida: {linea}"),
+        }
+    }
+    n
+}
+
+/// Un punto al azar en el rectángulo donde aparecen neuronas y puntos de patrulla (enteros, con
+/// el máximo fuera, como Random.Range con enteros).
+fn al_azar() -> Vec2 {
+    vec2(
+        rand::gen_range(-66, 19) as f32,
+        rand::gen_range(-32, 18) as f32,
+    )
+}
+
+/// Un paso hacia `objetivo` por separado en x y en y (IA_Enemy.Seguir): con menos de media
+/// unidad de diferencia avanza a la derecha o hacia arriba.
+fn seguir(p: &mut Vec2, objetivo: Vec2) {
+    let signo = |d: f32| if d.round() >= 0.0 { 1.0 } else { -1.0 };
+    p.x += signo(objetivo.x - p.x) * VEL_ENEMIGO.x * DT;
+    p.y += signo(objetivo.y - p.y) * VEL_ENEMIGO.y * DT;
+}
+
+fn tocan(a: Vec2, b: Vec2, medio: f32) -> bool {
+    (a.x - b.x).abs() < medio && (a.y - b.y).abs() < medio
+}
+
+/// Una neurona unida: cuelga de otra (`padre`, 0 es la del jugador) y gira con la del jugador.
+struct Unida {
+    id: u32,
+    padre: u32,
+    celda: usize,
+    /// Dónde está respecto del jugador sin girar, y su propio giro.
+    off: Vec2,
+    giro: f32,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Estado {
+    Patrulla,
+    Ataca,
+    Quieto,
+}
+
+struct Enemigo {
     p: Vec2,
     vida: u8,
+    punto: Vec2,
+    estado: Estado,
+    /// Hasta cuándo se queda quieto (tiempoQuietoCheck).
+    quieto: f32,
     fase: f32,
 }
 
 pub struct NeuroBattle {
+    arena: [f32; 4],
+    generadores: Vec<(Vec2, f32)>,
+    aparicion: Vec<usize>,
+    plantilla: (Vec2, u8),
     p: Vec2,
-    v: Vec2,
+    /// Los ejes Horizontal y Vertical, que aceleran y frenan como en Unity.
+    eje: Vec2,
     giro: f32,
-    unidas: Vec<Neurona>,
-    sueltas: Vec<Neurona>,
-    virus: Vec<Virus>,
-    /// Posición y velocidad.
-    balas: Vec<(Vec2, Vec2)>,
+    unidas: Vec<Unida>,
+    proximo_id: u32,
+    sueltas: Vec<(usize, Vec2)>,
+    enemigos: Vec<Enemigo>,
+    /// El punto de patrulla del enemigo de la escena, que comparten sus clones.
+    punto_comun: Vec2,
+    /// Cuándo clona cada generador.
+    clonan: Vec<f32>,
+    /// Posición, velocidad y segundos de cada bala.
+    balas: Vec<(Vec2, Vec2, f32)>,
     /// Dónde, hace cuánto y de qué color.
     estallidos: Vec<(Vec2, f32, Color)>,
+    camara: Vec2,
     tiempo: f32,
-    proximo_virus: f32,
     proxima_neurona: f32,
-    muertos: u32,
-    /// Segundos desde que un virus tocó el núcleo.
+    /// Segundos desde que un enemigo tocó al jugador.
     muerto: Option<f32>,
 }
 
-fn neurona(celda: usize, p: Vec2) -> Neurona {
-    let vida = match celda {
-        LARGA => 2,
-        DEFENSA => 3,
-        _ => 1,
-    };
-    Neurona {
-        celda,
-        p,
-        v: Vec2::from_angle(rand::gen_range(0.0, TAU)) * 25.0,
-        vida,
-        recarga: 0.0,
+impl NeuroBattle {
+    fn nuevo() -> Self {
+        let n = leer_nivel();
+        let punto_comun = al_azar();
+        let mut j = Self {
+            arena: n.arena,
+            clonan: vec![0.0; n.generadores.len()],
+            generadores: n.generadores,
+            aparicion: n.aparicion,
+            plantilla: n.enemigo,
+            p: n.jugador,
+            eje: Vec2::ZERO,
+            giro: 0.0,
+            unidas: Vec::new(),
+            proximo_id: 1,
+            sueltas: n.neuronas,
+            enemigos: Vec::new(),
+            punto_comun,
+            balas: Vec::new(),
+            estallidos: Vec::new(),
+            camara: n.jugador,
+            tiempo: 0.0,
+            proxima_neurona: APARICION,
+            muerto: None,
+        };
+        j.clonar(n.enemigo.0, punto_comun);
+        j
+    }
+
+    fn clonar(&mut self, p: Vec2, punto: Vec2) {
+        self.enemigos.push(Enemigo {
+            p,
+            vida: self.plantilla.1,
+            punto,
+            estado: Estado::Patrulla,
+            quieto: 0.0,
+            fase: rand::gen_range(0.0, TAU),
+        });
+    }
+
+    fn en_el_mundo(&self, n: &Unida) -> Vec2 {
+        self.p + Vec2::from_angle(self.giro).rotate(n.off)
+    }
+
+    /// Saca una neurona unida y todas las que cuelgan de ella.
+    fn romper(&mut self, id: u32) {
+        let mut rotas = vec![id];
+        while let Some(n) = self
+            .unidas
+            .iter()
+            .find(|n| rotas.contains(&n.padre) && !rotas.contains(&n.id))
+        {
+            rotas.push(n.id);
+        }
+        for n in self.unidas.iter().filter(|n| rotas.contains(&n.id)) {
+            self.estallidos.push((self.en_el_mundo(n), 0.0, SKYBLUE));
+        }
+        self.unidas.retain(|n| !rotas.contains(&n.id));
+    }
+
+    /// De la pantalla al mundo y al revés.
+    fn pantalla(&self, w: Vec2) -> Vec2 {
+        vec2(
+            ANCHO / 2.0 + (w.x - self.camara.x) * PX,
+            ALTO / 2.0 - (w.y - self.camara.y) * PX,
+        )
     }
 }
 
-/// Una neurona con sus cuatro patas azules en cruz.
-fn dibujar_neurona(l: &Lienzo, celda: usize, p: Vec2, radio: f32, giro: f32, color: Color) {
+/// Una neurona con sus cuatro patas azules en cruz; `giro` en la pantalla.
+fn dibujar_neurona(l: &Lienzo, celda: usize, p: Vec2, giro: f32, color: Color) {
     let azul = Color::new(0.18, 0.43, 0.88, color.a);
+    let radio = 0.6 * PX;
+    let pata = 1.45 * PX;
     for k in 0..4 {
         let d = Vec2::from_angle(giro + k as f32 * FRAC_PI_2);
-        let (punta, horquilla) = (p + d * (radio + PATA + 4.0), p + d * (radio + PATA - 3.0));
+        let (punta, horquilla) = (p + d * pata, p + d * (pata - 7.0));
         draw_line(p.x, p.y, punta.x, punta.y, 3.0, azul);
         for lado in [-1.0, 1.0] {
             let rama = punta + d.perp() * 6.0 * lado;
@@ -121,29 +285,6 @@ fn dibujar_neurona(l: &Lienzo, celda: usize, p: Vec2, radio: f32, giro: f32, col
         }
     }
     l.sprite_ex(celda, p, radio * 2.1, giro, false, color);
-}
-
-impl NeuroBattle {
-    fn nuevo() -> Self {
-        // Empieza con una neurona de ataque arriba, para que A sirva desde el principio.
-        let mut ataque = neurona(ATAQUE, vec2(0.0, -(RADIO_NUCLEO + RADIO + 6.0)));
-        ataque.v = Vec2::ZERO;
-        Self {
-            p: vec2(ANCHO, ALTO) / 2.0,
-            v: Vec2::ZERO,
-            giro: 0.0,
-            unidas: vec![ataque],
-            sueltas: Vec::new(),
-            virus: Vec::new(),
-            balas: Vec::new(),
-            estallidos: Vec::new(),
-            tiempo: 0.0,
-            proximo_virus: 2.0,
-            proxima_neurona: 1.0,
-            muertos: 0,
-            muerto: None,
-        }
-    }
 }
 
 impl Minijuego for NeuroBattle {
@@ -154,217 +295,246 @@ impl Minijuego for NeuroBattle {
         });
         if let Some(t) = &mut self.muerto {
             *t += DT;
-            self.giro += 6.0 * DT;
-            for n in &mut self.unidas {
-                n.p *= 1.0 + 2.0 * DT;
-            }
             return;
         }
         self.tiempo += DT;
-        let dif = (self.tiempo / 150.0).min(1.0);
 
-        // El núcleo acelera hacia donde apuntan las flechas y se frena solo, como los ejes de Unity.
-        let eje = vec2(
+        // Los ejes van hacia la tecla a 3 por segundo, y al cambiar de sentido saltan a 0.
+        let destino = vec2(
             e.derecha as i32 as f32 - e.izquierda as i32 as f32,
-            e.abajo as i32 as f32 - e.arriba as i32 as f32,
+            e.arriba as i32 as f32 - e.abajo as i32 as f32,
         );
-        self.v += (eje.normalize_or_zero() * NADO - self.v) * (5.0 * DT);
-        let margen = BORDE + RADIO_NUCLEO;
-        self.p = (self.p + self.v * DT).clamp(Vec2::splat(margen), vec2(ANCHO, ALTO) - margen);
+        for (eje, d) in [(&mut self.eje.x, destino.x), (&mut self.eje.y, destino.y)] {
+            if *eje * d < 0.0 {
+                *eje = 0.0;
+            }
+            *eje += (d - *eje).clamp(-EJE * DT, EJE * DT);
+        }
+        self.p += self.eje * NADO * DT;
         if e.b {
-            self.giro += GIRO * DT;
+            self.giro -= GIRO * DT;
         }
+        // Las paredes detienen a la neurona y a todas las que lleva unidas.
         let rot = Vec2::from_angle(self.giro);
+        let (mut menor, mut mayor) = (Vec2::ZERO, Vec2::ZERO);
+        for n in &self.unidas {
+            let o = rot.rotate(n.off);
+            (menor, mayor) = (menor.min(o), mayor.max(o));
+        }
+        let [x0, y0, x1, y1] = self.arena;
+        let bajo = vec2(x0, y0) + CAJA - menor;
+        let alto = vec2(x1, y1) - CAJA - mayor;
+        if bajo.cmple(alto).all() {
+            self.p = self.p.clamp(bajo, alto);
+        }
+        self.camara += (self.p - self.camara) * (10.0 * DT).min(1.0);
 
-        for n in &mut self.unidas {
-            n.recarga -= DT;
-            if e.a && n.celda == ATAQUE && n.recarga <= 0.0 {
-                n.recarga = RECARGA;
-                let dir = rot.rotate(n.p).normalize_or_zero();
-                self.balas
-                    .push((self.p + rot.rotate(n.p) + dir * RADIO, dir * VEL_BALA));
+        // Cada neurona de ataque unida dispara una bala por cada vez que se aprieta.
+        if e.a_pulsado {
+            for n in self.unidas.iter().filter(|n| n.celda == ATAQUE) {
+                let dir = Vec2::from_angle(self.giro + n.giro + FRAC_PI_2);
+                self.balas.push((self.en_el_mundo(n), dir * VEL_BALA, 0.0));
             }
         }
 
-        // Neuronas sueltas que flotan hasta que el jugador las toca con sus patas.
-        self.proxima_neurona -= DT;
-        if self.proxima_neurona <= 0.0 && self.sueltas.len() < 3 {
-            self.proxima_neurona = 3.5;
-            let mut p = self.p;
-            while p.distance(self.p) < 180.0 {
-                p = vec2(
-                    rand::gen_range(80.0, ANCHO - 80.0),
-                    rand::gen_range(80.0, ALTO - 80.0),
-                );
-            }
-            let celda = [BASICA, BASICA, LARGA, DEFENSA, ATAQUE][rand::gen_range(0, 5)];
-            self.sueltas.push(neurona(celda, p));
-        }
+        // Una neurona suelta que toca las patas de la del jugador o de una unida se une a ella.
         let mut i = 0;
         while i < self.sueltas.len() {
-            let s = &mut self.sueltas[i];
-            s.p += s.v * DT;
-            if !(60.0..ANCHO - 60.0).contains(&s.p.x) {
-                s.v.x = (ANCHO / 2.0 - s.p.x).signum() * s.v.x.abs();
-            }
-            if !(60.0..ALTO - 60.0).contains(&s.p.y) {
-                s.v.y = (ALTO / 2.0 - s.p.y).signum() * s.v.y.abs();
-            }
-            // Se tocan las patas de las dos.
-            let toca = s.p.distance(self.p) < RADIO_NUCLEO + RADIO + 2.0 * PATA
-                || self
-                    .unidas
-                    .iter()
-                    .any(|u| s.p.distance(self.p + rot.rotate(u.p)) < 2.0 * (RADIO + PATA));
-            if toca {
-                let mut n = self.sueltas.swap_remove(i);
-                n.p = Vec2::from_angle(-self.giro).rotate(n.p - self.p);
-                self.unidas.push(n);
+            let (celda, p) = self.sueltas[i];
+            let padre = if p.distance(self.p) < ALCANCE {
+                Some(0)
             } else {
-                i += 1;
+                self.unidas
+                    .iter()
+                    .find(|n| p.distance(self.en_el_mundo(n)) < ALCANCE)
+                    .map(|n| n.id)
+            };
+            match padre {
+                Some(padre) => {
+                    self.sueltas.swap_remove(i);
+                    self.unidas.push(Unida {
+                        id: self.proximo_id,
+                        padre,
+                        celda,
+                        off: Vec2::from_angle(-self.giro).rotate(p - self.p),
+                        giro: -self.giro,
+                    });
+                    self.proximo_id += 1;
+                }
+                None => i += 1,
+            }
+        }
+        self.proxima_neurona -= DT;
+        if self.proxima_neurona <= 0.0 {
+            self.proxima_neurona = APARICION;
+            // Random.Range(0, 19): la última de la lista nunca sale.
+            let celda = self.aparicion[rand::gen_range(0, self.aparicion.len() - 1)];
+            self.sueltas.push((celda, al_azar()));
+        }
+
+        // Los generadores clonan al enemigo de la escena; los del primer lote todavía no tienen
+        // punto de patrulla y se inventan uno, los siguientes comparten el suyo.
+        for g in 0..self.generadores.len() {
+            if self.tiempo >= self.clonan[g] {
+                let (p, cada) = self.generadores[g];
+                let punto = if self.tiempo <= DT {
+                    al_azar()
+                } else {
+                    self.punto_comun
+                };
+                self.clonar(p, punto);
+                self.clonan[g] = self.tiempo.floor() + cada;
+            }
+        }
+        let (jugador, tiempo) = (self.p, self.tiempo);
+        for z in &mut self.enemigos {
+            let d = z.p.distance(jugador);
+            if d <= PERSIGUE {
+                z.estado = Estado::Ataca;
+            }
+            match z.estado {
+                Estado::Ataca => {
+                    seguir(&mut z.p, jugador);
+                    if d <= DESAPARECE {
+                        z.vida = 0;
+                    }
+                    if d >= PERSIGUE {
+                        z.estado = Estado::Quieto;
+                    }
+                }
+                Estado::Patrulla => {
+                    // El punto no se renueva: al llegar, se queda ahí.
+                    if z.p.distance(z.punto) > LLEGO {
+                        seguir(&mut z.p, z.punto);
+                    }
+                }
+                Estado::Quieto if tiempo >= z.quieto => {
+                    z.quieto = tiempo + QUIETO;
+                    z.estado = Estado::Patrulla;
+                }
+                Estado::Quieto => {}
             }
         }
 
-        // Virus que entran por cualquier borde y persiguen al núcleo culebreando.
-        self.proximo_virus -= DT;
-        if self.proximo_virus <= 0.0 {
-            self.proximo_virus = 1.8 - 1.3 * dif;
-            let t = rand::gen_range(0.0, 1.0);
-            let p = match rand::gen_range(0, 4) {
-                0 => vec2(t * ANCHO, -RADIO_VIRUS),
-                1 => vec2(t * ANCHO, ALTO + RADIO_VIRUS),
-                2 => vec2(-RADIO_VIRUS, t * ALTO),
-                _ => vec2(ANCHO + RADIO_VIRUS, t * ALTO),
-            };
-            self.virus.push(Virus {
-                p,
-                vida: 2,
-                fase: rand::gen_range(0.0, TAU),
-            });
-        }
-        let rapidez = 70.0 + 90.0 * dif;
-        for z in &mut self.virus {
-            let hacia = (self.p - z.p).normalize_or_zero();
-            let culebreo = hacia.perp() * (self.tiempo * 3.0 + z.fase).sin() * 0.6;
-            z.p += (hacia + culebreo).normalize_or_zero() * rapidez * DT;
-        }
-
-        let virus = &mut self.virus;
-        self.balas.retain_mut(|(p, v)| {
+        let enemigos = &mut self.enemigos;
+        self.balas.retain_mut(|(p, v, t)| {
             *p += *v * DT;
-            if let Some(z) = virus
+            *t += DT;
+            if let Some(z) = enemigos
                 .iter_mut()
-                .find(|z| z.vida > 0 && z.p.distance(*p) < RADIO_VIRUS + 6.0)
+                .find(|z| z.vida > 0 && tocan(z.p, *p, CAJA_ENEMIGO + CAJA_BALA))
             {
                 z.vida -= 1;
                 return false;
             }
-            (-20.0..ANCHO + 20.0).contains(&p.x) && (-20.0..ALTO + 20.0).contains(&p.y)
+            *t < VIDA_BALA
         });
-        // Un virus que choca con una neurona unida le quita un golpe y muere.
-        for z in self.virus.iter_mut().filter(|z| z.vida > 0) {
-            let golpe = RADIO + RADIO_VIRUS - 4.0;
-            if let Some(n) = self
+        // Un enemigo que toca una neurona muere con ella; si es la del jugador, se acabó.
+        let toque = CAJA + CAJA_ENEMIGO;
+        for k in 0..self.enemigos.len() {
+            let z = self.enemigos[k].p;
+            if self.enemigos[k].vida == 0 {
+                continue;
+            }
+            if tocan(z, self.p, toque) {
+                self.muerto = Some(0.0);
+                self.estallidos.push((self.p, 0.0, LIME));
+            } else if let Some(id) = self
                 .unidas
-                .iter_mut()
-                .find(|n| n.vida > 0 && (self.p + rot.rotate(n.p)).distance(z.p) < golpe)
+                .iter()
+                .find(|n| tocan(z, self.en_el_mundo(n), toque))
+                .map(|n| n.id)
             {
-                n.vida -= 1;
-                z.vida = 0;
+                self.romper(id);
+            } else if let Some(i) = self.sueltas.iter().position(|s| tocan(z, s.1, toque)) {
+                self.estallidos
+                    .push((self.sueltas.swap_remove(i).1, 0.0, SKYBLUE));
+            } else {
+                continue;
             }
+            self.enemigos[k].vida = 0;
         }
-        let (p, est) = (self.p, &mut self.estallidos);
-        self.unidas.retain(|n| {
-            if n.vida == 0 {
-                est.push((p + rot.rotate(n.p), 0.0, SKYBLUE));
-            }
-            n.vida > 0
-        });
-        let antes = self.virus.len();
-        self.virus.retain(|z| {
+        let est = &mut self.estallidos;
+        self.enemigos.retain(|z| {
             if z.vida == 0 {
                 est.push((z.p, 0.0, MAROON));
             }
             z.vida > 0
         });
-        self.muertos += (antes - self.virus.len()) as u32;
-
-        if self
-            .virus
-            .iter()
-            .any(|z| z.p.distance(self.p) < RADIO_NUCLEO + RADIO_VIRUS - 8.0)
-        {
-            self.muerto = Some(0.0);
-            self.estallidos.push((self.p, 0.0, LIME));
-        }
     }
 
     fn dibujar(&self, l: &Lienzo) {
         clear_background(Color::from_hex(0xc9542a));
-        // Manchas del tejido, siempre en el mismo sitio.
-        for k in 0..40 {
-            let p = vec2((k * 151 % 960) as f32, (k * 97 % 540) as f32);
-            draw_circle(
-                p.x,
-                p.y,
-                18.0 + (k % 5) as f32 * 10.0,
-                Color::from_hex(0xb9491f),
-            );
+        // Manchas del tejido, fijas en el mundo: se mueven con la cámara.
+        let celda = 4.0;
+        let (c0, c1) = (
+            (self.camara - vec2(18.0, 10.0)) / celda,
+            (self.camara + vec2(18.0, 10.0)) / celda,
+        );
+        for cy in c0.y.floor() as i32..=c1.y.ceil() as i32 {
+            for cx in c0.x.floor() as i32..=c1.x.ceil() as i32 {
+                let azar = (cx.wrapping_mul(7919) ^ cy.wrapping_mul(104_729)).rem_euclid(97);
+                let w = vec2(cx as f32, cy as f32) * celda + (azar % 4) as f32;
+                let p = self.pantalla(w);
+                draw_circle(
+                    p.x,
+                    p.y,
+                    14.0 + (azar % 5) as f32 * 8.0,
+                    Color::from_hex(0xb9491f),
+                );
+            }
         }
-        // Las paredes del vaso, con sus franjas de luz.
+        // Las paredes de la arena, con sus franjas de luz.
+        let [x0, y0, x1, y1] = self.arena;
         let pared = Color::from_hex(0x7a1010);
-        draw_rectangle(0.0, 0.0, ANCHO, BORDE, pared);
-        draw_rectangle(0.0, ALTO - BORDE, ANCHO, BORDE, pared);
-        draw_rectangle(0.0, 0.0, BORDE, ALTO, pared);
-        draw_rectangle(ANCHO - BORDE, 0.0, BORDE, ALTO, pared);
         let luz = Color::from_hex(0xffa23a);
-        for k in 0..4 {
-            let x = 120.0 + k as f32 * 240.0;
-            draw_rectangle(x, 0.0, 10.0, BORDE, luz);
-            draw_rectangle(x + 120.0, ALTO - BORDE, 10.0, BORDE, luz);
+        let caja = |a: Vec2, b: Vec2, color| {
+            let (p, q) = (self.pantalla(vec2(a.x, b.y)), self.pantalla(vec2(b.x, a.y)));
+            draw_rectangle(p.x, p.y, q.x - p.x, q.y - p.y, color);
+        };
+        let (a, b) = (vec2(x0 - PARED, y0 - PARED), vec2(x1 + PARED, y1 + PARED));
+        caja(a, vec2(b.x, y0), pared);
+        caja(vec2(a.x, y1), b, pared);
+        caja(a, vec2(x0, b.y), pared);
+        caja(vec2(x1, a.y), b, pared);
+        let mut x = x0 + 9.6;
+        while x < x1 {
+            caja(vec2(x, a.y), vec2(x + 0.5, y0), luz);
+            caja(vec2(x, y1), vec2(x + 0.5, b.y), luz);
+            x += 19.2;
         }
-        for y in [150.0, 390.0] {
-            draw_rectangle(0.0, y, BORDE, 10.0, luz);
-            draw_rectangle(ANCHO - BORDE, y, BORDE, 10.0, luz);
+        let mut y = y0 + 9.6;
+        while y < y1 {
+            caja(vec2(a.x, y), vec2(x0, y + 0.5), luz);
+            caja(vec2(x1, y), vec2(b.x, y + 0.5), luz);
+            y += 19.2;
         }
 
-        for s in &self.sueltas {
-            let latido = 1.0 + (self.tiempo * 4.0).sin() * 0.05;
-            dibujar_neurona(l, s.celda, s.p, RADIO * latido, self.tiempo * 0.5, WHITE);
+        for (celda, p) in &self.sueltas {
+            dibujar_neurona(l, *celda, self.pantalla(*p), 0.0, WHITE);
         }
-        let rot = Vec2::from_angle(self.giro);
         let opaco = Color::new(1.0, 1.0, 1.0, 1.0 - self.muerto.unwrap_or(0.0).min(1.0));
         for n in &self.unidas {
-            let p = self.p + rot.rotate(n.p);
-            // La de ataque apunta el cañón hacia afuera; las golpeadas se ven más pálidas.
-            let giro = if n.celda == ATAQUE {
-                n.p.y.atan2(n.p.x) + self.giro + FRAC_PI_2
-            } else {
-                self.giro
-            };
-            let herida = n.vida == 1 && matches!(n.celda, LARGA | DEFENSA);
-            let color = if herida {
-                Color { a: opaco.a, ..PINK }
-            } else {
-                opaco
-            };
-            dibujar_neurona(l, n.celda, p, RADIO, giro, color);
+            let p = self.pantalla(self.en_el_mundo(n));
+            dibujar_neurona(l, n.celda, p, -(self.giro + n.giro), WHITE);
         }
-        dibujar_neurona(l, NUCLEO, self.p, RADIO_NUCLEO, self.giro, opaco);
+        dibujar_neurona(l, NUCLEO, self.pantalla(self.p), -self.giro, opaco);
 
-        for z in &self.virus {
+        for z in &self.enemigos {
             let celda = VIRUS[(self.tiempo * 6.0 + z.fase) as usize % 2];
-            let color = if z.vida < 2 {
+            let color = if z.vida < self.plantilla.1 {
                 Color::new(1.0, 0.6, 0.6, 1.0)
             } else {
                 WHITE
             };
-            l.sprite_ex(celda, z.p, RADIO_VIRUS * 2.5, z.fase, false, color);
+            l.sprite_ex(celda, self.pantalla(z.p), 1.15 * PX, z.fase, false, color);
         }
-        for (p, v) in &self.balas {
-            l.sprite_ex(BALA, *p, 30.0, v.y.atan2(v.x) + FRAC_PI_2, false, WHITE);
+        for (p, v, _) in &self.balas {
+            let giro = -v.y.atan2(v.x) + FRAC_PI_2;
+            l.sprite_ex(BALA, self.pantalla(*p), 0.8 * PX, giro, false, WHITE);
         }
         for (p, t, c) in &self.estallidos {
+            let p = self.pantalla(*p);
             draw_circle_lines(
                 p.x,
                 p.y,
@@ -379,7 +549,7 @@ impl Minijuego for NeuroBattle {
     }
 
     fn puntos(&self) -> u32 {
-        self.tiempo as u32 + 5 * self.muertos
+        self.tiempo as u32
     }
 
     fn terminado(&self) -> bool {
@@ -391,38 +561,63 @@ impl Minijuego for NeuroBattle {
 mod pruebas {
     use super::*;
 
+    fn quieto(p: Vec2) -> Enemigo {
+        Enemigo {
+            p,
+            vida: 5,
+            punto: p,
+            estado: Estado::Patrulla,
+            quieto: 0.0,
+            fase: 0.0,
+        }
+    }
+
     #[test]
-    fn une_neuronas_dispara_y_un_virus_en_el_nucleo_termina() {
+    fn empieza_en_el_nivel_del_original() {
+        let j = NeuroBattle::nuevo();
+        assert_eq!(
+            (j.generadores.len(), j.sueltas.len(), j.aparicion.len()),
+            (17, 4, 20)
+        );
+        assert_eq!(j.p, vec2(7.4, -24.4));
+        // El primer cuadro clona un enemigo en cada generador.
+        let mut j = j;
+        j.paso(&Entrada::default());
+        assert_eq!(j.enemigos.len(), 18);
+    }
+
+    #[test]
+    fn se_une_dispara_cinco_balas_y_un_enemigo_en_el_jugador_termina() {
         let mut j = NeuroBattle::nuevo();
-        (j.proximo_virus, j.proxima_neurona) = (1e9, 1e9);
-        j.sueltas.push(neurona(DEFENSA, j.p + vec2(60.0, 0.0)));
+        (j.enemigos, j.clonan, j.proxima_neurona) = (Vec::new(), vec![1e9; 17], 1e9);
+        j.sueltas = vec![
+            (ATAQUE, j.p + vec2(0.0, 2.0)),
+            (BASICA, j.p + vec2(0.0, 4.0)),
+        ];
         j.paso(&Entrada::default());
         assert_eq!(
-            (j.unidas.len(), j.sueltas.len()),
-            (2, 0),
-            "la pata la toca y se une"
+            j.unidas.len(),
+            2,
+            "la de ataque se une al jugador y la otra a ella"
         );
-        // La neurona de ataque de arriba mata en dos balas al virus que baja.
-        j.virus.push(Virus {
-            p: j.p - vec2(0.0, 220.0),
-            vida: 2,
-            fase: 0.0,
-        });
-        for _ in 0..60 {
+        assert_eq!(j.unidas[1].padre, j.unidas[0].id);
+        // Lejos (más de 15 unidades) el enemigo se queda en su punto: cinco balas lo matan.
+        j.enemigos.push(quieto(j.p + vec2(0.0, 20.0)));
+        for k in 0..60 * 2 {
+            let a = k % 10 == 0 && k < 50;
             j.paso(&Entrada {
-                a: true,
+                a_pulsado: a,
                 ..Default::default()
             });
         }
-        assert_eq!((j.muertos, j.virus.len(), j.unidas.len()), (1, 0, 2));
-        // Sin neuronas que lo protejan, un virus llega al núcleo.
-        j.unidas.clear();
-        j.virus.push(Virus {
-            p: j.p + vec2(150.0, 0.0),
-            vida: 2,
-            fase: 0.0,
-        });
-        for _ in 0..60 * 4 {
+        assert!(j.enemigos.is_empty() && j.balas.is_empty());
+        // Uno que toca la de ataque se la lleva con la que cuelga de ella.
+        j.enemigos.push(quieto(j.p + vec2(0.0, 2.2)));
+        j.paso(&Entrada::default());
+        assert!(j.unidas.is_empty() && j.enemigos.is_empty() && j.muerto.is_none());
+        // Y uno cerca del jugador lo persigue hasta tocarlo.
+        j.enemigos.push(quieto(j.p + vec2(3.0, 2.0)));
+        for _ in 0..60 * 3 {
             j.paso(&Entrada::default());
         }
         assert!(j.terminado());

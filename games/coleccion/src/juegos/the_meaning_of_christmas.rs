@@ -2,9 +2,11 @@
 // noche con luna y desde abajo sube una montaña de dinero: cada regalo que llega sin quemar la hace
 // crecer. Para quemar regalos hay que tocar tres a la misma altura: el primero se detiene y enciende
 // una franja de fuego, los otros dos hay que tocarlos dentro de ella (tocar uno fuera apaga todo).
-// Cada regalo quemado que cae al dinero da 25 puntos y lo hace bajar. Ya era casi infinito: ahora
-// los regalos caen cada vez más rápido y son cada vez más, sin tope; se pierde cuando el dinero
-// tapa la pantalla.
+// Cada regalo quemado que cae al dinero da 25 puntos y lo hace bajar. Como en el original son nueve
+// regalos para ocho columnas (uno espera a que se libere una) y caen más rápido cada 500 puntos;
+// ya era infinito, solo que la rapidez tenía tope en 2,8 y ahora sigue subiendo. Se pierde cuando
+// el dinero tapa la pantalla. Las dos columnas que el original dejaba fuera de la pantalla aquí
+// se ven.
 
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
@@ -45,6 +47,13 @@ const MEDIO: f32 = 34.0;
 const FRANJA: f32 = 30.0;
 /// Si la cima del dinero sube hasta aquí, se acabó.
 const TOPE: f32 = 70.0;
+/// Dónde empieza la cima del dinero, y de ahí no baja.
+const FONDO: f32 = ALTO - 30.0;
+/// Nueve regalos para ocho columnas, como en el original.
+const REGALOS: usize = 9;
+/// Lo que sube el dinero un regalo perdido (5 px de 648 en el original) y lo que baja uno quemado.
+const SUBE: f32 = (FONDO - TOPE) * 5.0 / 648.0;
+const BAJA: f32 = 2.0 * SUBE;
 
 struct Regalo {
     pos: Vec2,
@@ -52,6 +61,8 @@ struct Regalo {
     quemado: bool,
     /// Detenido en la franja, esperando a los otros dos.
     elegido: bool,
+    /// Salió en una columna ocupada: no cae ni se ve hasta que sortea una libre.
+    espera: bool,
 }
 
 pub struct MeaningOfChristmas {
@@ -77,7 +88,7 @@ impl MeaningOfChristmas {
         Self {
             regalos: Vec::new(),
             franja: None,
-            dinero: ALTO - 30.0,
+            dinero: FONDO,
             columna: COLUMNAS / 2,
             teclado: false,
             flechas: (false, false),
@@ -88,24 +99,22 @@ impl MeaningOfChristmas {
         }
     }
 
+    /// Un píxel por cuadro del original (de 720 de alto), y 0,2 más cada 500 puntos; el original
+    /// paraba en 2,8.
     fn velocidad(&self) -> f32 {
-        80.0 * (1.0 + self.puntos as f32 / 1200.0)
+        45.0 * (1.0 + 0.2 * (self.puntos / 500) as f32)
     }
 
-    /// Un regalo nuevo en una columna al azar, sobre la pantalla y sobre los de su columna.
+    /// Un regalo en una columna al azar, de cero a cuatro regalos sobre la pantalla (Operaciones.
+    /// setear): si la columna ya tiene uno, espera.
     fn colocar(&self) -> Regalo {
         let x = (rand::gen_range(0, COLUMNAS) as f32 + 0.5) * ANCHO_COLUMNA;
-        let arriba = self
-            .regalos
-            .iter()
-            .filter(|r| r.pos.x == x)
-            .fold(0.0, |y, r| r.pos.y.min(y));
-        let y = arriba - LADO * (1.1 + rand::gen_range(0, 3) as f32);
         Regalo {
-            pos: vec2(x, y),
+            pos: vec2(x, -MEDIO - LADO * rand::gen_range(0, 5) as f32),
             tipo: rand::gen_range(0, 3),
             quemado: false,
             elegido: false,
+            espera: self.regalos.iter().any(|r| !r.espera && r.pos.x == x),
         }
     }
 
@@ -116,7 +125,7 @@ impl MeaningOfChristmas {
         let Some(i) = self
             .regalos
             .iter()
-            .position(|r| !r.quemado && caja(r).contains(p))
+            .position(|r| !r.quemado && !r.espera && caja(r).contains(p))
         else {
             return;
         };
@@ -170,7 +179,7 @@ impl Minijuego for MeaningOfChristmas {
             let bajo = self
                 .regalos
                 .iter()
-                .filter(|r| r.pos.x == x && !r.quemado && r.pos.y > 0.0)
+                .filter(|r| r.pos.x == x && !r.quemado && !r.espera && r.pos.y > 0.0)
                 .map(|r| r.pos.y);
             toque = self.franja.or(bajo.reduce(f32::max)).map(|y| vec2(x, y));
         }
@@ -180,9 +189,15 @@ impl Minijuego for MeaningOfChristmas {
 
         let (v, dinero) = (self.velocidad(), self.dinero);
         let (mut quemados, mut perdidos) = (0, 0);
+        // El que espera vuelve a sortear su columna en cada cuadro.
+        for i in 0..self.regalos.len() {
+            if self.regalos[i].espera {
+                self.regalos[i] = self.colocar();
+            }
+        }
         for r in &mut self.regalos {
-            if !r.elegido {
-                r.pos.y += v * if r.quemado { 2.0 } else { 1.0 } * DT;
+            if !r.elegido && !r.espera {
+                r.pos.y += v * DT;
             }
             if r.pos.y + MEDIO / 2.0 >= dinero {
                 if r.quemado {
@@ -198,10 +213,8 @@ impl Minijuego for MeaningOfChristmas {
             self.franja = None;
         }
         self.puntos += 25 * quemados;
-        self.dinero =
-            (self.dinero + 26.0 * quemados as f32 - 16.0 * perdidos as f32).min(ALTO - 12.0);
-        let cuantos = (6 + self.puntos / 200).min(18) as usize;
-        while self.regalos.len() < cuantos {
+        self.dinero = (self.dinero + BAJA * quemados as f32 - SUBE * perdidos as f32).min(FONDO);
+        while self.regalos.len() < REGALOS {
             let r = self.colocar();
             self.regalos.push(r);
         }
@@ -250,7 +263,7 @@ impl Minijuego for MeaningOfChristmas {
                 l.sprite(cuadro, vec2(k as f32 * 64.0, y), 70.0);
             }
         }
-        for r in &self.regalos {
+        for r in self.regalos.iter().filter(|r| !r.espera) {
             let temblor = if r.elegido {
                 vec2((self.tiempo * 50.0).sin() * 2.0, 0.0)
             } else {
@@ -331,6 +344,7 @@ mod pruebas {
             tipo: 0,
             quemado: false,
             elegido: false,
+            espera: false,
         }
     }
 
@@ -358,12 +372,26 @@ mod pruebas {
     #[test]
     fn sin_quemar_el_dinero_tapa_la_pantalla() {
         let mut j = MeaningOfChristmas::nuevo();
-        for _ in 0..(240.0 / DT) as u32 {
+        for _ in 0..(400.0 / DT) as u32 {
             j.paso(&Entrada::default());
+            // Nueve regalos y nunca dos que caen en la misma columna.
+            let cayendo: Vec<f32> = j
+                .regalos
+                .iter()
+                .filter(|r| !r.espera)
+                .map(|r| r.pos.x)
+                .collect();
+            assert_eq!(j.regalos.len(), REGALOS);
+            assert!(
+                cayendo
+                    .iter()
+                    .enumerate()
+                    .all(|(i, x)| !cayendo[..i].contains(x))
+            );
             if j.terminado() {
                 return;
             }
         }
-        panic!("el dinero no llegó arriba en 4 minutos");
+        panic!("el dinero no llegó arriba en 400 s");
     }
 }

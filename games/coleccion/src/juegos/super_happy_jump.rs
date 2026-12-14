@@ -37,8 +37,10 @@ const FLOR: usize = 8;
 
 const SUELO: f32 = 470.0;
 const HEROE_X: f32 = 220.0;
-/// Medio ancho y medio alto de la caja del vaquero.
-const CAJA: Vec2 = vec2(16.0, 30.0);
+/// Medio ancho y medio alto de la caja del vaquero: lo que ocupa su dibujo de LADO_HEROE.
+const CAJA: Vec2 = vec2(25.0, 30.0);
+/// El vaquero ocupa 102×124 de su celda de 128: a este lado mide justo la caja.
+const LADO_HEROE: f32 = 62.0;
 /// Píxeles por unidad de Unity: la caja del vaquero mide 1,03 unidades en el original.
 const U: f32 = 58.0;
 /// Gravedad 9,81 × 1,5 (gravityScale) y el salto de jumpForce 400 en un paso de 0,02 s: 8 u/s.
@@ -230,12 +232,13 @@ impl Minijuego for SuperHappyJump {
         }
 
         for par in &self.pares {
+            // Se dibuja exactamente la caja que choca, sin puntas que se metan en el hueco.
             for (i, c) in self.cactus(par).iter().enumerate() {
-                let punta = if i == 0 { c.bottom() } else { c.y };
+                let punta = if i == 0 { c.bottom() - 6.0 } else { c.y };
                 draw_rectangle(c.x, c.y, c.w, c.h, Color::from_hex(0x2f7d32));
-                draw_circle(c.center().x, punta, c.w / 2.0, Color::from_hex(0x2f7d32));
                 draw_rectangle(c.x + 10.0, c.y, 8.0, c.h, Color::from_hex(0x4caf50));
                 draw_rectangle(c.x + 34.0, c.y, 5.0, c.h, Color::from_hex(0x1f5e22));
+                draw_rectangle(c.x, punta, c.w, 6.0, Color::from_hex(0x1f5e22));
             }
             if par.moneda {
                 let salto = (self.tiempo * 5.0 + par.x).sin() * 4.0;
@@ -254,13 +257,13 @@ impl Minijuego for SuperHappyJump {
                 c,
             );
         }
-        let centro = vec2(HEROE_X, self.y - 8.0);
+        let centro = vec2(HEROE_X, self.y);
         match self.muerto {
-            Some(t) => l.sprite_ex(CAE, centro, 84.0, t * 8.0, false, WHITE),
-            None if !self.en_suelo => l.sprite(SALTA, centro, 84.0),
+            Some(t) => l.sprite_ex(CAE, centro, LADO_HEROE, t * 8.0, false, WHITE),
+            None if !self.en_suelo => l.sprite(SALTA, centro, LADO_HEROE),
             None => {
                 let paso = (self.tiempo * 8.0) as i32 % 2;
-                l.sprite(if paso == 0 { CORRE_A } else { CORRE_B }, centro, 84.0);
+                l.sprite(if paso == 0 { CORRE_A } else { CORRE_B }, centro, LADO_HEROE);
             }
         }
     }

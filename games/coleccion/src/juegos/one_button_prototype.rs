@@ -11,7 +11,7 @@ use std::collections::{HashSet, VecDeque};
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "one-button-prototype",
@@ -829,6 +829,7 @@ impl OneButton {
     }
 
     fn morir(&mut self) {
+        sonar("muerte");
         self.muerto = Some(0.0);
         self.vidas -= 1;
         self.heroe.vy = -350.0;
@@ -871,6 +872,7 @@ impl Minijuego for OneButton {
         let saltar = self.salto_pendiente > 0.0 && self.heroe.en_suelo;
         if saltar {
             self.salto_pendiente = 0.0;
+            sonar("salto");
         }
         let evento = paso_heroe(&mut self.heroe, saltar, &self.nivel);
 
@@ -902,6 +904,7 @@ impl Minijuego for OneButton {
 
         match evento {
             Evento::Gana => {
+                sonar("estrella");
                 self.ganado = Some(0.0);
                 self.puntos += 1;
             }

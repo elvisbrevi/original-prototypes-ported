@@ -1,7 +1,8 @@
 // Super Happy Jump (2014): el vaquero corre solo; se salta tocando y se vuelve a saltar en el aire.
 // Cada par de cactus deja un hueco con una moneda, que da un punto; tocar un cactus termina la
 // carrera. Ya era infinito y aquí juega igual (la misma física, un par cada 2,5 s, el mismo hueco a
-// las mismas alturas); lo único nuevo es que el vaquero corre un poco más rápido con cada par.
+// las mismas alturas); lo nuevo es que el vaquero corre un poco más rápido con cada par y que su caja
+// es tan ancha como su dibujo (en el original medía 0,38 u, unos 22 px), para que se vea dónde choca.
 
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
@@ -37,8 +38,10 @@ const FLOR: usize = 8;
 
 const SUELO: f32 = 470.0;
 const HEROE_X: f32 = 220.0;
-/// Medio ancho y medio alto de la caja del vaquero.
-const CAJA: Vec2 = vec2(16.0, 30.0);
+/// Medio ancho y medio alto de la caja del vaquero: lo que ocupa su dibujo de LADO_HEROE.
+const CAJA: Vec2 = vec2(25.0, 30.0);
+/// El vaquero ocupa 102×124 de su celda de 128: a este lado mide justo la caja.
+const LADO_HEROE: f32 = 62.0;
 /// Píxeles por unidad de Unity: la caja del vaquero mide 1,03 unidades en el original.
 const U: f32 = 58.0;
 /// Gravedad 9,81 × 1,5 (gravityScale) y el salto de jumpForce 400 en un paso de 0,02 s: 8 u/s.
@@ -230,12 +233,13 @@ impl Minijuego for SuperHappyJump {
         }
 
         for par in &self.pares {
+            // Se dibuja exactamente la caja que choca, sin puntas que se metan en el hueco.
             for (i, c) in self.cactus(par).iter().enumerate() {
-                let punta = if i == 0 { c.bottom() } else { c.y };
+                let punta = if i == 0 { c.bottom() - 6.0 } else { c.y };
                 draw_rectangle(c.x, c.y, c.w, c.h, Color::from_hex(0x2f7d32));
-                draw_circle(c.center().x, punta, c.w / 2.0, Color::from_hex(0x2f7d32));
                 draw_rectangle(c.x + 10.0, c.y, 8.0, c.h, Color::from_hex(0x4caf50));
                 draw_rectangle(c.x + 34.0, c.y, 5.0, c.h, Color::from_hex(0x1f5e22));
+                draw_rectangle(c.x, punta, c.w, 6.0, Color::from_hex(0x1f5e22));
             }
             if par.moneda {
                 let salto = (self.tiempo * 5.0 + par.x).sin() * 4.0;
@@ -254,13 +258,17 @@ impl Minijuego for SuperHappyJump {
                 c,
             );
         }
-        let centro = vec2(HEROE_X, self.y - 8.0);
+        let centro = vec2(HEROE_X, self.y);
         match self.muerto {
-            Some(t) => l.sprite_ex(CAE, centro, 84.0, t * 8.0, false, WHITE),
-            None if !self.en_suelo => l.sprite(SALTA, centro, 84.0),
+            Some(t) => l.sprite_ex(CAE, centro, LADO_HEROE, t * 8.0, false, WHITE),
+            None if !self.en_suelo => l.sprite(SALTA, centro, LADO_HEROE),
             None => {
                 let paso = (self.tiempo * 8.0) as i32 % 2;
-                l.sprite(if paso == 0 { CORRE_A } else { CORRE_B }, centro, 84.0);
+                l.sprite(
+                    if paso == 0 { CORRE_A } else { CORRE_B },
+                    centro,
+                    LADO_HEROE,
+                );
             }
         }
     }
@@ -303,5 +311,9 @@ mod pruebas {
         assert!(salto > ALTURA_HUECO[0] - HUECO / 2.0);
         assert!(salto + alto < ALTURA_HUECO[0] + HUECO / 2.0);
         assert!(2.0 * salto > ALTURA_HUECO[1] - HUECO / 2.0);
+        // Con la caja ancha aún se cruza un par a la velocidad más lenta: lo que cae alrededor de la
+        // cima del salto mientras atraviesa el cactus cabe en el hueco que le sobra.
+        let t = (ANCHO_CACTUS + 2.0 * CAJA.x) / VELOCIDAD;
+        assert!(GRAVEDAD * t * t / 8.0 < HUECO - alto);
     }
 }

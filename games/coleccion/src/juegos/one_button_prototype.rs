@@ -3,7 +3,7 @@
 // se vencen cayéndoles encima (y el robot rebota en ellos), y la estrella cierra cada nivel. La
 // partida empieza con los tres niveles originales (extraídos de sus escenas de Unity por
 // tools/niveles/one-button-prototype.py) y sigue con niveles generados con las mismas piezas:
-// pinchos, acantilados, plataformas con topes, escalones con pared, corrales con dragones y torres
+// pinchos, acantilados, plataformas flotantes, escalones con pared, corrales con dragones y torres
 // que se suben dando la vuelta. Cada nivel superado es un punto; hay tres vidas.
 
 use std::collections::{HashSet, VecDeque};
@@ -72,7 +72,9 @@ const PINCHO: f32 = 48.0;
 enum Tipo {
     /// Tierra maciza hasta el fondo.
     Suelo,
+    /// Floating deck. Only supports feet crossing its top from above.
     Piso,
+    Bloque,
     /// ParedRight: quien la toca sigue hacia la izquierda.
     ParedDer,
     /// ParedLeft: quien la toca sigue hacia la derecha.
@@ -132,6 +134,7 @@ struct Nivel {
     /// Pies y velocidad de cada dragón.
     dragones: Vec<(Vec2, f32)>,
     estrella: Vec2,
+    /// Sprite slot, root on the supporting surface, and size.
     adornos: Vec<(usize, Vec2, f32)>,
 }
 
@@ -193,6 +196,7 @@ fn originales() -> Vec<Nivel> {
         match partes[0] {
             "suelo" => solido(Tipo::Suelo, Rect::new(v[0], v[1], v[2], HONDO)),
             "piso" => solido(Tipo::Piso, rect()),
+            "bloque" => solido(Tipo::Bloque, rect()),
             "pared_der" => solido(Tipo::ParedDer, rect()),
             "pared_izq" => solido(Tipo::ParedIzq, rect()),
             "pinchos" => n.pinchos.push(Pinchos {
@@ -213,7 +217,43 @@ fn originales() -> Vec<Nivel> {
             otro => panic!("objeto desconocido en el nivel: {otro}"),
         }
     }
+    for level in &mut niveles {
+        // Original decoration positions were centers of differently padded art.
+        let support = |p: Vec2| {
+            level
+                .solidos
+                .iter()
+                .filter(|s| {
+                    matches!(s.tipo, Tipo::Suelo | Tipo::Piso) && s.r.x <= p.x && p.x <= s.r.right()
+                })
+                .map(|s| s.r.y)
+                .min_by(|a, b| (a - p.y).abs().total_cmp(&(b - p.y).abs()))
+        };
+        level.adornos.retain_mut(|(_, p, _)| {
+            let Some(y) = support(*p) else { return false };
+            p.y = y;
+            !level.pinchos.iter().any(|k| k.r.contains(*p))
+        });
+        // Unity's dragon spawns can start a fraction of a pixel inside the deck.
+        for (p, _) in &mut level.dragones {
+            if let Some(y) = support(*p).filter(|y| (y - p.y).abs() < 1.) {
+                p.y = y;
+            }
+        }
+    }
     niveles
+}
+
+/// Opaque bottom edges in the 128 px cells. Bury the roots two pixels in the
+/// terrain so subpixel camera positions cannot open a gap below a plant.
+fn plant_center(slot: usize, root: Vec2, size: f32) -> Vec2 {
+    let bottom = match slot {
+        HIERBA => 101.,
+        FLOR => 125.,
+        HOJAS => 108.,
+        _ => unreachable!(),
+    };
+    root + vec2(0., 2. - size * (bottom - 64.) / 128.)
 }
 
 /// El nivel `n` (desde 1): los originales y después los generados.
@@ -259,15 +299,17 @@ impl Cuerpo {
         Rect::new(self.pos.x - m.x, self.pos.y - m.y, 2.0 * m.x, m.y)
     }
 
-    /// Un paso de física: avanza, choca con los sólidos (primero de lado y después de arriba o de
-    /// abajo) y, como OnCollisionEnter2D, tocar una pared le cambia la dirección.
+    /// Only hitting a wall from the side can turn a runner around.
     fn mover(&mut self, solidos: &[Solido]) {
         let mut giro = None;
         if self.dir != 0.0 {
             self.pos.x += self.dir * self.velocidad * MOTION_DT;
             let caja = self.caja();
             let mut tope: Option<f32> = None;
-            for s in solidos.iter().filter(|s| toca(&caja, &s.r)) {
+            for s in solidos
+                .iter()
+                .filter(|s| s.tipo != Tipo::Piso && toca(&caja, &s.r))
+            {
                 let borde = if self.dir > 0.0 { s.r.x } else { s.r.right() };
                 tope = Some(tope.map_or(borde, |t| {
                     if self.dir > 0.0 {
@@ -282,11 +324,16 @@ impl Cuerpo {
                 self.pos.x = t - self.dir * self.medida.x;
             }
         }
+        let previous_feet = self.pos.y;
         self.vy += GRAVEDAD * MOTION_DT;
         self.pos.y += self.vy * MOTION_DT;
         let caja = self.caja();
         let mut tope: Option<f32> = None;
         for s in solidos.iter().filter(|s| toca(&caja, &s.r)) {
+            // Entering from a side must never snap the runner up onto the deck.
+            if s.tipo == Tipo::Piso && (self.vy <= 0. || previous_feet > s.r.y) {
+                continue;
+            }
             let borde = if self.vy > 0.0 { s.r.y } else { s.r.bottom() };
             tope = Some(tope.map_or(borde, |t| {
                 if self.vy > 0.0 {
@@ -295,8 +342,8 @@ impl Cuerpo {
                     t.max(borde)
                 }
             }));
-            giro = s.tipo.giro().or(giro);
         }
+        self.en_suelo = tope.is_some() && self.vy > 0.;
         if let Some(t) = tope {
             self.pos.y = if self.vy > 0.0 { t } else { t + self.medida.y };
             self.vy = 0.0;
@@ -304,13 +351,6 @@ impl Cuerpo {
         if self.dir != 0.0 {
             self.dir = giro.unwrap_or(self.dir);
         }
-        let pies = Rect::new(
-            self.pos.x - self.medida.x,
-            self.pos.y,
-            2.0 * self.medida.x,
-            1.0,
-        );
-        self.en_suelo = self.vy >= 0.0 && solidos.iter().any(|s| toca(&pies, &s.r));
     }
 }
 
@@ -448,15 +488,8 @@ impl Generador {
         self.n.pinchos.push(Pinchos { r, punta });
     }
 
-    /// Una plataforma con sus topes en las puntas, como las del nivel 2: el de la izquierda manda a
-    /// la izquierda y el de la derecha a la derecha, así que chocar de lado con la punta rebota.
     fn plataforma(&mut self, x: f32, y: f32, largo: f32) {
         self.solido(Tipo::Piso, Rect::new(x, y, largo, 12.0));
-        self.solido(Tipo::ParedDer, Rect::new(x - 1.0, y + 1.0, 4.0, 10.0));
-        self.solido(
-            Tipo::ParedIzq,
-            Rect::new(x + largo - 3.0, y + 1.0, 4.0, 10.0),
-        );
     }
 
     /// Pinchos en el suelo que hay que saltar (nivel 1).
@@ -534,7 +567,7 @@ impl Generador {
         self.x = borde + 150.0;
     }
 
-    /// Plataformas con topes sobre un campo de pinchos (el nivel 1 y el 2).
+    /// Plataformas flotantes sobre un campo de pinchos (el nivel 1 y el 2).
     fn plataformas(&mut self) {
         let inicio = self.x + self.a.entre(110.0, 160.0);
         let cuantas = 1 + self.a.hasta(1 + (self.dif * 2.0) as usize);
@@ -705,7 +738,7 @@ fn construir(n: u32, intento: u32, facil: bool) -> Nivel {
             .collect();
     for r in suelos {
         let x = g.a.entre(r.x + 30.0, r.right() - 30.0);
-        let p = vec2(x, r.y - 20.0);
+        let p = vec2(x, r.y);
         if g.n
             .pinchos
             .iter()
@@ -970,10 +1003,8 @@ impl OneButton {
 
         let oscura = Color::from_hex(0x321e36);
         let musgo = Color::from_hex(0x7da33c);
-        for (celda, p, lado) in &self.nivel.adornos {
-            if *celda == HOJAS {
-                l.sprite(*celda, *p - cam, *lado);
-            }
+        for &(slot, root, size) in &self.nivel.adornos {
+            l.sprite(slot, plant_center(slot, root, size) - cam, size);
         }
         for s in &self.nivel.solidos {
             let r = Rect::new(s.r.x - cam.x, s.r.y - cam.y, s.r.w, s.r.h);
@@ -987,7 +1018,7 @@ impl OneButton {
                     draw_rectangle(r.x, r.y + 11., r.w, 3., oscura);
                     draw_rectangle(r.x, r.y, r.w, 2., musgo);
                 }
-                Tipo::Piso if r.h > 24.0 => {
+                Tipo::Bloque => {
                     l.surface_in(r, 2, view);
                     draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0, oscura);
                 }
@@ -1000,11 +1031,6 @@ impl OneButton {
                     l.tile_in(r, Tile::Timber, view);
                     draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, oscura);
                 }
-            }
-        }
-        for (celda, p, lado) in &self.nivel.adornos {
-            if *celda != HOJAS {
-                l.sprite(*celda, *p - cam, *lado);
             }
         }
         for p in &self.nivel.pinchos {
@@ -1109,6 +1135,85 @@ impl OneButton {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn crossing_either_end_of_a_deck_does_not_turn_lift_or_ground_the_robot() {
+        let level = nivel(1);
+        let deck = level
+            .solidos
+            .iter()
+            .find(|s| s.tipo == Tipo::Piso)
+            .unwrap()
+            .r;
+        for (edge, dir) in [(deck.x, 1.), (deck.right(), -1.)] {
+            for vy in [-90., 90.] {
+                let feet = vec2(edge - dir * HEROE.x, deck.y + 6.);
+                let mut hero = Cuerpo::nuevo(feet, VELOCIDAD, HEROE);
+                hero.dir = dir;
+                hero.vy = vy;
+                let mut free = hero;
+                for _ in 0..5 {
+                    hero.mover(&level.solidos);
+                    free.mover(&[]);
+                    assert_eq!(hero.pos, free.pos);
+                    assert_eq!(hero.dir, dir);
+                    assert!(!hero.en_suelo);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn jump_through_a_deck_land_and_turn_at_the_wall() {
+        let level = nivel(2);
+        let mut hero = Cuerpo::nuevo(vec2(100., 480.), VELOCIDAD, HEROE);
+        hero.en_suelo = true;
+        let Destino::Aterriza(mut hero) = volar(hero, true, &level) else {
+            panic!("missed the first deck");
+        };
+        assert_eq!(hero.pos.y, 396.3);
+        assert_eq!(hero.dir, 1.);
+        let deck = level.solidos.iter().find(|s| s.tipo == Tipo::Piso).unwrap();
+        hero.pos.x = deck.r.right() + HEROE.x;
+        hero.mover(&level.solidos);
+        assert!(!hero.en_suelo);
+        for (x, dir) in [(1060. - HEROE.x, 1.), (19.1 + HEROE.x, -1.)] {
+            hero.pos = vec2(x, 480.);
+            hero.dir = dir;
+            hero.mover(&level.solidos);
+            assert_eq!(hero.dir, -dir);
+        }
+    }
+
+    #[test]
+    fn plants_touch_the_surface_even_with_transparent_sprite_margins() {
+        let sheet = Image::from_file_with_format(FICHA.atlas, Some(ImageFormat::Png)).unwrap();
+        for level in originales()
+            .into_iter()
+            .chain((4..14).map(|n| construir(n, 0, false)))
+        {
+            for &(slot, root, size) in &level.adornos {
+                assert!(level.solidos.iter().any(|s| {
+                    matches!(s.tipo, Tipo::Suelo | Tipo::Piso)
+                        && s.r.y == root.y
+                        && s.r.x <= root.x
+                        && root.x <= s.r.right()
+                }));
+                let center = plant_center(slot, root, size);
+                let last = (0..128)
+                    .rev()
+                    .find(|y| {
+                        let start = (slot / 4 * 128 + y) * 512 + slot % 4 * 128;
+                        sheet.get_image_data()[start..start + 128]
+                            .iter()
+                            .any(|p| p[3] > 150)
+                    })
+                    .unwrap();
+                let base = center.y + (last as f32 + 1. - 64.) * size / 128.;
+                assert!((0.0..=3.0).contains(&(base - root.y)));
+            }
+        }
+    }
 
     #[test]
     fn portrait_camera_follows_the_robot_in_both_directions() {

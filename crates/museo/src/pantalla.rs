@@ -118,6 +118,22 @@ impl Pantalla {
         });
     }
 
+    /// Draw a world rectangle within a clipped region of the virtual screen.
+    pub fn vista_en(&self, world: Rect, region: Rect) {
+        set_camera(&Camera2D {
+            target: world.center(),
+            zoom: vec2(2., 2.) / world.size(),
+            viewport: Some((
+                region.x as i32,
+                region.y as i32,
+                region.w as i32,
+                region.h as i32,
+            )),
+            render_target: Some(self.destino.clone()),
+            ..Default::default()
+        });
+    }
+
     /// Dibuja en la pantalla virtual con una transformación de mundo a píxeles virtuales (por
     /// ejemplo la matriz de cámara de un SpriteBatch de XNA: traslación, escala y rotación).
     pub fn vista_transformada(&self, transformacion: Mat4) {

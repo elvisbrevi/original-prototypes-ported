@@ -329,7 +329,8 @@ async fn main() {
                 sound.pause(true);
                 sound.efecto("pausa");
             } else {
-                if portrait.is_none() && touch.activo && ui::portrait::direct(&LISTA[p.indice]) {
+                if portrait.is_none() && touch.activo && ui::portrait::gift_board(&LISTA[p.indice])
+                {
                     e.puntero = e
                         .puntero
                         .and_then(|pos| ui::portrait::board_point(ui::portrait::UPRIGHT, pos));
@@ -404,7 +405,7 @@ async fn main() {
         if let Some(p) = &current {
             if touch.activo && ui::portrait::direct(f) {
                 if portrait.is_none() {
-                    ui::portrait::winter_scene(&gallery, p, ui::portrait::UPRIGHT);
+                    ui::portrait::landscape(&gallery, &screen, p);
                 }
             } else {
                 p.juego.dibujar(l);

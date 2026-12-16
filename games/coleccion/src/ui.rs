@@ -9,7 +9,7 @@ use crate::{
 use macroquad::prelude::*;
 pub mod portrait;
 
-const INK: Color = Color::new(0.033, 0.098, 0.192, 1.);
+pub(crate) const INK: Color = Color::new(0.033, 0.098, 0.192, 1.);
 const CREAM: Color = Color::new(1., 0.946, 0.808, 1.);
 const AMBER: Color = Color::new(1., 0.77, 0.09, 1.);
 const TEAL: Color = Color::new(0.0, 0.67, 0.67, 1.);
@@ -58,7 +58,11 @@ fn offset(r: Rect, y: f32) -> Rect {
     Rect::new(r.x, r.y + y, r.w, r.h)
 }
 pub fn badge(x: f32, w: f32) {
-    let r = Rect::new(x, 11., w, 38.);
+    badge_at(vec2(x + w * 0.5, 30.), w);
+}
+
+pub fn badge_at(center: Vec2, w: f32) {
+    let r = Rect::new(center.x - w * 0.5, center.y - 19., w, 38.);
     rounded(offset(grow(r, 2.), 2.), 21., SHADE);
     rounded(grow(r, 1.6), 21., CREAM);
     rounded(r, 19., INK);
@@ -108,6 +112,7 @@ pub struct Gallery {
     frame: Texture2D,
     portrait: Texture2D,
     winter: Texture2D,
+    upright: Texture2D,
     covers: Vec<Panel>,
     pub canvases: Vec<Lienzo>,
 }
@@ -165,6 +170,7 @@ impl Gallery {
         Self {
             frame,
             portrait,
+            upright: jpg(include_bytes!("../assets/gallery/upright.jpg")),
             winter: jpg(include_bytes!("../assets/gallery/christmas.jpg")),
             covers,
             canvases,
@@ -336,15 +342,19 @@ pub fn hud(l: &Lienzo, f: &Ficha, points: u32) {
     } else {
         star(vec2(x + 23., 30.), 13.);
     }
-    let value = if f.unit == "s" {
-        format!("{:02}:{:02}", points / 60, points % 60)
-    } else {
-        points.to_string()
-    };
+    let value = hud_value(f, points);
     l.fit(&value, vec2(x + 64., 30.), 24, 57., CREAM);
     badge(905., 42.);
     for x in [919., 928.] {
         rounded(Rect::new(x, 22., 5., 16.), 2., CREAM);
+    }
+}
+
+fn hud_value(f: &Ficha, points: u32) -> String {
+    if f.unit == "s" {
+        format!("{:02}:{:02}", points / 60, points % 60)
+    } else {
+        points.to_string()
     }
 }
 

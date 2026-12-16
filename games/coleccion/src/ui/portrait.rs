@@ -1,4 +1,4 @@
-//! Touch layouts for the gallery, the wide games and the upright gift board. Drawing and
+//! Touch layouts for the gallery, the wide games and full-height games. Drawing and
 //! hit tests use the same logical coordinates, even as the browser chrome moves.
 use super::*;
 use museo::{Cruceta, Pantalla, Pulsados};
@@ -190,14 +190,9 @@ impl Layout {
         }
     }
 
-    fn board(self, f: &Ficha) -> Rect {
+    fn board(self) -> Rect {
         let y = 183. + self.extra() * 0.23;
-        // All play in Keep It Up is in a single central lane.
-        let width = if f.slug == "que-no-caiga" {
-            872. + self.extra() * 0.54
-        } else {
-            self.size.x.min(680.)
-        };
+        let width = self.size.x.min(680.);
         Rect::new(CENTER - width / 2., y, width, width * ALTO / ANCHO)
     }
     fn field(self) -> Rect {
@@ -235,7 +230,7 @@ impl Layout {
             keys.start = true;
             return None;
         }
-        if direct(f) {
+        if gift_board(f) {
             return board_point(self.field(), p);
         }
         let config = f.tactil;
@@ -265,7 +260,7 @@ impl Layout {
                 return None;
             }
         }
-        let r = self.board(f);
+        let r = self.board();
         r.contains(p).then(|| (p - r.point()) * (ANCHO / r.w))
     }
     pub fn input(self, game: Option<usize>, modal: bool) -> (Pulsados, Option<Vec2>) {
@@ -292,9 +287,19 @@ impl Layout {
     pub fn game(self, g: &Gallery, screen: &Pantalla, p: &Partida, pressed: &Pulsados) {
         let (l, f) = (&g.canvases[p.indice], &LISTA[p.indice]);
         if direct(f) {
-            self.camera(self.center());
             let field = self.field();
-            winter_scene(g, p, field);
+            if let Some((column, world)) = p.juego.portrait_view(self.size.x / self.size.y) {
+                set_camera(&Camera2D {
+                    target: world.center(),
+                    zoom: vec2(2., 2.) / world.size(),
+                    ..Default::default()
+                });
+                arcade_scene(g, p, column, world);
+                self.camera(self.center());
+            } else {
+                self.camera(self.center());
+                winter_scene(g, p, field);
+            }
             let x = field.right() - 50.;
             disc(vec2(x, 46.), 27., BLUE, pressed.start);
             for x in [x - 10., x + 3.] {
@@ -307,12 +312,12 @@ impl Layout {
                 let y = 46.;
                 rounded(Rect::new(at - 99., y - 25., 198., 50.), 24., INK);
                 l.texto(label, vec2(at - 51., y), 19., AMBER);
-                l.fit(&value.to_string(), vec2(at + 36., y), 28, 108., CREAM);
+                l.fit(&hud_value(f, value), vec2(at + 36., y), 28, 108., CREAM);
             }
             return;
         }
         self.background(g);
-        let board = self.board(f);
+        let board = self.board();
         disc(vec2(52., 56.), 33., f.color, false);
         l.sprite(0, vec2(52., 56.), 60.);
         l.fit(f.titulo, vec2(CENTER, 56.), 33, 343., CREAM);
@@ -330,28 +335,8 @@ impl Layout {
         screen.copiar_opaco(screen.textura(), board);
 
         let config = f.tactil;
-        let single = config.cruceta == Cruceta::Ninguna;
-        let cy = if single {
-            (self.size.y + board.bottom()) * 0.5 + 36.
-        } else {
-            self.controls_y()
-        };
-        let hint_y = (board.bottom() + cy - if single { 92. } else { 137. }) / 2.;
+        let hint_y = (board.bottom() + self.controls_y() - 137.) / 2.;
         l.fit(f.touch_hint, vec2(CENTER, hint_y), 23, 495., CREAM);
-        if single {
-            let verb = match f.slug {
-                "que-no-caiga" => "KICK",
-                "retro-penal" => "SHOOT",
-                _ => "JUMP",
-            };
-            action(
-                l,
-                Rect::new(75., cy - 55., 390., 110.),
-                verb,
-                pressed.botones[0],
-            );
-            return;
-        }
         let pad = self.pad();
         disc(pad, 111., BLUE, false);
         for (d, down) in [
@@ -382,6 +367,10 @@ impl Layout {
 }
 
 pub fn direct(f: &Ficha) -> bool {
+    f.tactil.cruceta == Cruceta::Ninguna && f.tactil.botones.is_empty()
+}
+
+pub fn gift_board(f: &Ficha) -> bool {
     f.slug == "the-meaning-of-christmas"
 }
 
@@ -394,7 +383,45 @@ pub fn board_point(field: Rect, p: Vec2) -> Option<Vec2> {
         .then(|| (p - field.point()) * vec2(ANCHO, ALTO) / field.size())
 }
 
-pub fn winter_scene(g: &Gallery, p: &Partida, field: Rect) {
+pub fn landscape(g: &Gallery, screen: &Pantalla, p: &Partida) {
+    if let Some((column, world)) = p.juego.portrait_view(UPRIGHT.w / UPRIGHT.h) {
+        g.canvases[p.indice].landscape(0.);
+        draw_rectangle(0., 0., ANCHO, ALTO, SHADE);
+        screen.vista_en(world, UPRIGHT);
+        arcade_scene(g, p, column, world);
+        screen.vista(Vec2::ZERO);
+    } else {
+        winter_scene(g, p, UPRIGHT);
+    }
+}
+
+fn arcade_scene(g: &Gallery, p: &Partida, column: usize, world: Rect) {
+    let sheet = &g.upright;
+    let w = sheet.width() * 0.25;
+    let mut source = Rect::new(w * column as f32 + 4., 0., w - 8., sheet.height());
+    // Crop the twilight sky around the moon to keep it round on tablets.
+    if column == 3 {
+        let aspect = world.w / world.h;
+        let width = source.w.min(source.h * aspect);
+        source.x += (source.w - width) * 0.5;
+        source.w = width;
+        source.h = width / aspect;
+    }
+    draw_texture_ex(
+        sheet,
+        world.x,
+        world.y,
+        WHITE,
+        DrawTextureParams {
+            source: Some(source),
+            dest_size: Some(world.size()),
+            ..Default::default()
+        },
+    );
+    p.juego.dibujar_vertical(&g.canvases[p.indice], world);
+}
+
+fn winter_scene(g: &Gallery, p: &Partida, field: Rect) {
     let texture = &g.winter;
     let (w, h) = (texture.width(), texture.height());
     if field == UPRIGHT {
@@ -498,7 +525,7 @@ mod tests {
 
     #[test]
     fn christmas_uses_the_whole_phone_without_virtual_controls() {
-        let f = LISTA.iter().find(|f| direct(f)).unwrap();
+        let f = LISTA.iter().find(|f| gift_board(f)).unwrap();
         for (w, h) in [(360., 640.), (412., 915.), (768., 1024.)] {
             let layout = Layout::new(w, h);
             let field = layout.field();
@@ -529,6 +556,38 @@ mod tests {
     }
 
     #[test]
+    fn one_touch_games_fill_the_view_and_reserve_pause() {
+        for slug in [
+            "super-happy-jump",
+            "que-no-caiga",
+            "retro-penal",
+            "one-button-prototype",
+        ] {
+            let f = LISTA.iter().find(|f| f.slug == slug).unwrap();
+            assert!(direct(f));
+            let game = (f.nuevo)();
+            for (w, h) in [(360., 640.), (412., 915.), (768., 1024.)] {
+                let (_, view) = game.portrait_view(w / h).unwrap();
+                assert!((view.w / view.h - w / h).abs() < 0.001);
+                let layout = Layout::new(w, h);
+                let field = layout.field();
+                for p in [
+                    field.point() + Vec2::ONE,
+                    field.center(),
+                    field.point() + field.size() - Vec2::ONE,
+                ] {
+                    let mut keys = Pulsados::default();
+                    assert!(layout.controls(f, p, &mut keys).is_none());
+                    assert!(keys.botones[0] && !keys.start);
+                }
+                let mut keys = Pulsados::default();
+                layout.controls(f, vec2(field.right() - 50., 46.), &mut keys);
+                assert!(keys.start && !keys.botones[0]);
+            }
+        }
+    }
+
+    #[test]
     fn playfield_taps_and_simultaneous_buttons_are_separate() {
         let layout = Layout::new(412., 915.);
         for f in LISTA {
@@ -539,12 +598,8 @@ mod tests {
             let config = f.tactil;
             assert!(layout.controls(f, PAUSE_CENTER, &mut keys).is_none());
             assert!(keys.start && !keys.botones[0]);
-            let r = layout.board(f);
+            let r = layout.board();
             let touch = layout.controls(f, r.center(), &mut keys);
-            if config.cruceta == Cruceta::Ninguna {
-                assert!(touch.is_none() && keys.botones[0]);
-                continue;
-            }
             assert!(touch.unwrap().distance(vec2(480., 270.)) < 0.01);
             assert!(r.bottom() < layout.pad().y - 132.);
             assert!(

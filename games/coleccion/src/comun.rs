@@ -9,6 +9,7 @@ use museo::ConfigTactil;
 
 pub const ANCHO: f32 = 960.0;
 pub const ALTO: f32 = 540.0;
+pub const WIDE: Rect = Rect::new(0., 0., ANCHO, ALTO);
 /// Los minijuegos avanzan a pasos fijos de 1/60 s.
 pub const DT: f32 = 1.0 / 60.0;
 
@@ -107,6 +108,10 @@ pub trait Minijuego {
     fn paso(&mut self, e: &Entrada);
     /// Dibuja en la pantalla virtual de ANCHO x ALTO (los puntos los dibuja la colección).
     fn dibujar(&self, l: &Lienzo);
+    /// Atlas column and visible world bounds for games with a portrait camera.
+    fn portrait_view(&self, _aspect: f32) -> Option<(usize, Rect)> {
+        None
+    }
     /// Games with a dedicated touch board can draw directly at the phone's aspect ratio.
     fn dibujar_vertical(&self, l: &Lienzo, _area: Rect) {
         self.dibujar(l);
@@ -171,11 +176,15 @@ impl Lienzo {
 
     /// Tile a material in world space, clipping at both the platform and viewport.
     pub fn surface(&self, r: Rect, row: u8) {
+        self.surface_in(r, row, WIDE);
+    }
+
+    pub fn surface_in(&self, r: Rect, row: u8, view: Rect) {
         let tile = vec2(480., 120.);
         let tex = self.terrain.size();
         let scale = vec2(tex.x - 8., tex.y / 4. - 8.) / tile;
-        let start = r.point().max(Vec2::ZERO);
-        let end = vec2(r.right().min(ANCHO), r.bottom().min(ALTO));
+        let start = r.point().max(view.point());
+        let end = vec2(r.right().min(view.right()), r.bottom().min(view.bottom()));
         let mut y = start.y;
         while y < end.y {
             let dy = (y - r.y).rem_euclid(tile.y);
@@ -216,10 +225,14 @@ impl Lienzo {
     }
 
     pub fn level(&self, number: u32, lives: u32, icon: usize) {
-        crate::ui::badge(124., 196.);
-        self.texto(&format!("LV {number}"), vec2(170., 30.), 21., WHITE);
+        self.level_at(number, lives, icon, vec2(222., 30.));
+    }
+
+    pub fn level_at(&self, number: u32, lives: u32, icon: usize, center: Vec2) {
+        crate::ui::badge_at(center, 196.);
+        self.texto(&format!("LV {number}"), center - vec2(52., 0.), 21., WHITE);
         for i in 0..lives {
-            self.sprite(icon, vec2(224. + 32. * i as f32, 30.), 30.);
+            self.sprite(icon, center + vec2(2. + 32. * i as f32, 0.), 30.);
         }
     }
 

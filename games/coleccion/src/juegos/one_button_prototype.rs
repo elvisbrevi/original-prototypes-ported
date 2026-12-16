@@ -11,7 +11,7 @@ use std::collections::{HashSet, VecDeque};
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
+use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, WIDE, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "one-button-prototype",
@@ -896,11 +896,38 @@ impl Minijuego for OneButton {
         self.camara += (objetivo - self.camara) * (5.0 * DT);
     }
 
+    fn portrait_view(&self, aspect: f32) -> Option<(usize, Rect)> {
+        // Limit the wide camera's lead so the runner stays visible through turns.
+        // Stop scrolling at the outer walls of the level.
+        let w = (680. * aspect).max(470.);
+        let h = w / aspect;
+        let hero = self.heroe.pos.x - self.camara.x;
+        let lead = (ANCHO * 0.5 - hero).clamp(-w * 0.16, w * 0.16);
+        let (left, right, _, _) = self.nivel.limites();
+        let x = if right - left < w {
+            (left + right - w) * 0.5
+        } else {
+            (self.heroe.pos.x + lead - w * 0.5).clamp(left - 20., right + 20. - w)
+        };
+        let view = Rect::new(x - self.camara.x, ALTO * 0.72 - h * 0.72, w, h);
+        Some((3, view))
+    }
+
     fn dibujar(&self, l: &Lienzo) {
+        l.landscape(self.camara.x);
+        self.dibujar_vertical(l, WIDE);
+    }
+
+    fn dibujar_vertical(&self, l: &Lienzo, view: Rect) {
         let cam = self.camara;
-        l.landscape(cam.x);
         if self.nivel.noche {
-            draw_rectangle(0., 0., ANCHO, ALTO, Color::new(0., 0.15, 0.32, 0.48));
+            draw_rectangle(
+                view.x,
+                view.y,
+                view.w,
+                view.h,
+                Color::new(0., 0.15, 0.32, 0.48),
+            );
         }
 
         let oscura = Color::from_hex(0x321e36);
@@ -914,17 +941,17 @@ impl Minijuego for OneButton {
         }
         for s in &self.nivel.solidos {
             let r = Rect::new(s.r.x - cam.x, s.r.y - cam.y, s.r.w, s.r.h);
-            if r.x > ANCHO || r.right() < 0.0 || r.y > ALTO || r.bottom() < 0.0 {
+            if !view.overlaps(&r) {
                 continue;
             }
             match s.tipo {
                 Tipo::Suelo => {
-                    l.surface(Rect::new(r.x, r.y, r.w, ALTO - r.y), 2);
+                    l.surface_in(Rect::new(r.x, r.y, r.w, view.bottom() - r.y), 2, view);
                     draw_rectangle(r.x, r.y, r.w, 8.0, oscura);
                     draw_rectangle(r.x, r.y, r.w, 3.0, musgo);
                 }
                 Tipo::Piso if r.h > 24.0 => {
-                    l.surface(r, 2);
+                    l.surface_in(r, 2, view);
                     draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0, oscura);
                 }
                 Tipo::Piso => {
@@ -1016,7 +1043,14 @@ impl Minijuego for OneButton {
             }
         }
 
-        l.level(self.numero, self.vidas, CORRE_A);
+        let banner = if view == WIDE {
+            l.level(self.numero, self.vidas, CORRE_A);
+            vec2(ANCHO / 2., 200.)
+        } else {
+            let status = vec2(view.x + 112., view.y + view.h * 0.14);
+            l.level_at(self.numero, self.vidas, CORRE_A, status);
+            vec2(view.center().x, view.y + view.h * 0.36)
+        };
         let nombre = format!("Level {}", self.numero);
         if self.en_nivel < 1.5 && self.ganado.is_none() {
             let alfa = (1.5 - self.en_nivel).min(1.0);
@@ -1025,21 +1059,16 @@ impl Minijuego for OneButton {
             } else {
                 "new level"
             };
-            l.texto(
-                &nombre,
-                vec2(ANCHO / 2.0, 200.0),
-                56.0,
-                Color::new(1.0, 1.0, 1.0, alfa),
-            );
+            l.texto(&nombre, banner, 56.0, Color::new(1.0, 1.0, 1.0, alfa));
             l.texto(
                 origen,
-                vec2(ANCHO / 2.0, 245.0),
+                banner + vec2(0., 45.),
                 22.0,
                 Color::new(1.0, 1.0, 1.0, alfa),
             );
         }
         if self.ganado.is_some() {
-            l.texto("level complete!", vec2(ANCHO / 2.0, 200.0), 48.0, GOLD);
+            l.texto("level complete!", banner, 48.0, GOLD);
         }
     }
 
@@ -1055,6 +1084,24 @@ impl Minijuego for OneButton {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn portrait_camera_follows_the_robot_in_both_directions() {
+        let mut game = OneButton::nuevo();
+        for aspect in [0.42, 0.56, 0.75] {
+            for dir in [1., -1.] {
+                for x in (70..2200).step_by(5) {
+                    game.heroe.pos.x = if dir > 0. { x as f32 } else { 2270. - x as f32 };
+                    game.heroe.dir = dir;
+                    game.camara += (game.objetivo_camara() - game.camara) * (5. * DT);
+                    let (_, view) = game.portrait_view(aspect).unwrap();
+                    let feet = game.heroe.pos - game.camara;
+                    assert!(view.contains(feet));
+                    assert!(view.contains(feet - vec2(0., 66.)));
+                }
+            }
+        }
+    }
 
     #[test]
     fn los_tres_niveles_originales() {

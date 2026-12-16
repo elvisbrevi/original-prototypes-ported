@@ -9,7 +9,7 @@
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, WIDE, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "que-no-caiga",
@@ -208,8 +208,18 @@ impl Minijuego for QueNoCaiga {
         }
     }
 
+    fn portrait_view(&self, aspect: f32) -> Option<(usize, Rect)> {
+        let w = 580. * aspect;
+        let view = Rect::new((JUGADOR + COLUMNA - w) / 2., -50., w, 580.);
+        Some((1, view))
+    }
+
     fn dibujar(&self, l: &Lienzo) {
         l.landscape(0.);
+        self.dibujar_vertical(l, WIDE);
+    }
+
+    fn dibujar_vertical(&self, l: &Lienzo, _view: Rect) {
         let sombra = Color::new(0.0, 0.0, 0.0, 0.22);
         draw_ellipse(JUGADOR, SUELO, 30.0, 7.0, 0.0, sombra);
         for c in &self.cosas {

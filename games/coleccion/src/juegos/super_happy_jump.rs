@@ -7,7 +7,7 @@
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
+use crate::comun::{ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, WIDE, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "super-happy-jump",
@@ -197,8 +197,19 @@ impl Minijuego for SuperHappyJump {
         }
     }
 
+    fn portrait_view(&self, aspect: f32) -> Option<(usize, Rect)> {
+        let w = (680. * aspect).max(460.);
+        let h = w / aspect;
+        let view = Rect::new(HEROE_X - 0.17 * w, SUELO - 0.82 * h, w, h);
+        Some((0, view))
+    }
+
     fn dibujar(&self, l: &Lienzo) {
         l.landscape(self.x);
+        self.dibujar_vertical(l, WIDE);
+    }
+
+    fn dibujar_vertical(&self, l: &Lienzo, view: Rect) {
         for k in 0..8 {
             let n = (self.x * 0.5 / 160.0) as i32 + k;
             let x = n as f32 * 160.0 - self.x * 0.5;
@@ -217,7 +228,11 @@ impl Minijuego for SuperHappyJump {
             let x = k as f32 * 40.0 - self.x % 40.0;
             l.sprite(CERCA, vec2(x, SUELO - 18.0), 40.0);
         }
-        l.surface(Rect::new(-self.x, SUELO, ANCHO + self.x, ALTO - SUELO), 3);
+        l.surface_in(
+            Rect::new(-self.x, SUELO, ANCHO + self.x, view.bottom() - SUELO),
+            3,
+            view,
+        );
         draw_rectangle(0.0, SUELO, ANCHO, 8.0, Color::from_hex(0xc9a43c));
         for k in 0..6 {
             let n = (self.x / 230.0) as i32 + k;
@@ -229,8 +244,27 @@ impl Minijuego for SuperHappyJump {
         }
 
         for par in &self.pares {
-            // Se dibuja exactamente la caja que choca, sin puntas que se metan en el hueco.
-            for (i, c) in self.cactus(par).iter().enumerate() {
+            // Show the next gap as soon as it is visible on desktop. The marker
+            // stays at the true gap height until the obstacle reaches the edge.
+            let x = par.x - self.x;
+            if view != WIDE && x - ANCHO_CACTUS * 0.5 > view.right() && x <= ANCHO {
+                let tip = vec2(view.right() - 6., par.hueco);
+                let center = tip - vec2(34., 0.);
+                draw_circle(center.x, center.y, 24., crate::ui::INK);
+                draw_triangle(
+                    tip,
+                    tip - vec2(14., 11.),
+                    tip - vec2(14., -11.),
+                    crate::ui::INK,
+                );
+                l.sprite(MONEDA, center, 38.);
+                continue;
+            }
+            for (i, mut c) in self.cactus(par).into_iter().enumerate() {
+                if i == 0 && view.y < c.y {
+                    c.h += c.y - view.y;
+                    c.y = view.y;
+                }
                 let punta = if i == 0 { c.bottom() - 6.0 } else { c.y };
                 draw_rectangle(c.x, c.y, c.w, c.h, Color::from_hex(0x2f7d32));
                 draw_rectangle(c.x + 10.0, c.y, 8.0, c.h, Color::from_hex(0x4caf50));

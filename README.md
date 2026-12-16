@@ -21,9 +21,14 @@ Use the arrow keys or WASD to move, Z for A and X or Space for B. Press Esc or P
 then choose **Resume**, **Audio settings** or **Back to museum**. M toggles sound.
 Music and sound effects have separate volume settings that persist between visits.
 
-On mobile web, turn the phone upright for a vertical gallery and controls below the playfield.
-You can rotate mid-game. The Meaning of Christmas has a full-height portrait board on mobile.
-Tap three gifts inside the fiery row to send them down in flames. Each burning gift scores
+On mobile web, turn the phone upright for a vertical gallery. You can rotate mid-game.
+One Button Prototype, Super Happy Jump, Keep It Up and Retro Penalty fill the portrait
+screen. Tap anywhere outside Pause to jump, kick or shoot. In Super Happy Jump, the coin
+marker at the right edge shows the height of the next gap. Games with a directional pad
+keep their controls below the playfield.
+
+The Meaning of Christmas also uses a full-height board. Tap three gifts inside the fiery
+row to send them down in flames. Each burning gift scores
 25 points when it reaches the pile. A falling two-note cue means an unlit gift raised
 the pile. Each match gradually increases the falling speed. In Go Ball, drag the blocks directly on the playfield.
 The collection uses [illustrated backgrounds and covers](games/coleccion/assets/gallery)

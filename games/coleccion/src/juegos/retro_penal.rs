@@ -9,7 +9,7 @@
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, WIDE, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "retro-penal",
@@ -225,8 +225,20 @@ impl Minijuego for RetroPenal {
         }
     }
 
+    fn portrait_view(&self, aspect: f32) -> Option<(usize, Rect)> {
+        // Hold the goal line at the edge of the stands, even on narrow screens.
+        let w = (660. * aspect).max(390.);
+        let h = w / aspect;
+        let view = Rect::new(PENAL.x - w * 0.5, LINEA - h * 0.36, w, h);
+        Some((2, view))
+    }
+
     fn dibujar(&self, l: &Lienzo) {
         l.landscape(0.);
+        self.dibujar_vertical(l, WIDE);
+    }
+
+    fn dibujar_vertical(&self, l: &Lienzo, view: Rect) {
         let cal = Color::new(1.0, 1.0, 1.0, 0.75);
         draw_rectangle(0.0, LINEA - 2.0, ANCHO, 4.0, cal);
         draw_rectangle_lines(160.0, LINEA - 2.0, 640.0, 175.0, 4.0, cal);
@@ -315,9 +327,14 @@ impl Minijuego for RetroPenal {
         }
 
         // Intentos: pelotas que quedan y círculos por los fallos, arriba a la izquierda.
-        crate::ui::badge(124., 133.);
+        let attempts = if view == WIDE {
+            vec2(191., 30.)
+        } else {
+            vec2(PENAL.x, view.y + view.h * 0.14)
+        };
+        crate::ui::badge_at(attempts, 133.);
         for i in 0..INTENTOS {
-            let c = vec2(151.0 + i as f32 * 40.0, 30.0);
+            let c = attempts + vec2((i as f32 - 1.) * 40., 0.);
             draw_circle(c.x, c.y, 18.0, Color::new(0.0, 0.0, 0.0, 0.4));
             if i < INTENTOS - self.fallos {
                 l.sprite(PELOTA, c, 38.0);
@@ -328,7 +345,11 @@ impl Minijuego for RetroPenal {
 
         if let Some((gol, cartel, t)) = self.resultado {
             let tam = if gol { 150.0 } else { 64.0 } * (0.6 + t * 2.0).min(1.0);
-            let centro = vec2(ANCHO / 2.0, ALTO / 2.0 - 10.0);
+            let tam = tam.min(view.w * if gol { 0.26 } else { 0.135 });
+            let centro = vec2(
+                ANCHO / 2.0,
+                ALTO / 2.0 - if view == WIDE { 10. } else { 22. },
+            );
             let color = if gol {
                 Color::from_hex(0xf7e23b)
             } else {

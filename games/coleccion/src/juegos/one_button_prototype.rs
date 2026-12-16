@@ -1357,6 +1357,65 @@ mod pruebas {
     }
 
     #[test]
+    fn clear_generated_levels_with_live_dragons_and_platforms() {
+        // Zero-based tap frames at 60 Hz, relative to each level's start.
+        // These playthroughs exercise the full update loop, including enemies
+        // that the terrain-only reachability check does not simulate.
+        let routes: &[(u32, &[usize])] = &[
+            (4, &[1, 98, 179, 255, 340, 425, 516]),
+            (5, &[1, 98, 183, 277, 380]),
+            (6, &[1, 86, 174, 250, 335, 497, 652, 726]),
+            (7, &[1, 86, 170, 281, 409, 494]),
+            (8, &[1, 86, 151, 249, 330, 435, 498, 597]),
+            (9, &[1, 86, 171, 278, 364, 439, 524]),
+            (
+                10,
+                &[1, 92, 177, 262, 306, 397, 461, 530, 610, 727, 868, 953],
+            ),
+        ];
+        let mut game = OneButton::nuevo();
+        game.cargar(4);
+        for &(level, taps) in routes {
+            let mut bounced = false;
+            let mut landed_on_deck = false;
+            for frame in 0..30 * 60 {
+                let before = game.heroe;
+                game.paso(&Entrada {
+                    toque: taps.contains(&frame),
+                    ..Default::default()
+                });
+                assert_eq!(game.vidas, VIDAS, "level {level}, frame {frame}");
+                if game.numero != level {
+                    break;
+                }
+                bounced |= before.vy > 0.
+                    && game.heroe.vy < 0.
+                    && game.dragones.iter().any(|d| d.aplastado == Some(0.));
+                landed_on_deck |= !before.en_suelo
+                    && game.heroe.en_suelo
+                    && game.nivel.solidos.iter().any(|s| {
+                        s.tipo == Tipo::Piso
+                            && s.r.y == game.heroe.pos.y
+                            && s.r.right() > game.heroe.caja().x
+                            && s.r.x < game.heroe.caja().right()
+                    });
+            }
+            assert_eq!(
+                game.numero,
+                level + 1,
+                "failed to advance from level {level}"
+            );
+            assert_eq!(game.puntos(), level - 3);
+            if matches!(level, 6 | 10) {
+                assert!(bounced, "missed the dragon in level {level}");
+            }
+            if matches!(level, 8 | 10) {
+                assert!(landed_on_deck, "missed the platform in level {level}");
+            }
+        }
+    }
+
+    #[test]
     fn los_niveles_generados_se_pueden_pasar() {
         let peligros = |n: &Nivel| n.pinchos.len() + 2 * n.dragones.len() + n.solidos.len() / 3;
         let mut temprano = 0;

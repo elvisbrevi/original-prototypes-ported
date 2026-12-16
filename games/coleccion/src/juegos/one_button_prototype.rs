@@ -1284,6 +1284,35 @@ mod pruebas {
     }
 
     #[test]
+    fn level_three_can_be_cleared_by_bouncing_on_both_dragons() {
+        // Fixed 60 Hz input frames from a playthrough, relative to level 3.
+        // Jump to the right deck, turn at the wall, launch onto the lower
+        // dragon, then jump onto the upper one. Jump for the star on return.
+        let taps = [174, 333, 488, 929];
+        let mut game = OneButton::nuevo();
+        game.cargar(3);
+        let mut bounces = 0;
+        for frame in 0..18 * 60 {
+            let falling = game.heroe.vy > 0.;
+            game.paso(&Entrada {
+                toque: taps.contains(&frame),
+                ..Default::default()
+            });
+            assert_eq!(game.vidas, VIDAS, "lost a life on frame {frame}");
+            if game.dragones.iter().any(|d| d.aplastado == Some(0.)) {
+                assert!(falling && game.heroe.vy < 0., "no rebound on frame {frame}");
+                bounces += 1;
+            }
+            if game.ganado.is_some() {
+                break;
+            }
+        }
+        assert_eq!(bounces, 2);
+        assert!(game.ganado.is_some());
+        assert_eq!(game.puntos(), 1);
+    }
+
+    #[test]
     fn los_niveles_generados_se_pueden_pasar() {
         let peligros = |n: &Nivel| n.pinchos.len() + 2 * n.dragones.len() + n.solidos.len() / 3;
         let mut temprano = 0;

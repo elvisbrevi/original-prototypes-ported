@@ -58,6 +58,9 @@ const SALTO: f32 = 420.0;
 const HEROE: Vec2 = vec2(8.0, 50.0);
 /// Medio ancho y alto de la caja de un dragón.
 const DRAGON: Vec2 = vec2(36.0, 30.0);
+// Allow a near miss by a quarter of the robot's width on either wing.
+const STOMP_MARGIN: f32 = HEROE.x * 0.5;
+const EDGE_LIFT: f32 = 0.04;
 /// Lo que baja la tierra maciza bajo su borde de arriba.
 const HONDO: f32 = 2000.0;
 /// Un toque poco antes de aterrizar también salta.
@@ -768,6 +771,25 @@ struct Dragon {
     aplastado: Option<f32>,
 }
 
+impl Dragon {
+    /// Extend the landing area only for a downward approach from above.
+    /// A glancing hit needs a little more airtime to clear the next ledge.
+    fn stomp(&mut self, hero: &mut Cuerpo) -> bool {
+        let bounds = self.c.caja();
+        let overhang = (hero.pos.x - self.c.pos.x).abs() - self.c.medida.x;
+        let reach = hero.medida.x + if hero.vy > 0. { STOMP_MARGIN } else { 0. };
+        if hero.pos.y <= bounds.y || hero.pos.y >= bounds.center().y || overhang >= reach {
+            return false;
+        }
+        if hero.vy > 0. {
+            let edge = overhang.max(0.) / reach;
+            hero.vy *= -(1. + EDGE_LIFT * edge);
+        }
+        self.aplastado = Some(0.);
+        true
+    }
+}
+
 /// A single world-space focus shared by both aspect ratios. Looking ahead
 /// relative to a clamped widescreen view used to hide obstacles near walls.
 #[derive(Default)]
@@ -935,16 +957,8 @@ impl Minijuego for OneButton {
             }
             if d.c.pos.y > fondo {
                 d.aplastado = Some(0.6);
-            } else if toca(&caja, &robot) {
-                // Con los pies sobre la mitad del dragón lo aplasta y rebota (el BouncyBox).
-                if self.heroe.pos.y < caja.center().y {
-                    d.aplastado = Some(0.0);
-                    if self.heroe.vy > 0.0 {
-                        self.heroe.vy = -self.heroe.vy;
-                    }
-                } else {
-                    choca = true;
-                }
+            } else if !d.stomp(&mut self.heroe) && toca(&caja, &robot) {
+                choca = true;
             }
         }
 
@@ -1284,11 +1298,38 @@ mod pruebas {
     }
 
     #[test]
+    fn dragon_margin_only_helps_landings_from_above() {
+        let mut dragon = Dragon {
+            c: Cuerpo::nuevo(vec2(0., 480.), 150., DRAGON),
+            aplastado: None,
+        };
+        let mut hero = Cuerpo::nuevo(vec2(DRAGON.x + HEROE.x + 3., 452.), VELOCIDAD, HEROE);
+        hero.vy = -300.;
+        assert!(!dragon.stomp(&mut hero)); // Rising alongside a wing.
+        hero.vy = 300.;
+        hero.pos.x += 2.;
+        assert!(!dragon.stomp(&mut hero)); // Outside the extra margin.
+        hero.pos = vec2(0., 480.);
+        assert!(!dragon.stomp(&mut hero)); // A side collision still hurts.
+        assert!(dragon.aplastado.is_none());
+        hero.pos.y = 452.;
+        assert!(dragon.stomp(&mut hero));
+        assert_eq!(hero.vy, -300.); // A centered hit keeps its original arc.
+    }
+
+    #[test]
     fn level_three_can_be_cleared_by_bouncing_on_both_dragons() {
+        // Sweep the takeoff for the lower dragon while holding the other taps fixed.
+        for takeoff in 323..=338 {
+            replay_dragon_route(takeoff);
+        }
+    }
+
+    fn replay_dragon_route(takeoff: usize) {
         // Fixed 60 Hz input frames from a playthrough, relative to level 3.
         // Jump to the right deck, turn at the wall, launch onto the lower
         // dragon, then jump onto the upper one. Jump for the star on return.
-        let taps = [174, 333, 488, 929];
+        let taps = [174, takeoff, 488, 929];
         let mut game = OneButton::nuevo();
         game.cargar(3);
         let mut bounces = 0;
@@ -1298,7 +1339,10 @@ mod pruebas {
                 toque: taps.contains(&frame),
                 ..Default::default()
             });
-            assert_eq!(game.vidas, VIDAS, "lost a life on frame {frame}");
+            assert_eq!(
+                game.vidas, VIDAS,
+                "takeoff {takeoff}, lost a life on frame {frame}"
+            );
             if game.dragones.iter().any(|d| d.aplastado == Some(0.)) {
                 assert!(falling && game.heroe.vy < 0., "no rebound on frame {frame}");
                 bounces += 1;
@@ -1307,7 +1351,7 @@ mod pruebas {
                 break;
             }
         }
-        assert_eq!(bounces, 2);
+        assert_eq!(bounces, 2, "takeoff {takeoff}");
         assert!(game.ganado.is_some());
         assert_eq!(game.puntos(), 1);
     }

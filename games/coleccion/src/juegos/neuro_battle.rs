@@ -20,8 +20,12 @@ use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 pub const FICHA: Ficha = Ficha {
     slug: "neuro-battle",
     titulo: "Neuro Battle",
+    artwork: (2, 2),
+    unit: "s",
+    hint: "Arrows to swim    X to rotate    Z to shoot",
+    touch_hint: "Swim with the pad    B to rotate    A to shoot",
     anio: 2015,
-    ayuda: "arrows: swim · B: rotate · A: shoot · touch other neurons to join them",
+    ayuda: "Swim with arrows, rotate with X and shoot with Z.",
     color: Color::new(0.72, 0.27, 0.15, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Completa,
@@ -35,7 +39,7 @@ pub const FICHA: Ficha = Ficha {
                 etiqueta: "SHOOT",
             },
         ],
-        start: Some("MENU"),
+        start: None,
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/neuro-battle.png"),
@@ -467,26 +471,7 @@ impl Minijuego for NeuroBattle {
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        clear_background(Color::from_hex(0xc9542a));
-        // Manchas del tejido, fijas en el mundo: se mueven con la cámara.
-        let celda = 4.0;
-        let (c0, c1) = (
-            (self.camara - vec2(18.0, 10.0)) / celda,
-            (self.camara + vec2(18.0, 10.0)) / celda,
-        );
-        for cy in c0.y.floor() as i32..=c1.y.ceil() as i32 {
-            for cx in c0.x.floor() as i32..=c1.x.ceil() as i32 {
-                let azar = (cx.wrapping_mul(7919) ^ cy.wrapping_mul(104_729)).rem_euclid(97);
-                let w = vec2(cx as f32, cy as f32) * celda + (azar % 4) as f32;
-                let p = self.pantalla(w);
-                draw_circle(
-                    p.x,
-                    p.y,
-                    14.0 + (azar % 5) as f32 * 8.0,
-                    Color::from_hex(0xb9491f),
-                );
-            }
-        }
+        l.landscape(self.camara.x * 12.);
         // Las paredes de la arena, con sus franjas de luz.
         let [x0, y0, x1, y1] = self.arena;
         let pared = Color::from_hex(0x7a1010);
@@ -530,6 +515,8 @@ impl Minijuego for NeuroBattle {
             } else {
                 WHITE
             };
+            let pt = self.pantalla(z.p);
+            draw_circle(pt.x, pt.y, 0.59 * PX, Color::from_hex(0xff7668));
             l.sprite_ex(celda, self.pantalla(z.p), 1.15 * PX, z.fase, false, color);
         }
         for (p, v, _) in &self.balas {

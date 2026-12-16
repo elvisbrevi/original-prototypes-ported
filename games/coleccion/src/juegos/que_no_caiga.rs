@@ -13,14 +13,18 @@ use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "que-no-caiga",
-    titulo: "Que No Caiga",
+    titulo: "Keep It Up",
+    artwork: (1, 1),
+    unit: "s",
+    hint: "Press Space when the ball reaches your feet",
+    touch_hint: "Tap when the ball reaches your feet",
     anio: 2015,
-    ayuda: "tap or Space: kick (when the ball reaches your feet)",
+    ayuda: "Kick with Space as the ball reaches your feet.",
     color: Color::new(0.82, 0.2, 0.2, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Ninguna,
         botones: &[],
-        start: Some("MENU"),
+        start: None,
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/que-no-caiga.png"),
@@ -45,7 +49,7 @@ const COLUMNA: f32 = ANCHO / 2.0;
 const JUGADOR: f32 = COLUMNA - 40.0;
 /// La línea de los pies (y del Limite).
 const SUELO: f32 = 385.0 * E;
-const HORIZONTE: f32 = 150.0;
+
 /// Radio de las pelotas y las bombas (dibujadas).
 const R: f32 = 22.0;
 /// LimiteCorrecto: lo que tenga el borde de abajo entre estas alturas se puede patear.
@@ -205,39 +209,7 @@ impl Minijuego for QueNoCaiga {
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        clear_background(Color::from_hex(0x3cc3f0));
-        // El árbol y el arbusto del fondo original, con figuras planas.
-        let tronco = Color::from_hex(0x8a2b1c);
-        draw_line(110.0, HORIZONTE, 104.0, 30.0, 10.0, tronco);
-        draw_line(107.0, 95.0, 150.0, 55.0, 6.0, tronco);
-        draw_line(105.0, 70.0, 70.0, 40.0, 6.0, tronco);
-        for (cx, cy, r) in [
-            (70.0, 38.0, 24.0),
-            (112.0, 18.0, 22.0),
-            (152.0, 52.0, 26.0),
-            (100.0, 62.0, 18.0),
-        ] {
-            draw_circle(cx, cy, r, Color::from_hex(0x5aa61b));
-            draw_circle(cx - 4.0, cy - 4.0, r - 6.0, Color::from_hex(0x9be22d));
-        }
-        draw_circle(830.0, HORIZONTE, 30.0, Color::from_hex(0x3f8f1a));
-        draw_circle(862.0, HORIZONTE - 6.0, 24.0, Color::from_hex(0x5aa61b));
-        // La cancha: franjas de pasto y líneas blancas.
-        for k in 0..8 {
-            let verde = if k % 2 == 0 { 0x6fb246 } else { 0x62a33c };
-            draw_rectangle(
-                0.0,
-                HORIZONTE + k as f32 * 50.0,
-                ANCHO,
-                50.0,
-                Color::from_hex(verde),
-            );
-        }
-        let linea = Color::new(1.0, 1.0, 1.0, 0.6);
-        draw_rectangle(0.0, HORIZONTE, ANCHO, 4.0, linea);
-        draw_rectangle(0.0, 260.0, ANCHO, 4.0, linea);
-        draw_rectangle(0.0, SUELO + 26.0, ANCHO, 6.0, linea);
-
+        l.landscape(0.);
         let sombra = Color::new(0.0, 0.0, 0.0, 0.22);
         draw_ellipse(JUGADOR, SUELO, 30.0, 7.0, 0.0, sombra);
         for c in &self.cosas {

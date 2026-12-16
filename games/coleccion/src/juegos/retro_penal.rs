@@ -13,14 +13,18 @@ use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "retro-penal",
-    titulo: "Retro Penal",
+    titulo: "Retro Penalty",
+    artwork: (1, 2),
+    unit: "goals",
+    hint: "Press Space to shoot along the arrow",
+    touch_hint: "Tap to shoot along the arrow",
     anio: 2015,
-    ayuda: "tap or Space: shoot towards the arrow",
+    ayuda: "Press Space to shoot in the direction of the arrow.",
     color: Color::new(0.16, 0.3, 0.62, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Ninguna,
         botones: &[],
-        start: Some("MENU"),
+        start: None,
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/retro-penal.png"),
@@ -207,6 +211,7 @@ impl Minijuego for RetroPenal {
             self.fallo("SAVED!");
         } else if en_el_arco && POSTES.iter().any(|x| (self.pelota.x - x).abs() < r + 4.0) {
             self.vel = vec2(-self.vel.x * 0.8, self.vel.y.abs() * 0.4);
+            sonar("poste");
             self.fallo("POST!");
         } else if self.pelota.y < RED {
             if self.pelota.x - r >= CUADRO_GOL[0] && self.pelota.x + r <= CUADRO_GOL[1] {
@@ -221,34 +226,7 @@ impl Minijuego for RetroPenal {
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        // La tribuna: público de puntos de colores, y el letrero detrás del arco.
-        clear_background(Color::from_hex(0x1c2340));
-        let publico = [0xd32f2f, 0xffffff, 0x1e40a8, 0xf2c94c, 0x2b3560];
-        for fila in 0..9 {
-            for col in 0..60 {
-                let n = (fila * 61 + col * 17) % publico.len();
-                let x = col as f32 * 16.0 + (fila % 2) as f32 * 8.0;
-                draw_circle(
-                    x,
-                    8.0 + fila as f32 * 10.0,
-                    4.0,
-                    Color::from_hex(publico[n]),
-                );
-            }
-        }
-        draw_rectangle(0.0, 92.0, ANCHO, 26.0, Color::from_hex(0x101420));
-        draw_rectangle(0.0, 118.0, ANCHO, 14.0, Color::from_hex(0xb4573a));
-        // La cancha.
-        for k in 0..9 {
-            let verde = if k % 2 == 0 { 0x5aa83c } else { 0x4f9a35 };
-            draw_rectangle(
-                0.0,
-                132.0 + k as f32 * 46.0,
-                ANCHO,
-                46.0,
-                Color::from_hex(verde),
-            );
-        }
+        l.landscape(0.);
         let cal = Color::new(1.0, 1.0, 1.0, 0.75);
         draw_rectangle(0.0, LINEA - 2.0, ANCHO, 4.0, cal);
         draw_rectangle_lines(160.0, LINEA - 2.0, 640.0, 175.0, 4.0, cal);
@@ -318,19 +296,28 @@ impl Minijuego for RetroPenal {
             WHITE,
         );
 
-        // La flecha violeta, solo mientras se apunta.
+        // Keep the aim visible on the grass.
         if self.carrera.is_none() && self.resultado.is_none() {
             let dir = vec2(self.angulo().sin(), -self.angulo().cos());
             let (base, punta) = (PENAL + dir * 24.0, PENAL + dir * 110.0);
-            let violeta = Color::from_hex(0x6a2bd9);
-            draw_line(base.x, base.y, punta.x, punta.y, 12.0, violeta);
+            let gold = Color::from_hex(0xffce28);
+            draw_line(
+                base.x,
+                base.y,
+                punta.x,
+                punta.y,
+                16.,
+                Color::from_hex(0x64360d),
+            );
+            draw_line(base.x, base.y, punta.x, punta.y, 12.0, gold);
             let lado = vec2(-dir.y, dir.x) * 16.0;
-            draw_triangle(punta + lado, punta - lado, punta + dir * 26.0, violeta);
+            draw_triangle(punta + lado, punta - lado, punta + dir * 26.0, gold);
         }
 
         // Intentos: pelotas que quedan y círculos por los fallos, arriba a la izquierda.
+        crate::ui::badge(124., 133.);
         for i in 0..INTENTOS {
-            let c = vec2(36.0 + i as f32 * 40.0, 30.0);
+            let c = vec2(151.0 + i as f32 * 40.0, 30.0);
             draw_circle(c.x, c.y, 18.0, Color::new(0.0, 0.0, 0.0, 0.4));
             if i < INTENTOS - self.fallos {
                 l.sprite(PELOTA, c, 38.0);

@@ -4,8 +4,9 @@ version = "0.1.0"
 edition = "2024"
 
 [package.metadata.museo]
-titulo = "Museo Infinito"
+titulo = "Infinite Museum"
 
 [dependencies]
 macroquad = { version = "0.4", features = ["audio"] }
 museo = { path = "../../crates/museo" }
+image = { version = "0.24", default-features = false, features = ["jpeg"] }

@@ -107,6 +107,10 @@ pub trait Minijuego {
     fn paso(&mut self, e: &Entrada);
     /// Dibuja en la pantalla virtual de ANCHO x ALTO (los puntos los dibuja la colección).
     fn dibujar(&self, l: &Lienzo);
+    /// Games with a dedicated touch board can draw directly at the phone's aspect ratio.
+    fn dibujar_vertical(&self, l: &Lienzo, _area: Rect) {
+        self.dibujar(l);
+    }
     fn puntos(&self) -> u32;
     /// El jugador perdió (y terminó su animación): la colección ofrece otra partida.
     fn terminado(&self) -> bool;
@@ -118,11 +122,16 @@ pub struct Ficha {
     pub slug: &'static str,
     pub titulo: &'static str,
     pub anio: u16,
+    /// Sheet and quadrant shared by a diorama and its playable landscape.
+    pub artwork: (usize, usize),
+    pub unit: &'static str,
+    pub hint: &'static str,
+    pub touch_hint: &'static str,
     /// Los controles, en una línea.
     pub ayuda: &'static str,
     /// Color de fondo de su tarjeta en el menú.
     pub color: Color,
-    /// Controles en pantalla; `start` vuelve al menú, así que conviene `Some("MENÚ")`.
+    /// Per-game controls. Pause is a separate shared hit target.
     pub tactil: ConfigTactil,
     /// Los 4x4 sprites que genera tools/arte.py (games/coleccion/assets/<slug>.png).
     pub atlas: &'static [u8],
@@ -133,16 +142,95 @@ pub struct Ficha {
 pub struct Lienzo {
     atlas: Texture2D,
     fuente: Font,
+    background: crate::ui::Panel,
+    factory: crate::ui::Panel,
+    terrain: Texture2D,
 }
 
 impl Lienzo {
     /// Lado de una celda del atlas, en píxeles.
     const CELDA: f32 = 128.0;
 
-    pub fn nuevo(atlas: &[u8], fuente: Font) -> Self {
+    pub fn nuevo(
+        atlas: &[u8],
+        fuente: Font,
+        background: crate::ui::Panel,
+        factory: crate::ui::Panel,
+        terrain: Texture2D,
+    ) -> Self {
         let atlas = Texture2D::from_file_with_format(atlas, Some(ImageFormat::Png));
         atlas.set_filter(FilterMode::Linear);
-        Self { atlas, fuente }
+        Self {
+            atlas,
+            fuente,
+            background,
+            factory,
+            terrain,
+        }
+    }
+
+    /// Tile a material in world space, clipping at both the platform and viewport.
+    pub fn surface(&self, r: Rect, row: u8) {
+        let tile = vec2(480., 120.);
+        let tex = self.terrain.size();
+        let scale = vec2(tex.x - 8., tex.y / 4. - 8.) / tile;
+        let start = r.point().max(Vec2::ZERO);
+        let end = vec2(r.right().min(ANCHO), r.bottom().min(ALTO));
+        let mut y = start.y;
+        while y < end.y {
+            let dy = (y - r.y).rem_euclid(tile.y);
+            let h = (tile.y - dy).max(0.01).min(end.y - y);
+            let mut x = start.x;
+            while x < end.x {
+                let dx = (x - r.x).rem_euclid(tile.x);
+                let w = (tile.x - dx).max(0.01).min(end.x - x);
+                let source = Rect::new(
+                    4. + dx * scale.x,
+                    4. + row as f32 * tex.y / 4. + dy * scale.y,
+                    w * scale.x,
+                    h * scale.y,
+                );
+                draw_texture_ex(
+                    &self.terrain,
+                    x,
+                    y,
+                    WHITE,
+                    DrawTextureParams {
+                        dest_size: Some(vec2(w, h)),
+                        source: Some(source),
+                        ..Default::default()
+                    },
+                );
+                x += w;
+            }
+            y += h;
+        }
+    }
+
+    pub fn landscape(&self, camera: f32) {
+        self.background.pan(camera);
+    }
+
+    pub fn factory(&self, camera: f32) {
+        self.factory.pan(camera);
+    }
+
+    pub fn level(&self, number: u32, lives: u32, icon: usize) {
+        crate::ui::badge(124., 196.);
+        self.texto(&format!("LV {number}"), vec2(170., 30.), 21., WHITE);
+        for i in 0..lives {
+            self.sprite(icon, vec2(224. + 32. * i as f32, 30.), 30.);
+        }
+    }
+
+    pub fn fit(&self, text: &str, at: Vec2, size: u16, width: f32, color: Color) {
+        let measured = measure_text(text, Some(&self.fuente), 28, size as f32 / 28.).width;
+        self.texto(
+            text,
+            at,
+            (size as f32 * (width / measured).min(1.)).floor(),
+            color,
+        );
     }
 
     /// La celda `i` del atlas en un cuadrado de `lado` píxeles centrado en `centro` (el sprite
@@ -179,15 +267,17 @@ impl Lienzo {
 
     /// Texto centrado en `centro`.
     pub fn texto(&self, s: &str, centro: Vec2, tam: f32, color: Color) {
-        let tam = tam as u16;
-        let m = measure_text(s, Some(&self.fuente), tam, 1.0);
+        let size = if tam > 32. { 52 } else { 28 };
+        let scale = tam / size as f32;
+        let m = measure_text(s, Some(&self.fuente), size, scale);
         draw_text_ex(
             s,
             centro.x - m.width / 2.0,
             centro.y + m.offset_y / 2.0,
             TextParams {
                 font: Some(&self.fuente),
-                font_size: tam,
+                font_size: size,
+                font_scale: scale,
                 color,
                 ..Default::default()
             },

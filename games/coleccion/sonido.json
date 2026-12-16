@@ -1,105 +1,262 @@
 {
-  "_": "Sonido de la colección, generado con ElevenLabs (música: eleven_music_v2_5 instrumental; efectos: eleven_text_to_sound_v3). Cada juego: una música en loop y sus efectos, inspirados en los sonidos del original. Los archivos van en games/coleccion/assets/sonido/<juego>/<nombre>.ogg (Vorbis mono).",
+  "_": "Infinite Museum · ElevenLabs music_v2_5 (instrumental, 61500 ms) and eleven_text_to_sound_v3. Effects are [prompt, seconds, optional loop flag]. Ogg Vorbis mono, 44.1 kHz.",
   "menu": {
-    "musica": "Relaxed retro arcade lounge music, warm chiptune synth melody over soft electric piano and a gentle shuffle beat, nostalgic and inviting, mid tempo, seamless loop.",
+    "musica": "Original instrumental game loop, 96 BPM. After hours in a tiny illustrated museum. Felt piano plays D4, A4, B4, F#4, two short notes then two long notes. Muted marimba answers over brushed snare and round upright bass. Leave two bars of breathing room every eight bars. Warm and curious, with a restrained pocket. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
     "efectos": {
-      "elegir": ["Short soft UI select blip, bright clean chiptune click", 0.5],
-      "fin": ["Short descending retro game over jingle, three chiptune notes, slightly sad", 2.0],
-      "record": ["Short triumphant chiptune fanfare for a new high score, bright and happy", 2.0]
-    }
-  },
-  "super-happy-jump": {
-    "musica": "Cheerful western country instrumental, bouncy banjo and whistled melody over a galloping acoustic guitar strum, fast tempo, playful and happy, seamless loop.",
-    "efectos": {
-      "salto": ["Short springy cartoon jump boing, light and bright", 0.6],
-      "moneda": ["Short bright coin pickup chime, metallic ding", 0.5],
-      "choque": ["Cartoon crash into a cactus, soft thud with a comic bonk", 1.0]
-    }
-  },
-  "que-no-caiga": {
-    "musica": "Playful upbeat samba instrumental with light percussion, whistles and a bouncy bass, happy kick-ups in the park mood, mid-fast tempo, seamless loop.",
-    "efectos": {
-      "patada": ["Single soccer ball kick, crisp leather thump, close-mic", 0.5],
-      "caida": ["Soccer ball bouncing once on grass, dull soft thud", 0.6],
-      "explosion": ["Small cartoon bomb explosion, short punchy boom", 1.2]
-    }
-  },
-  "retro-penal": {
-    "musica": "Retro 8-bit stadium anthem, energetic chiptune melody with a marching drum beat, football chant feel, fast tempo, seamless loop.",
-    "efectos": {
-      "tiro": ["Hard soccer ball strike, powerful leather thump", 0.5],
-      "gol": ["Stadium crowd erupting in a goal cheer, short burst", 2.5],
-      "atajada": ["Stadium crowd groaning in disappointment, short", 2.0]
-    }
-  },
-  "da-car": {
-    "musica": "Driving desert rally rock instrumental, gritty electric guitar riff, pounding drums and bass, adventurous and fast, seamless loop.",
-    "efectos": {
-      "motor": ["Dirt bike engine idling and revving, steady two-stroke buzz", 2.0, true],
-      "choque": ["Motorbike crash into sand, metal clatter and a heavy thud", 1.2],
-      "meta": ["Short rally checkpoint horn with a small crowd cheer", 2.0]
-    }
-  },
-  "go-ball": {
-    "musica": "Light celtic hornpipe on tin whistle and fiddle with a bouncy bodhran beat, cheerful puzzle game mood, mid tempo, seamless loop.",
-    "efectos": {
-      "rebote": ["Soccer ball bouncing on a wooden box, short hollow knock", 0.5],
-      "caja": ["Short wooden crate sliding, rough wood scrape", 0.6],
-      "explosion": ["Small puff explosion with sparks, short pop", 1.0],
-      "objetivo": ["Magical sparkle chime, ascending bright twinkle", 1.2]
-    }
-  },
-  "iman": {
-    "musica": "Calm quirky electronic puzzle music, soft synth arpeggios and a gentle steady beat, curious and friendly, mid tempo, seamless loop.",
-    "efectos": {
-      "salto": ["Short light cartoon jump whoosh", 0.5],
-      "iman": ["Electromagnet humming, low electric buzz", 1.5, true],
-      "metal": ["Metal crate landing on the floor, heavy clank", 0.6],
-      "salida": ["Short cheerful level complete jingle, bright synth", 1.5]
-    }
-  },
-  "the-electric-eel-attack": {
-    "musica": "Tense retro action chiptune, fast pulsing bassline and urgent square-wave melody, arcade danger mood, fast tempo, seamless loop.",
-    "efectos": {
-      "salto": ["Short retro jump sound, quick rising chiptune blip", 0.5],
-      "disparo": ["Short retro laser shot, zappy pew", 0.5],
-      "electricidad": ["Electric shock crackle, sharp buzzing zap", 0.8],
-      "mapa": ["Paper map picked up, quick crisp rustle", 0.5],
-      "vortice": ["Swirling magical vortex whoosh, rising", 1.5],
-      "anguila": ["Squishy cartoon splat, short wet pop", 0.5]
-    }
-  },
-  "neuro-battle": {
-    "musica": "Organic ambient techno, pulsing heartbeat-like kick, bubbling squelchy synths and a hypnotic bassline, mysterious and driving, mid tempo, seamless loop.",
-    "efectos": {
-      "union": ["Soft wet squelch of two cells joining, short gooey pop", 0.5],
-      "disparo": ["Short organic spit shot, wet pew", 0.5],
-      "virus": ["Small bubble popping burst, wet pop", 0.5]
-    }
-  },
-  "the-meaning-of-christmas": {
-    "musica": "Gentle music box and celesta Christmas lullaby in the style of Silent Night, soft bells and warm strings, calm and tender, slow tempo, seamless loop.",
-    "efectos": {
-      "regalo": ["Short sleigh bell jingle, bright and festive", 0.5],
-      "fuego": ["Short fire whoosh igniting, warm crackle", 1.0],
-      "dinero": ["Cash register cha-ching with coins", 1.0]
-    }
-  },
-  "one-button-prototype": {
-    "musica": "Minimal electronic chiptune with a steady four-on-the-floor beat, a hypnotic one-note bass and sparkling arpeggios, focused and driving, mid-fast tempo, seamless loop.",
-    "efectos": {
-      "salto": ["Short robotic jump, mechanical spring with a servo whir", 0.5],
-      "estrella": ["Bright star collect sparkle, ascending twinkle", 0.8],
-      "muerte": ["Robot breaking apart, short metallic crunch with electric fizzle", 1.0]
+      "elegir": [
+        "A single small wooden drawer detent, felt-damped tick with one tiny pitched tail, very soft for rapid navigation. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "fin": [
+        "A felt piano plays B4 A4 D4 gently down, final note slightly longer, encouraging and dry. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        1.4
+      ],
+      "record": [
+        "One crisp rubber stamp impact followed by celesta D5 A5 B5 F#5 and a soft brushed cymbal bloom, one compact celebratory phrase. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        1.9
+      ],
+      "confirmar": [
+        "Small brass ticket punch closing with one dry paper snap and a clean rising wooden note. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "volver": [
+        "A single card slipping into a paper sleeve with a falling felt tap. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "pausa": [
+        "A soft felt pad settling onto a wooden block, quick low damped tone. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "reanudar": [
+        "A single warm woodblock releasing into a short rising resonance. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ]
     }
   },
   "proyecto-nutria": {
-    "musica": "Quirky Andean folk instrumental with charango, panpipes and a bouncy bombo drum, cheerful and mischievous, mid-fast tempo, seamless loop.",
+    "musica": "Original instrumental game loop, 112 BPM. Playful riverbank chase in southern Chile. Charango plays a springy syncopated figure, low bombo and plucked bass take alternating beats. A short airy panpipe response every eight bars. Keep the high register sparse for animal calls. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
     "efectos": {
-      "salto": ["Short cartoon jump boing, soft and springy", 0.5],
-      "disparo": ["Small toy gun shot, short pop", 0.5],
-      "gallina": ["Startled chicken squawk, short", 0.8],
-      "dano": ["Cartoon hurt hit, short comic smack", 0.5]
+      "salto": [
+        "Springy wooden board flex and a tuft of air lifting, very short. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "disparo": [
+        "A single playful hollow cork pop with a tiny pitched downward zip. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "gallina": [
+        "One startled hen cluck, two syllables, close and rounded, no barn ambience. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.7
+      ],
+      "dano": [
+        "Soft comic padded impact followed by a quick wobbling pitch drop. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.6
+      ]
+    }
+  },
+  "iman": {
+    "musica": "Original instrumental game loop, 84 BPM. Sunlit science playground. Mellow electric piano, muted guitar harmonics and a lightly ticking brushed rim. A four-bar question leaves a bar of silence for the answer. Avoid sustained electrical drones and ringing metal tones. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
+    "efectos": {
+      "salto": [
+        "Short airy sneaker push off grass and soft fabric flick. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "iman": [
+        "Even low-mid electromagnetic coil hum with quiet flutter, steady level, no start or power-down, seamless sustained loop. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        3.0,
+        true
+      ],
+      "metal": [
+        "One hollow steel box landing on dirt with a short damped rattle. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.6
+      ],
+      "salida": [
+        "Warm rising three-note keyboard resolution and a tiny latch click. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        1.1
+      ]
+    }
+  },
+  "the-electric-eel-attack": {
+    "musica": "Original instrumental game loop, 144 BPM. Electric desert platform chase. Muted surf guitar, bouncing triangle bass, tight toms and a short pulse-wave counterline, alternating four bars of pursuit with four of release. Avoid noise sweeps and high crackles. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
+    "efectos": {
+      "salto": [
+        "One upward rounded triangle-wave chirp, clean short attack. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "disparo": [
+        "One tiny narrow pulse-wave zap with descending pitch, dry and light enough for repetition. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "electricidad": [
+        "Two jagged static snaps with a low cartoon buzz underneath, quick cut. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.7
+      ],
+      "mapa": [
+        "A folded paper map snapping open followed by a small bell tick. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.6
+      ],
+      "vortice": [
+        "Air spiraling inward, rising glass resonance resolving into a cushioned pop. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        1.3
+      ],
+      "anguila": [
+        "A rubbery wet plop with one short descending squeak. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ]
+    }
+  },
+  "go-ball": {
+    "musica": "Original instrumental game loop, 100 BPM. Sunny floating-block puzzle. Pizzicato strings and muted wooden mallets alternate a lilting folk melody over a soft frame drum. Small pauses between phrases. No bright chimes or sliding sounds. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
+    "efectos": {
+      "rebote": [
+        "One taut soccer ball bouncing off a hollow wooden block, leathery tap with short body. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "caja": [
+        "A wooden puzzle block shifting one notch on a rail, soft friction ending in a muted click. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "explosion": [
+        "Compact air puff with a few tiny dry debris ticks. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.7
+      ],
+      "objetivo": [
+        "A cut crystal ringing in two ascending pitches with a short glassy shimmer. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        1.2
+      ]
+    }
+  },
+  "the-meaning-of-christmas": {
+    "musica": "Original instrumental game loop, 76 BPM. Bittersweet holiday music box waltz in 3/4, celesta, slightly detuned upright piano and warm low strings. A sweet original melody takes a sly minor turn every eight bars. No sleigh bells or recognizable carol. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
+    "efectos": {
+      "regalo": [
+        "One bright tiny sleigh bell touch with soft paper crinkle. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "fuego": [
+        "A single fast warm ribbon of flame spreading, brief dry crackle. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.8
+      ],
+      "dinero": [
+        "A few small coins tumbling into a wooden cash drawer with a low final knock. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.8
+      ],
+      "pile": [
+        "A small wrapped Christmas paper parcel drops onto a padded stack of paper banknotes. A single compact muffled wooden thump, a delicate crisp rustle of folded wrapping paper and one tiny dull metallic tuck, close and dry. Soft and slightly rueful, like the mechanism of a toy music box. Immediate impact, quiet quick decay. Isolated mono game foley, no melody, no voice or ambient bed.",
+        0.6
+      ]
+    },
+    "mix": "For pile, trim 94 ms at the start. Layer two soft music-box notes, A4 down to E4, one sixteenth note apart at 76 BPM. The final cue lasts 570 ms."
+  },
+  "super-happy-jump": {
+    "musica": "Original instrumental game loop, 132 BPM. Cheerful pocket western. Palm-muted acoustic strumming and a sparse banjo phrase over a skipping bass and brushed train rhythm. Leave a gap after each banjo response. Avoid metallic pings and whistles. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
+    "efectos": {
+      "salto": [
+        "Quick springy cowboy boot push with airy ascending bend, dry, suitable for two rapid repeats. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "moneda": [
+        "A single gold token ping with a tiny octave overtone and fast decay. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "choque": [
+        "Comical cactus impact, padded bonk and short de-tuned string twang. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.8
+      ],
+      "doble_salto": [
+        "A second lighter puff of air with a higher spring chirp, no boot contact. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ]
+    }
+  },
+  "que-no-caiga": {
+    "musica": "Original instrumental game loop, 104 BPM. Sunny football park. Light samba groove on nylon guitar and soft shaker with a buoyant bass. Offbeat chords and playful rests, no hard kick drum transients, crowd, whistles or regular countdown pulses. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
+    "efectos": {
+      "patada": [
+        "One clean close leather soccer ball tap off a sneaker, elastic midrange thump, dry and repeatable. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "caida": [
+        "A loose soccer ball dropping onto thick grass, flat low thud with a short leafy tail. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.6
+      ],
+      "explosion": [
+        "Small cartoon firecracker burst with a rounded bass puff, quick decay. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.8
+      ]
+    }
+  },
+  "retro-penal": {
+    "musica": "Original instrumental game loop, 120 BPM. Night stadium anticipation. Muted brass stabs trade a two-bar call with a soft 8-bit lead over marching snare rolls. Leave room for the crowd. Hold the harmony open, no victory cadence, crowd samples or referee whistles. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
+    "efectos": {
+      "tiro": [
+        "One decisive instep strike on a taut football, crisp slap with a short air rush. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "gol": [
+        "A small stadium crowd erupts together in a joyful wordless roar, strong onset, fast natural falloff. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        1.8
+      ],
+      "atajada": [
+        "Brief disappointed collective gasp from the stands dropping to silence, no words. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        1.1
+      ],
+      "poste": [
+        "A football hitting a hollow metal goalpost, clear rounded ring decaying quickly. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.7
+      ]
+    }
+  },
+  "one-button-prototype": {
+    "musica": "Original instrumental game loop, 128 BPM. Clockwork toy runner at dusk. Dry muted analog bass in even eighths, brushed electronic kick, soft plucked synth ostinato opening into high chords every eight bars. Mechanical and focused, no servo sounds or sudden breaks. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
+    "efectos": {
+      "salto": [
+        "Tiny toy servo flick and spring winding upward in one brief gesture. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "estrella": [
+        "One clean ascending two-tone crystalline shimmer with a warm tail. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.8
+      ],
+      "muerte": [
+        "Toy robot collapsing into a few small metal pieces with a short power-down chirp. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.9
+      ]
+    }
+  },
+  "neuro-battle": {
+    "musica": "Original instrumental game loop, 108 BPM. Swimming through microscopic red tissue. Soft heartbeat-like electronic kick, rounded filtered bass, slow breathing pads and distant plucked harmonics. Intimate, hypnotic, no liquid pops, no sudden filter peaks. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
+    "efectos": {
+      "union": [
+        "Two gel droplets fusing, soft suction settling into one rounded upward plop. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "disparo": [
+        "Very short elastic seed flick with a small wet tick, soft on repeated use. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ],
+      "virus": [
+        "One brittle membrane bursting outward with a grainy falling tail. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        0.5
+      ]
+    }
+  },
+  "da-car": {
+    "musica": "Original instrumental game loop, 136 BPM. Desert rally in the late sun. Compact surf-rock groove with muted baritone guitar, dry toms and short high twang answers. Keep the low mids thin so a motor remains audible. Avoid sustained distortion or engine-like rises. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
+    "efectos": {
+      "motor": [
+        "Small dirt bike motor under steady load, even two-stroke texture at constant RPM, no acceleration or pass-by, seamless sustained loop. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        4.0,
+        true
+      ],
+      "choque": [
+        "A heavy soft impact in loose sand with a short loose metal rattle. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        1.0
+      ],
+      "meta": [
+        "Two bright rally checkpoint horn notes and a brief clap from the sidelines. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        1.4
+      ]
     }
   }
 }

@@ -16,9 +16,13 @@ use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar, so
 
 pub const FICHA: Ficha = Ficha {
     slug: "iman",
-    titulo: "IMAN",
+    titulo: "Magnet",
+    artwork: (0, 1),
+    unit: "levels",
+    hint: "Arrows to move    X to jump    Z for magnet",
+    touch_hint: "Move with the pad    B to jump    A for magnet",
     anio: 2009,
-    ayuda: "arrows: walk · B: jump · A: magnet from your backpack (with up: upward) · down: give up",
+    ayuda: "Hold Z for the magnet, X to jump, Down to give up.",
     color: Color::new(0.27, 0.52, 0.78, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Completa,
@@ -32,7 +36,7 @@ pub const FICHA: Ficha = Ficha {
                 etiqueta: "MAGNET",
             },
         ],
-        start: Some("MENU"),
+        start: None,
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/iman.png"),
@@ -45,7 +49,6 @@ const QUIETO: usize = 4;
 const SALTA: usize = 5;
 const ATRAE: usize = 6;
 const CAJA: usize = 7;
-const ARBOL: usize = 8;
 
 // Medidas y física del original (Iman.Objetos e Iman.Fisicas), en px y pasos de 1/60 s.
 const NINO: Vec2 = vec2(80.0, 105.0);
@@ -677,12 +680,10 @@ impl Minijuego for Iman {
     fn dibujar(&self, l: &Lienzo) {
         let cam = self.camara();
         let campo = self.numero % 2 == 1;
-        // Cuánto subió la cámara desde lo más bajo, para el paralaje vertical.
-        let sube = (self.bordes.bottom() - ALTO - cam.y).max(0.0);
         if campo {
-            fondo_campo(l, cam.x, sube);
+            l.landscape(cam.x);
         } else {
-            fondo_fabrica(cam.x, sube);
+            l.factory(cam.x);
         }
         let en_vista = |r: Rect| Rect::new(r.x - cam.x, r.y - cam.y, r.w, r.h);
         let (x0, x1) = self.nivel.limites;
@@ -719,7 +720,11 @@ impl Minijuego for Iman {
                     r.right()
                 };
                 let alto = r.bottom().max(ALTO + 10.0) - r.y;
-                draw_rectangle(izq, r.y, der - izq, alto, Color::from_hex(tierra));
+                if campo {
+                    l.surface(Rect::new(izq, r.y, der - izq, alto), 1);
+                } else {
+                    draw_rectangle(izq, r.y, der - izq, alto, Color::from_hex(tierra));
+                }
                 draw_rectangle(izq, r.y, der - izq, 12.0, Color::from_hex(pasto));
                 draw_line(
                     izq,
@@ -797,16 +802,16 @@ impl Minijuego for Iman {
             }
         }
 
-        // El campo del imán: franjas rojas y azules que viajan hacia la mochila.
+        // El campo del imán: franjas cian que viajan hacia la mochila.
         if let Some((h, arriba)) = self.haz {
             let h = en_vista(h);
             draw_rectangle(h.x, h.y, h.w, h.h, Color::new(0.4, 0.7, 1.0, 0.15));
             for k in 0..6 {
                 let f = (k as f32 / 6.0 + self.tiempo * 1.5).fract();
                 let c = if k % 2 == 0 {
-                    Color::new(0.9, 0.2, 0.2, 0.7)
+                    Color::new(0.65, 1., 1., 0.95)
                 } else {
-                    Color::new(0.2, 0.4, 0.95, 0.7)
+                    Color::new(0., 0.8, 1., 0.95)
                 };
                 if arriba {
                     let y = h.y + h.h * f;
@@ -834,37 +839,18 @@ impl Minijuego for Iman {
         let giro = self.muerto.map_or(0.0, |t| t * 8.0);
         l.sprite_ex(celda, centro, 112.0, giro, espejo, WHITE);
 
-        // Nivel y vidas arriba a la izquierda; el reloj arriba a la derecha.
-        draw_rectangle(12.0, 10.0, 170.0, 70.0, Color::new(0.0, 0.0, 0.0, 0.35));
-        l.texto(
-            &format!("LEVEL {}", self.numero),
-            vec2(97.0, 28.0),
-            24.0,
-            WHITE,
-        );
-        for i in 0..self.vidas {
-            l.sprite(QUIETO, vec2(38.0 + i as f32 * 44.0, 56.0), 40.0);
-        }
-        let s = self.reloj.max(0.0).ceil() as u32;
-        let urge = s <= 10 && (self.tiempo * 4.0) as i32 % 2 == 0;
-        draw_rectangle(
-            ANCHO - 132.0,
-            10.0,
-            120.0,
-            40.0,
-            Color::new(0.0, 0.0, 0.0, 0.35),
-        );
+        l.level(self.numero, self.vidas, QUIETO);
+        crate::ui::badge(329., 106.);
+        let s = self.reloj.max(0.).ceil() as u32;
         l.texto(
             &format!("{}:{:02}", s / 60, s % 60),
-            vec2(ANCHO - 72.0, 30.0),
-            30.0,
-            if urge { RED } else { WHITE },
+            vec2(382., 30.),
+            23.,
+            if s <= 10 { GOLD } else { WHITE },
         );
-        if self.rendirse > 0.0 {
-            let w = 120.0 * (self.rendirse / RENDIRSE).min(1.0);
-            draw_rectangle(ANCHO - 132.0, 54.0, w, 8.0, RED);
+        if self.rendirse > 0. {
+            draw_rectangle(338., 46., 88. * (self.rendirse / RENDIRSE).min(1.), 4., RED);
         }
-
         if self.cartel > 0.0 && self.muerto.is_none() {
             let alfa = (self.cartel / 0.4).min(1.0);
             draw_rectangle(
@@ -891,80 +877,6 @@ impl Minijuego for Iman {
 
     fn terminado(&self) -> bool {
         self.muerto.is_some_and(|t| t > 1.2)
-    }
-}
-
-/// El campo del escenario 1: nubes, lomas, andamios con su cañería y árboles.
-fn fondo_campo(l: &Lienzo, cam: f32, sube: f32) {
-    clear_background(Color::from_hex(0x8fd3f4));
-    for k in 0..5 {
-        let x = (k as f32 * 260.0 - cam * 0.1).rem_euclid(1300.0) - 170.0;
-        let y = 70.0 + (k % 3) as f32 * 45.0 + sube * 0.05;
-        for (dx, radio) in [(0.0, 34.0), (38.0, 26.0), (-36.0, 22.0)] {
-            draw_circle(x + dx, y, radio, WHITE);
-        }
-    }
-    let suelo = 450.0;
-    for k in 0..6 {
-        let x = (k as f32 * 240.0 - cam * 0.2).rem_euclid(1440.0) - 240.0;
-        let y = suelo + 90.0 + sube * 0.2;
-        let radio = 170.0 + (k % 3) as f32 * 30.0;
-        draw_circle(x, y, radio, Color::from_hex(0xa9dc8c));
-    }
-    let verde = Color::from_hex(0x5f8f3e);
-    for k in 0..7 {
-        let n = (cam * 0.35 / 180.0).floor() as i32 + k;
-        if n.rem_euclid(3) == 1 {
-            continue;
-        }
-        let (x, y) = (n as f32 * 180.0 - cam * 0.35, suelo + sube * 0.35);
-        let alto = 170.0 + n.rem_euclid(4) as f32 * 45.0;
-        draw_line(x, y, x, y - alto, 4.0, verde);
-        draw_line(x + 40.0, y, x + 40.0, y - alto, 4.0, verde);
-        for p in 1..(alto / 32.0) as i32 {
-            let y = y - p as f32 * 32.0;
-            draw_line(x, y, x + 40.0, y, 3.0, verde);
-        }
-        draw_rectangle(x + 24.0, y - alto, 8.0, alto, Color::from_hex(0xe0743a));
-    }
-    for k in 0..6 {
-        let n = (cam * 0.6 / 260.0).floor() as i32 + k;
-        if n.rem_euclid(2) == 0 {
-            let centro = vec2(n as f32 * 260.0 - cam * 0.6, suelo - 60.0 + sube * 0.6);
-            l.sprite(ARBOL, centro, 150.0);
-        }
-    }
-}
-
-/// La fábrica del escenario 2: cielo azul, una pared de cajas y escaleras con cañerías.
-fn fondo_fabrica(cam: f32, sube: f32) {
-    for k in 0..6 {
-        let t = k as f32 / 5.0;
-        let c = Color::new(0.16 + 0.3 * t, 0.5 + 0.22 * t, 0.85 + 0.08 * t, 1.0);
-        draw_rectangle(0.0, k as f32 * 90.0, ANCHO, 90.0, c);
-    }
-    let base = 470.0 + sube * 0.3;
-    for k in 0..16 {
-        let n = (cam * 0.3 / 72.0).floor() as i32 + k;
-        let x = n as f32 * 72.0 - cam * 0.3;
-        for f in 0..2 + (n * 7 + 3).rem_euclid(5) {
-            let y = base - (f + 1) as f32 * 72.0 + 3.0;
-            draw_rectangle(x + 3.0, y, 66.0, 66.0, Color::from_hex(0xa9d8e6));
-            draw_rectangle_lines(x + 3.0, y, 66.0, 66.0, 2.0, Color::from_hex(0x7fb2c4));
-        }
-    }
-    let verde = Color::from_hex(0x5f8f3e);
-    for k in 0..7 {
-        let n = (cam * 0.5 / 200.0).floor() as i32 + k;
-        let x = n as f32 * 200.0 - cam * 0.5 + 50.0 * (n * 5).rem_euclid(3) as f32;
-        draw_line(x, 0.0, x, ALTO, 4.0, verde);
-        draw_line(x + 36.0, 0.0, x + 36.0, ALTO, 4.0, verde);
-        let corre = (sube * 0.5).rem_euclid(30.0);
-        for p in 0..19 {
-            let y = p as f32 * 30.0 + corre;
-            draw_line(x, y, x + 36.0, y, 3.0, verde);
-        }
-        draw_rectangle(x + 20.0, 0.0, 7.0, ALTO, Color::from_hex(0xe0743a));
     }
 }
 

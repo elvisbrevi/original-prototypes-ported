@@ -22,8 +22,12 @@ use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, son
 pub const FICHA: Ficha = Ficha {
     slug: "the-electric-eel-attack",
     titulo: "The Electric Eel Attack",
+    artwork: (0, 2),
+    unit: "pts",
+    hint: "X to jump    Z to shoot    Find all three maps",
+    touch_hint: "B to jump    A to shoot    Find all three maps",
     anio: 2011,
-    ayuda: "← →: walk · X or Space: jump (stomp the eels) · Z: shoot (needs battery) · 3 maps open the vortex",
+    ayuda: "Jump with X, fire with Z and collect three maps.",
     color: Color::new(0.2, 0.45, 0.75, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Horizontal,
@@ -37,7 +41,7 @@ pub const FICHA: Ficha = Ficha {
                 etiqueta: "SHOOT",
             },
         ],
-        start: Some("MENU"),
+        start: None,
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/the-electric-eel-attack.png"),
@@ -974,7 +978,19 @@ impl Minijuego for ElectricEel {
 
     fn dibujar(&self, l: &Lienzo) {
         let pal = paleta(self.n.tema);
-        clear_background(pal.cielo);
+        l.landscape(self.camara.x);
+        if self.n.tema != Tema::Campo {
+            draw_rectangle(
+                0.,
+                0.,
+                ANCHO,
+                ALTO,
+                Color {
+                    a: 0.55,
+                    ..pal.cielo
+                },
+            );
+        }
         self.dibujar_fondo(l, &pal);
         for f in &self.n.fachadas {
             let r = self.en_pantalla(*f);
@@ -1081,23 +1097,7 @@ impl ElectricEel {
             }
             let r = self.en_pantalla(r);
             match d.tipo {
-                TipoDecor::Montana => {
-                    let tierra = Color::from_hex(0x9c6b3c);
-                    let color = if d.tinte == WHITE {
-                        tierra
-                    } else {
-                        mezclar(tierra, d.tinte, 0.45)
-                    };
-                    let cima = vec2(r.center().x, r.y);
-                    draw_triangle(
-                        vec2(r.x, r.bottom()),
-                        vec2(r.right(), r.bottom()),
-                        cima,
-                        color,
-                    );
-                    let nieve = vec2(r.w * 0.17, r.h * 0.3);
-                    draw_triangle(cima + vec2(-nieve.x, nieve.y), cima + nieve, cima, WHITE);
-                }
+                TipoDecor::Montana => {}
                 TipoDecor::Edificio => {
                     draw_rectangle(r.x, r.y, r.w, r.h, mezclar(d.tinte, pal.cielo, 0.25));
                     let ventana = mezclar(d.tinte, BLACK, 0.35);
@@ -1400,7 +1400,7 @@ impl ElectricEel {
 
     /// Como el marco del original: mapas a la izquierda, energía a la derecha.
     fn dibujar_marcador(&self, l: &Lienzo) {
-        draw_rectangle(0.0, 0.0, ANCHO, 50.0, Color::new(0.11, 0.14, 0.19, 0.88));
+        crate::ui::badge(124., 476.);
         let juntados = self.mapas_total - self.n.mapas.len();
         for i in 0..self.mapas_total {
             let color = if i < juntados {
@@ -1410,7 +1410,7 @@ impl ElectricEel {
             };
             l.sprite_ex(
                 MAPA,
-                vec2(30.0 + i as f32 * 40.0, 25.0),
+                vec2(151. + i as f32 * 34., 30.),
                 36.0,
                 0.0,
                 false,
@@ -1420,7 +1420,7 @@ impl ElectricEel {
         let naranja = Color::from_hex(0xff8a5c);
         l.texto(
             &format!("level {}", self.n.numero),
-            vec2(212.0, 25.0),
+            vec2(283., 30.),
             22.0,
             naranja,
         );
@@ -1432,22 +1432,22 @@ impl ElectricEel {
             };
             l.sprite_ex(
                 QUIETO,
-                vec2(ANCHO - 372.0 + i as f32 * 30.0, 24.0),
+                vec2(348. + i as f32 * 30., 30.),
                 40.0,
                 0.0,
                 false,
                 color,
             );
         }
-        l.sprite(PILA, vec2(ANCHO - 262.0, 25.0), 34.0);
+        l.sprite(PILA, vec2(450., 30.), 34.0);
         for i in 0..10 {
-            let x = ANCHO - 240.0 + i as f32 * 22.0;
+            let x = 470. + i as f32 * 11.;
             let color = if self.bateria / 10 > i {
                 Color::from_hex(0x4ce06a)
             } else {
                 Color::new(1.0, 1.0, 1.0, 0.15)
             };
-            draw_rectangle(x, 14.0, 18.0, 22.0, color);
+            draw_rectangle(x, 22., 9., 16., color);
         }
     }
 }

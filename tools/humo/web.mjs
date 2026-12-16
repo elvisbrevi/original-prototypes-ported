@@ -25,6 +25,7 @@
 //     ]
 //   }
 // Controles: izquierda, derecha, arriba, abajo, boton0..boton3, start.
+// Optional zonaVertical overrides zona in portrait using fractions of the viewport.
 
 import { chromium } from "playwright-core";
 import { createServer } from "node:http";
@@ -167,7 +168,10 @@ for (const e of escenarios) {
         if (paso.esperar) await dormir(paso.esperar);
         const ms = paso.ms ?? 150;
         let puntos = [];
-        if (paso.zona) puntos.push(posicionZona(paso.zona, w, h, arriba));
+        if (e.movil && h > w && paso.zonaVertical) {
+            const [x, y] = paso.zonaVertical;
+            puntos.push([x * w, y * h]);
+        } else if (paso.zona) puntos.push(posicionZona(paso.zona, w, h, arriba));
         if (e.movil) puntos.push(...lista(paso.control).map((c) => posicionControl(c, w, h)));
         if (e.movil && puntos.length) {
             const touchPoints = puntos.map(([x, y], id) => ({ x, y, id }));

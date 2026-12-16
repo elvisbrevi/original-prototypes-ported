@@ -1,12 +1,7 @@
-// The Meaning of Christmas (2011): un juego para móviles sobre el consumismo. Caen regalos sobre una
-// noche con luna y desde abajo sube una montaña de dinero: cada regalo que llega sin quemar la hace
-// crecer. Para quemar regalos hay que tocar tres a la misma altura: el primero se detiene y enciende
-// una franja de fuego, los otros dos hay que tocarlos dentro de ella (tocar uno fuera apaga todo).
-// Cada regalo quemado que cae al dinero da 25 puntos y lo hace bajar. Como en el original son nueve
-// regalos para ocho columnas (uno espera a que se libere una) y caen más rápido cada 500 puntos;
-// ya era infinito, solo que la rapidez tenía tope en 2,8 y ahora sigue subiendo. Se pierde cuando
-// el dinero tapa la pantalla. Las dos columnas que el original dejaba fuera de la pantalla aquí
-// se ven.
+// The Meaning of Christmas (2011). Stop a gift and tap two more in its fire row.
+// A missed gift raises the pile. Burning gifts lower it and score 25 points each.
+// Nine gifts share eight lanes, with the spare waiting for a free lane.
+// The original speed cap is lifted for endless play.
 
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
@@ -16,13 +11,17 @@ use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 pub const FICHA: Ficha = Ficha {
     slug: "the-meaning-of-christmas",
     titulo: "The Meaning of Christmas",
+    artwork: (2, 0),
+    unit: "pts",
+    hint: "Click three gifts at the same height",
+    touch_hint: "Tap three gifts at the same height",
     anio: 2011,
-    ayuda: "tap 3 gifts at the same height to burn them · keyboard: ← → and Space",
+    ayuda: "Pick three aligned gifts with clicks or arrows and Space.",
     color: Color::new(0.55, 0.16, 0.22, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Ninguna,
         botones: &[],
-        start: Some("MENU"),
+        start: None,
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/the-meaning-of-christmas.png"),
@@ -31,13 +30,15 @@ pub const FICHA: Ficha = Ficha {
 
 // Celdas del atlas (arte/the-meaning-of-christmas.json).
 const REGALO: usize = 0; // los tres regalos: 0, 1 y 2
-const LUNA: usize = 3;
 const FUEGO: usize = 4; // los cuatro cuadros de la llama: 4 a 7
 const BILLETES: usize = 8;
 const MONEDAS: usize = 9;
 const SACO: usize = 10;
-const ARBOL: usize = 11;
 
+// A normal three-gift match adds 3.6% of the starting speed over 0.6 seconds.
+const BASE_SPEED: f32 = 45.0;
+const SPEED_PER_POINT: f32 = BASE_SPEED * 0.24 / 500.0;
+const ACCELERATION: f32 = BASE_SPEED * 0.06;
 const COLUMNAS: usize = 8;
 const ANCHO_COLUMNA: f32 = ANCHO / COLUMNAS as f32;
 const LADO: f32 = 78.0;
@@ -58,7 +59,9 @@ const BAJA: f32 = 2.0 * SUBE;
 struct Regalo {
     pos: Vec2,
     tipo: usize,
+    /// Only completed rows burn until they hit the money.
     quemado: bool,
+    encendido: f32,
     /// Detenido en la franja, esperando a los otros dos.
     elegido: bool,
     /// Salió en una columna ocupada: no cae ni se ve hasta que sortea una libre.
@@ -69,6 +72,10 @@ pub struct MeaningOfChristmas {
     regalos: Vec<Regalo>,
     /// Altura de la franja de fuego, mientras haya regalos elegidos.
     franja: Option<f32>,
+    // Origin and start time of the traveling ignition, then the final burst.
+    origin: Vec2,
+    started: f32,
+    burst: Option<(f32, f32)>,
     /// Cima de la montaña de dinero.
     dinero: f32,
     /// La columna que se elige con el teclado.
@@ -77,6 +84,8 @@ pub struct MeaningOfChristmas {
     flechas: (bool, bool),
     /// Llamaradas de los regalos quemados que llegan al dinero.
     llamas: Vec<(Vec2, f32)>,
+    fall_speed: f32,
+    next_pile_sound: f32,
     puntos: u32,
     tiempo: f32,
     /// Segundos desde que el dinero llegó al tope.
@@ -88,21 +97,25 @@ impl MeaningOfChristmas {
         Self {
             regalos: Vec::new(),
             franja: None,
+            origin: Vec2::ZERO,
+            started: 0.,
+            burst: None,
             dinero: FONDO,
             columna: COLUMNAS / 2,
             teclado: false,
             flechas: (false, false),
             llamas: Vec::new(),
+            fall_speed: BASE_SPEED,
+            next_pile_sound: 0.,
             puntos: 0,
             tiempo: 0.0,
             muerto: None,
         }
     }
 
-    /// Un píxel por cuadro del original (de 720 de alto), y 0,2 más cada 500 puntos; el original
-    /// paraba en 2,8.
-    fn velocidad(&self) -> f32 {
-        45.0 * (1.0 + 0.2 * (self.puntos / 500) as f32)
+    fn advance_speed(&mut self) {
+        let target = BASE_SPEED + self.puntos as f32 * SPEED_PER_POINT;
+        self.fall_speed = (self.fall_speed + ACCELERATION * DT).min(target);
     }
 
     /// Un regalo en una columna al azar, de cero a cuatro regalos sobre la pantalla (Operaciones.
@@ -113,6 +126,7 @@ impl MeaningOfChristmas {
             pos: vec2(x, -MEDIO - LADO * rand::gen_range(0, 5) as f32),
             tipo: rand::gen_range(0, 3),
             quemado: false,
+            encendido: 0.,
             elegido: false,
             espera: self.regalos.iter().any(|r| !r.espera && r.pos.x == x),
         }
@@ -120,32 +134,43 @@ impl MeaningOfChristmas {
 
     /// Un toque en `p`, como Regalo.actualizar del original.
     fn tocar(&mut self, p: Vec2) {
-        let caja =
-            |r: &Regalo| Rect::new(r.pos.x - MEDIO, r.pos.y - MEDIO, MEDIO * 2.0, MEDIO * 2.0);
+        // Lanes never overlap. Accept the entire width of a gift's lane on a small screen.
+        let hit = |r: &Regalo| {
+            (p.x - r.pos.x).abs() <= ANCHO_COLUMNA * 0.5 && (p.y - r.pos.y).abs() <= MEDIO
+        };
         let Some(i) = self
             .regalos
             .iter()
-            .position(|r| !r.quemado && !r.espera && caja(r).contains(p))
+            .position(|r| !r.quemado && !r.elegido && !r.espera && hit(r))
         else {
             return;
         };
         match self.franja {
-            None => self.franja = Some(self.regalos[i].pos.y),
+            None => {
+                self.origin = self.regalos[i].pos;
+                self.franja = Some(self.origin.y);
+                self.started = self.tiempo;
+            }
             Some(y) if (p.y - y).abs() <= FRANJA => {}
             Some(_) => {
-                // Fuera de la franja: se apaga y todos los regalos vuelven a estar sin quemar.
+                // A miss cancels only the incomplete row.
                 for r in &mut self.regalos {
-                    (r.quemado, r.elegido) = (false, false);
+                    r.elegido = false;
                 }
                 self.franja = None;
                 return;
             }
         }
-        (self.regalos[i].quemado, self.regalos[i].elegido) = (true, true);
+        self.regalos[i].elegido = true;
+        self.regalos[i].encendido = self.tiempo;
+        self.regalos[i].pos.y = self.origin.y;
         sonar("regalo");
         if self.regalos.iter().filter(|r| r.elegido).count() == 3 {
             sonar("fuego");
-            for r in &mut self.regalos {
+            self.burst = Some((self.origin.y, self.tiempo));
+            for r in self.regalos.iter_mut().filter(|r| r.elegido) {
+                r.quemado = true;
+                r.encendido = self.tiempo;
                 r.elegido = false;
             }
             self.franja = None;
@@ -175,6 +200,9 @@ impl Minijuego for MeaningOfChristmas {
             self.columna = (self.columna as i32 + paso).rem_euclid(COLUMNAS as i32) as usize;
         }
         let mut toque = e.puntero.filter(|_| e.toque);
+        if toque.is_some() {
+            self.teclado = false;
+        }
         if e.a_pulsado || e.b_pulsado {
             self.teclado = true;
             let x = (self.columna as f32 + 0.5) * ANCHO_COLUMNA;
@@ -189,7 +217,8 @@ impl Minijuego for MeaningOfChristmas {
             self.tocar(p);
         }
 
-        let (v, dinero) = (self.velocidad(), self.dinero);
+        self.advance_speed();
+        let dinero = self.dinero;
         let (mut quemados, mut perdidos) = (0, 0);
         // El que espera vuelve a sortear su columna en cada cuadro.
         for i in 0..self.regalos.len() {
@@ -199,7 +228,7 @@ impl Minijuego for MeaningOfChristmas {
         }
         for r in &mut self.regalos {
             if !r.elegido && !r.espera {
-                r.pos.y += v * DT;
+                r.pos.y += self.fall_speed * DT;
             }
             if r.pos.y + MEDIO / 2.0 >= dinero {
                 if r.quemado {
@@ -213,6 +242,12 @@ impl Minijuego for MeaningOfChristmas {
         self.regalos.retain(|r| r.pos.y + MEDIO / 2.0 < dinero);
         if !self.regalos.iter().any(|r| r.elegido) {
             self.franja = None;
+        }
+        // Neighboring gifts can touch down a frame apart. Group the sound,
+        // while counting every gift towards the rising pile.
+        if perdidos > 0 && self.tiempo >= self.next_pile_sound {
+            sonar("pile");
+            self.next_pile_sound = self.tiempo + 0.10;
         }
         if quemados > 0 {
             sonar("dinero");
@@ -229,105 +264,12 @@ impl Minijuego for MeaningOfChristmas {
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        // Cielo de noche en franjas, del negro al azul, con estrellas que titilan.
-        for k in 0..18 {
-            let c = Color::from_hex(0x07070f)
-                .to_vec()
-                .lerp(Color::from_hex(0x4c62c8).to_vec(), k as f32 / 17.0);
-            draw_rectangle(0.0, k as f32 * 30.0, ANCHO, 31.0, Color::from_vec(c));
-        }
-        for k in 0..40u32 {
-            let p = vec2((k * 397 % 960) as f32, (k * 211 % 320) as f32);
-            let a = 0.5 + 0.5 * (self.tiempo * 2.0 + k as f32).sin();
-            draw_circle(p.x, p.y, 1.5, Color::new(1.0, 1.0, 1.0, a));
-        }
-        l.sprite(LUNA, vec2(620.0, 130.0), 190.0);
-        l.sprite(ARBOL, vec2(110.0, ALTO - 130.0), 250.0);
-        if self.teclado {
-            let x = self.columna as f32 * ANCHO_COLUMNA;
-            draw_rectangle(x, 0.0, ANCHO_COLUMNA, ALTO, Color::new(1.0, 1.0, 1.0, 0.07));
-            let m = x + ANCHO_COLUMNA / 2.0;
-            draw_triangle(
-                vec2(m - 12.0, 52.0),
-                vec2(m + 12.0, 52.0),
-                vec2(m, 66.0),
-                Color::new(1.0, 1.0, 1.0, 0.6),
-            );
-        }
+        l.landscape(0.);
+        self.paint(l, Rect::new(0., 0., ANCHO, ALTO), LADO);
+    }
 
-        if let Some(y) = self.franja {
-            draw_rectangle(
-                0.0,
-                y - FRANJA,
-                ANCHO,
-                FRANJA * 2.0,
-                Color::new(1.0, 0.45, 0.0, 0.18),
-            );
-            for k in 0..16 {
-                let cuadro = FUEGO + ((self.tiempo * 12.0) as usize + k) % 4;
-                l.sprite(cuadro, vec2(k as f32 * 64.0, y), 70.0);
-            }
-        }
-        for r in self.regalos.iter().filter(|r| !r.espera) {
-            let temblor = if r.elegido {
-                vec2((self.tiempo * 50.0).sin() * 2.0, 0.0)
-            } else {
-                Vec2::ZERO
-            };
-            let color = if r.quemado {
-                Color::new(1.0, 0.3, 0.25, 1.0)
-            } else {
-                WHITE
-            };
-            l.sprite_ex(REGALO + r.tipo, r.pos + temblor, LADO, 0.0, false, color);
-        }
-        for (p, t) in &self.llamas {
-            let c = Color::new(1.0, 1.0, 1.0, 1.0 - t / 0.5);
-            l.sprite_ex(
-                FUEGO + (t * 16.0) as usize % 4,
-                *p,
-                70.0 + t * 120.0,
-                0.0,
-                false,
-                c,
-            );
-        }
-
-        // La montaña de dinero: un relleno verde con la cima abollada y billetes, monedas y algún
-        // saco salpicados. La trama se ancla abajo, así que al subir va dejando ver más.
-        let verde = Color::from_hex(0xa8d8a0);
-        draw_rectangle(0.0, self.dinero, ANCHO, ALTO - self.dinero + 30.0, verde);
-        for k in 0..=24 {
-            let y = self.dinero + 6.0 + ((k * 7) % 5) as f32 * 3.0;
-            draw_circle(k as f32 * 40.0, y, 26.0, verde);
-        }
-        for fila in 0..12i32 {
-            let y = ALTO - 10.0 - fila as f32 * 48.0;
-            if y < self.dinero + 6.0 {
-                break;
-            }
-            for col in 0..13i32 {
-                let azar = (fila.wrapping_mul(7919) ^ col.wrapping_mul(104_729)).rem_euclid(97);
-                let x = col as f32 * 78.0 + (fila % 2) as f32 * 39.0 + (azar % 20) as f32 - 10.0;
-                let celda = match azar % 13 {
-                    0 => SACO,
-                    1..=4 => MONEDAS,
-                    _ => BILLETES,
-                };
-                l.sprite_ex(
-                    celda,
-                    vec2(x, y),
-                    68.0,
-                    (azar as f32 - 48.0) * 0.02,
-                    azar % 2 == 0,
-                    WHITE,
-                );
-            }
-        }
-        for k in 0..24 {
-            let x = k as f32 * 40.0;
-            draw_line(x, TOPE, x + 20.0, TOPE, 2.0, Color::new(1.0, 0.3, 0.3, 0.5));
-        }
+    fn dibujar_vertical(&self, l: &Lienzo, area: Rect) {
+        self.paint(l, area, area.w / COLUMNAS as f32);
     }
 
     fn puntos(&self) -> u32 {
@@ -336,6 +278,224 @@ impl Minijuego for MeaningOfChristmas {
 
     fn terminado(&self) -> bool {
         self.muerto.is_some_and(|t| t > 1.4)
+    }
+}
+
+impl MeaningOfChristmas {
+    fn paint(&self, l: &Lienzo, field: Rect, side: f32) {
+        let scale = field.size() / vec2(ANCHO, ALTO);
+        let at = |p: Vec2| field.point() + p * scale;
+        let time = self.tiempo;
+        for i in 0..58 {
+            let t = i as f32;
+            let x = ((t * 397. + (time + t).sin() * 8.).rem_euclid(ANCHO)) * scale.x;
+            let y = (t * 211. + time * (6. + t % 8.)).rem_euclid(field.h);
+            draw_circle(
+                field.x + x,
+                field.y + y,
+                1. + (i % 3) as f32 * 0.48,
+                Color::new(1., 1., 1., 0.45 + 0.32 * (time * 2. + t).sin()),
+            );
+        }
+        if self.teclado {
+            let x = field.x + self.columna as f32 * field.w / COLUMNAS as f32;
+            draw_rectangle(
+                x,
+                field.y,
+                field.w / COLUMNAS as f32,
+                field.h,
+                Color::new(1., 1., 1., 0.1),
+            );
+            let m = x + field.w / (COLUMNAS * 2) as f32;
+            let y = field.y + 52.;
+            draw_triangle(vec2(m - 12., y), vec2(m + 12., y), vec2(m, y + 14.), WHITE);
+        }
+        // Danger line stays behind the fire, so it can't obscure a match.
+        for k in 0..24 {
+            let p = at(vec2(k as f32 * 40., TOPE));
+            draw_line(
+                p.x,
+                p.y,
+                p.x + 20. * scale.x,
+                p.y,
+                2.,
+                Color::new(1., 0.43, 0.39, 0.48),
+            );
+        }
+        if self.franja.is_some() {
+            self.fire_row(l, field, at(self.origin), side, time - self.started, false);
+        }
+        if let Some((y, start)) = self.burst
+            && time - start < 0.46
+        {
+            self.fire_row(l, field, at(vec2(ANCHO / 2., y)), side, time - start, true);
+        }
+        for r in self.regalos.iter().filter(|r| !r.espera) {
+            let pos = at(r.pos);
+            if pos.y + side * 0.5 < field.y {
+                continue;
+            }
+            let age = time - r.encendido;
+            let phase = r.pos.x * 0.21;
+            let lit = r.elegido || r.quemado;
+            let pop = if lit { (1. - age / 0.24).max(0.) } else { 0. };
+            let gift = side * (1. + 0.15 * pop);
+            if lit {
+                let burn = if r.quemado { 1. } else { 0.65 };
+                let pulse = 0.06 * (time * 17. + phase).sin();
+                let crown = pos - vec2(0., side * (0.32 + 0.26 * burn));
+                for i in 0..6 {
+                    let radius = side * (1.05 - i as f32 * 0.1 + pulse);
+                    draw_circle(
+                        crown.x,
+                        crown.y,
+                        radius,
+                        Color::new(1., 0.38, 0.02, 0.085 * burn),
+                    );
+                }
+                // Tall flame trails the falling parcel. A short flame overlaps the
+                // wrapping paper so the box remains recognizable underneath.
+                self.flame(
+                    l,
+                    crown,
+                    side * (0.55 + burn * 0.76 + pop * 0.34 + pulse),
+                    phase,
+                    1.,
+                );
+                for i in 0..9 {
+                    let t = (age * 1.6 + i as f32 * 0.618 + phase).fract();
+                    let x = pos.x + side * (phase + 4.1 * i as f32 + t * 1.7).sin() * 0.53;
+                    let y = pos.y - side * (0.28 + t * (0.76 + burn));
+                    draw_circle(
+                        x,
+                        y,
+                        side * 0.045 * (1. - t),
+                        Color::new(1., 0.72, 0.08, 1. - t),
+                    );
+                }
+            }
+            let color = if lit {
+                Color::new(1., 0.76, 0.48, 1.)
+            } else {
+                WHITE
+            };
+            let tilt = if r.elegido {
+                0.04 * (time * 19. + phase).sin()
+            } else {
+                0.
+            };
+            l.sprite_ex(REGALO + r.tipo, pos, gift, tilt, false, color);
+            if lit {
+                self.flame(
+                    l,
+                    pos + vec2(-0.16, 0.20) * side,
+                    side * 0.55,
+                    phase + 2.,
+                    0.96,
+                );
+                self.flame(
+                    l,
+                    pos + vec2(0.19, 0.24) * side,
+                    side * 0.42,
+                    phase + 4.,
+                    0.92,
+                );
+            }
+        }
+
+        let top = at(vec2(0., self.dinero)).y;
+        // Dense overlapping rows of paper money, with the first row anchored to
+        // the surface so even the initial pile has a consistent silhouette.
+        draw_rectangle(
+            field.x,
+            top,
+            field.w,
+            field.bottom() - top,
+            Color::from_hex(0x416749),
+        );
+        let cols = (field.w / side).round() as i32;
+        let rows = ((field.bottom() - top) / (side * 0.57)).ceil() as i32;
+        for row in 0..rows {
+            for col in 0..cols {
+                let seed = (row * 7919 + col * 61).rem_euclid(97);
+                let cell = match seed % 11 {
+                    0 => SACO,
+                    1..=4 => MONEDAS,
+                    _ => BILLETES,
+                };
+                let x = field.x + (col as f32 + 0.5) * field.w / cols as f32;
+                let y = top + side * (0.22 + row as f32 * 0.57 + (seed % 6) as f32 * 0.025);
+                l.sprite_ex(
+                    cell,
+                    vec2(x, y),
+                    side * 1.28,
+                    (seed as f32 - 48.) * 0.005,
+                    seed % 2 == 0,
+                    WHITE,
+                );
+            }
+        }
+        for (p, t) in &self.llamas {
+            let c = at(*p) - vec2(0., t * side * 1.8);
+            self.flame(l, c, side * (1. + t), 0., 1. - t / 0.5);
+            l.texto("+25", c, side * 0.46, WHITE);
+        }
+    }
+
+    fn flame(&self, l: &Lienzo, p: Vec2, size: f32, phase: f32, alpha: f32) {
+        let frame = (self.tiempo * 13. + phase) as usize % 4;
+        l.sprite_ex(
+            FUEGO + frame,
+            p,
+            size,
+            0.,
+            false,
+            Color::new(1., 1., 1., alpha),
+        );
+    }
+
+    fn fire_row(&self, l: &Lienzo, field: Rect, origin: Vec2, side: f32, age: f32, burst: bool) {
+        let y = origin.y;
+        let half = FRANJA * field.h / ALTO;
+        let a = if burst { 1. - age / 0.46 } else { 1. };
+        let reach = if burst {
+            field.w
+        } else {
+            side + age * field.w * 3.8
+        };
+        let left = (origin.x - reach).max(field.x);
+        let right = (origin.x + reach).min(field.right());
+        let glow = if burst { 0.55 } else { 0.19 };
+        draw_rectangle(
+            left,
+            y - half,
+            right - left,
+            half * 2.,
+            Color::new(1., 0.35, 0.02, glow * a),
+        );
+        for edge in [y - half, y + half] {
+            for (width, alpha) in [(12., 0.11), (6., 0.28), (2., 0.96)] {
+                draw_line(
+                    left,
+                    edge,
+                    right,
+                    edge,
+                    width,
+                    Color::new(1., 0.67, 0.11, alpha * a),
+                );
+            }
+        }
+        let count = (field.w / (side * 0.46)).ceil() as usize;
+        for i in 0..count {
+            let x = field.x + (i as f32 + 0.5) * field.w / count as f32;
+            if x < left || x > right {
+                continue;
+            }
+            let phase = i as f32 * 1.72;
+            let h =
+                side * (if burst { 1.4 } else { 0.65 } + 0.14 * (self.tiempo * 10. + phase).sin());
+            self.flame(l, vec2(x, y + half - h * 0.38), h, phase, 0.86 * a);
+        }
     }
 }
 
@@ -348,8 +508,54 @@ mod pruebas {
             pos: vec2(x, y),
             tipo: 0,
             quemado: false,
+            encendido: 0.,
             elegido: false,
             espera: false,
+        }
+    }
+
+    #[test]
+    fn unlit_gifts_raise_the_pile_with_one_cue_per_cluster() {
+        use crate::comun::pedidos;
+        let mut game = MeaningOfChristmas::nuevo();
+        game.regalos = vec![regalo(60., 493.), regalo(180., 493.), regalo(300., 490.)];
+        pedidos();
+        game.paso(&Entrada::default());
+        assert_eq!(pedidos().0, ["pile"]);
+        game.paso(&Entrada::default());
+        assert!(pedidos().0.is_empty());
+        assert!((game.dinero - (FONDO - 3. * SUBE)).abs() < 0.001);
+        assert_eq!(game.puntos(), 0);
+        for _ in 0..8 {
+            game.paso(&Entrada::default());
+        }
+        game.regalos = vec![regalo(420., game.dinero - 17.)];
+        game.paso(&Entrada::default());
+        assert_eq!(pedidos().0, ["pile"]);
+        let mut burning = regalo(540., game.dinero - 17.);
+        burning.quemado = true;
+        game.regalos = vec![burning];
+        game.paso(&Entrada::default());
+        assert_eq!(pedidos().0, ["dinero"]);
+        assert_eq!(game.puntos(), 25);
+    }
+
+    #[test]
+    fn every_match_smoothly_increases_speed_without_a_500_point_jump() {
+        let mut game = MeaningOfChristmas::nuevo();
+        game.advance_speed();
+        assert_eq!(game.fall_speed, 45.);
+        for (score, expected) in [(75, 46.62), (450, 54.72), (525, 56.34), (1000, 66.6)] {
+            game.puntos = score;
+            let before = game.fall_speed;
+            game.advance_speed();
+            assert!(game.fall_speed > before && game.fall_speed < expected);
+            for _ in 0..240 {
+                let prev = game.fall_speed;
+                game.advance_speed();
+                assert!((0.0..=0.046).contains(&(game.fall_speed - prev)));
+            }
+            assert!((game.fall_speed - expected).abs() < 0.001);
         }
     }
 
@@ -372,6 +578,49 @@ mod pruebas {
         let quemados: Vec<bool> = j.regalos.iter().map(|r| r.quemado).collect();
         assert_eq!(quemados, [true, true, false, true]);
         assert!(j.franja.is_none() && j.regalos.iter().all(|r| !r.elegido));
+    }
+
+    #[test]
+    fn completed_row_keeps_burning_after_a_later_miss_and_scores_once() {
+        let mut game = MeaningOfChristmas::nuevo();
+        game.regalos = vec![
+            regalo(60., 410.),
+            regalo(300., 416.),
+            regalo(540., 402.),
+            regalo(780., 120.),
+            regalo(900., 250.),
+        ];
+        game.tocar(vec2(60., 410.));
+        game.tocar(vec2(300., 416.));
+        game.paso(&Entrada::default());
+        assert!(
+            game.regalos[..2]
+                .iter()
+                .all(|r| r.elegido && !r.quemado && r.pos.y == 410.)
+        );
+        game.tocar(vec2(540., 403.));
+        game.tocar(vec2(780., 121.));
+        game.tocar(vec2(900., 251.));
+        game.paso(&Entrada::default());
+        assert!(game.franja.is_none());
+        assert!(
+            game.regalos[..3]
+                .iter()
+                .all(|r| r.quemado && !r.elegido && r.pos.y > 410.)
+        );
+        for _ in 0..140 {
+            game.paso(&Entrada::default());
+            if game.puntos() > 0 {
+                break;
+            }
+        }
+        assert_eq!(game.puntos(), 75);
+        assert_eq!(game.llamas.len(), 3);
+        for _ in 0..60 {
+            game.paso(&Entrada::default());
+        }
+        assert!(game.llamas.is_empty());
+        assert_eq!(game.puntos(), 75);
     }
 
     #[test]

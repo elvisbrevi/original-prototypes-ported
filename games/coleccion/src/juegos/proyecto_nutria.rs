@@ -16,9 +16,13 @@ use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, son
 
 pub const FICHA: Ficha = Ficha {
     slug: "proyecto-nutria",
-    titulo: "Proyecto Nutria",
+    titulo: "Project Nutria",
+    artwork: (0, 0),
+    unit: "pts",
+    hint: "Arrows to run    X to jump    Z to shoot",
+    touch_hint: "Run with the pad    B to jump    A to shoot",
     anio: 2009,
-    ayuda: "←/→: run · X or ↑: jump (hold: higher) · Z: shoot · knock down the chickens",
+    ayuda: "Run with arrows, jump with X and shoot with Z.",
     color: Color::new(0.29, 0.47, 0.78, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Completa,
@@ -32,7 +36,7 @@ pub const FICHA: Ficha = Ficha {
                 etiqueta: "SHOOT",
             },
         ],
-        start: Some("MENU"),
+        start: None,
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/proyecto-nutria.png"),
@@ -87,7 +91,7 @@ const BALAS: u32 = 10;
 const CAJA_VUELVE: f32 = 6.0;
 const VIDAS: u32 = 3;
 const INVULNERABLE: f32 = 1.5;
-const TINTE_POLLO: Color = Color::new(1.0, 0.78, 0.62, 1.0);
+const TINTE_POLLO: Color = WHITE;
 const ROJO: Color = Color::new(1.0, 0.3, 0.3, 1.0);
 
 /// Una roca que va y viene entre `desde` y `hasta`, en x (`horizontal`) o en y.
@@ -798,46 +802,19 @@ impl Minijuego for ProyectoNutria {
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        clear_background(Color::from_hex(0x4a86d8));
         let cam = self.camara;
-        // Nubes, cerros azules y el campo, más lentos que las rocas.
-        for k in 0..5 {
-            let x = (k as f32 * 290.0 - cam * 0.2 + self.tiempo * 12.0).rem_euclid(1450.0) - 200.0;
-            let y = 70.0 + (k % 2) as f32 * 60.0;
-            for (dx, r) in [(0.0, 34.0), (40.0, 46.0), (84.0, 30.0)] {
-                draw_circle(x + dx, y, r, Color::new(1.0, 1.0, 1.0, 0.85));
-            }
-        }
-        for k in -1..3 {
-            let x = k as f32 * 640.0 - (cam * 0.4).rem_euclid(640.0);
-            draw_triangle(
-                vec2(x - 80.0, 460.0),
-                vec2(x + 220.0, 230.0),
-                vec2(x + 520.0, 460.0),
-                Color::from_hex(0x2c4fa0),
-            );
-            draw_triangle(
-                vec2(x + 300.0, 460.0),
-                vec2(x + 560.0, 290.0),
-                vec2(x + 820.0, 460.0),
-                Color::from_hex(0x3a62b8),
-            );
-        }
-        draw_rectangle(0.0, 420.0, ANCHO, ALTO - 420.0, Color::from_hex(0xc9d84a));
-
+        l.landscape(cam);
+        draw_rectangle(0., 0., ANCHO, ALTO, Color::new(0.95, 0.96, 0.78, 0.16));
         // Rocas planas: gris pardo con piedras más claras y musgo encima.
         let roca = |r: Rect| {
             if r.right() < cam || r.x > cam + ANCHO {
                 return;
             }
             let r = Rect::new(r.x - cam, r.y, r.w, r.h);
-            draw_rectangle(r.x, r.y, r.w, r.h, Color::from_hex(0x4f483d));
-            for i in 0..(r.w / 24.0) as i32 {
-                let x = r.x + 12.0 + i as f32 * 24.0;
-                let y = r.y + 11.0 + (i % 2) as f32 * 3.0;
-                draw_circle(x, y, 7.0, Color::from_hex(0x857b68));
-            }
-            draw_rectangle(r.x, r.y, r.w, 4.0, Color::from_hex(0x6c9a2e));
+            l.surface(r, 0);
+            draw_rectangle(r.x, r.y, r.w, 6., Color::from_hex(0x42731a));
+            draw_rectangle(r.x, r.y, r.w, 3., Color::from_hex(0x9ad43d));
+            draw_rectangle(r.x, r.bottom() - 3., r.w, 3., Color::from_hex(0x392931));
         };
         for r in &self.nivel.rocas {
             roca(if r.y >= SUELO {
@@ -854,8 +831,8 @@ impl Minijuego for ProyectoNutria {
             let pasos = ((b.x - a.x).abs() / 9.0).ceil() as i32;
             for k in 0..=pasos {
                 let p = a.lerp(b, k as f32 / pasos as f32) + vec2(-cam, 5.0);
-                draw_circle(p.x, p.y, 6.0, Color::from_hex(0xb39a5e));
-                draw_circle(p.x, p.y, 2.5, Color::from_hex(0x6e5a2e));
+                draw_circle(p.x, p.y, 6.0, Color::from_hex(0x755b55));
+                draw_circle(p.x, p.y, 2.5, Color::from_hex(0xb0947a));
             }
         }
 
@@ -962,34 +939,35 @@ impl Minijuego for ProyectoNutria {
             }
         }
 
-        // Vidas en la barra roja del original, el nivel y los pollos que quedan; balas con la
-        // pistola, arriba a la derecha.
-        draw_rectangle(20.0, 18.0, 156.0, 22.0, Color::new(0.0, 0.0, 0.0, 0.4));
-        for i in 0..self.vidas {
-            let x = 24.0 + i as f32 * 50.0;
-            draw_rectangle(x, 22.0, 48.0, 14.0, Color::from_hex(0xe02020));
+        crate::ui::badge(124., 321.);
+        for i in 0..3 {
+            draw_rectangle(
+                141. + i as f32 * 22.,
+                24.,
+                20.,
+                12.,
+                if i < self.vidas {
+                    Color::from_hex(0xff524b)
+                } else {
+                    DARKGRAY
+                },
+            );
         }
-        // A la derecha de la barra, para no tapar al coipo en la roca de arriba.
         l.texto(
-            &format!("LEVEL {}", self.nivel.numero),
-            vec2(236.0, 29.0),
-            22.0,
+            &format!("LV {}", self.nivel.numero),
+            vec2(250., 30.),
+            20.,
             WHITE,
         );
-        let quedan = self.pollos.iter().filter(|p| p.golpe.is_none()).count();
-        l.sprite_ex(POLLO_A, vec2(306.0, 28.0), 34.0, 0.0, false, TINTE_POLLO);
-        l.texto(&format!("× {quedan}"), vec2(340.0, 29.0), 22.0, WHITE);
-        l.sprite(PISTOLA, vec2(ANCHO - 90.0, 30.0), 40.0);
-        let color = if self.balas == 0 && (self.tiempo * 4.0) as i32 % 2 == 0 {
-            RED
-        } else {
-            WHITE
-        };
+        let left = self.pollos.iter().filter(|p| p.golpe.is_none()).count();
+        l.sprite_ex(POLLO_A, vec2(312., 30.), 32., 0., false, TINTE_POLLO);
+        l.texto(&left.to_string(), vec2(340., 30.), 21., WHITE);
+        l.sprite(PISTOLA, vec2(378., 30.), 30.);
         l.texto(
             &self.balas.to_string(),
-            vec2(ANCHO - 46.0, 30.0),
-            28.0,
-            color,
+            vec2(416., 30.),
+            21.,
+            if self.balas == 0 { GOLD } else { WHITE },
         );
         if self.superado.is_some() {
             let texto = format!("LEVEL {} COMPLETE!", self.nivel.numero);
@@ -1126,7 +1104,9 @@ mod pruebas {
     fn derribar_a_todos_los_pollos_pasa_al_nivel_siguiente() {
         let mut j = ProyectoNutria::nuevo();
         assert_eq!(j.nivel.numero, 1);
-        // El coipo, armado, a la altura del pollo y mirándolo.
+        // Keep this level-transition test independent of random evasive jumps.
+        j.azar = Azar::nuevo(12345);
+        j.pollos[0].dir = -1.;
         j.balas = BALAS;
         let pollo = j.pollos[0].cuerpo.pos;
         j.coipo = Cuerpo::nuevo(vec2(pollo.x - 300.0, SUELO));

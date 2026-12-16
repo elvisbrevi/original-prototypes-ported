@@ -15,8 +15,12 @@ use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, son
 pub const FICHA: Ficha = Ficha {
     slug: "da-car",
     titulo: "Da Car",
+    artwork: (1, 3),
+    unit: "stages",
+    hint: "Hold Space for gas    Tilt with the arrow keys",
+    touch_hint: "Hold B for gas    Tilt with the pad",
     anio: 2015,
-    ayuda: "↑, Space or tap: throttle · ← →: tilt the bike (mind your head!)",
+    ayuda: "Hold Space to accelerate. Use the arrows to tilt.",
     color: Color::new(0.78, 0.5, 0.18, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Horizontal,
@@ -24,7 +28,7 @@ pub const FICHA: Ficha = Ficha {
             letra: "B",
             etiqueta: "GAS",
         }],
-        start: Some("MENU"),
+        start: None,
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/da-car.png"),
@@ -521,13 +525,11 @@ impl Minijuego for DaCar {
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        // El cielo celeste del original, sus cerros café y el suelo azul.
-        clear_background(Color::from_rgba(153, 204, 255, 255));
-        draw_circle(800.0, 90.0, 40.0, Color::from_hex(0xfff2b0));
+        l.landscape(self.camara.x);
         let cam = self.camara;
         let suelo = self.original.suelo - cam.y;
-        let cerro = Color::from_hex(0xb07818);
-        let borde = Color::from_hex(0x8a5a10);
+        let cerro = Color::from_hex(0xbb6141);
+        let borde = Color::from_hex(0x632f2b);
         let paso = 6.0;
         for k in 0..(ANCHO / paso) as i32 + 1 {
             let x = k as f32 * paso;
@@ -542,8 +544,11 @@ impl Minijuego for DaCar {
                 draw_line(a.x, a.y, b.x, b.y, 3.0, borde);
             }
         }
-        draw_rectangle(0.0, suelo, ANCHO, 12.0, Color::from_rgba(64, 64, 204, 255));
-        draw_rectangle(0.0, suelo + 12.0, ANCHO, ALTO, Color::from_hex(0xe8c58a));
+        draw_rectangle(0.0, suelo, ANCHO, 12.0, Color::from_hex(0xf4af61));
+        l.surface(
+            Rect::new(-cam.x.max(0.), suelo + 12., ANCHO + cam.x.max(0.), ALTO),
+            3,
+        );
 
         // La meta: el arco con su cartel.
         let meta = vec2(self.etapa.meta - cam.x, suelo);
@@ -581,31 +586,30 @@ impl Minijuego for DaCar {
             ),
         }
 
-        // Arriba: el reloj, la etapa y las vidas; a la derecha, el mapa con la meta.
-        let negro = Color::from_rgba(0, 0, 0, 220);
-        l.texto(
-            &format!("Time: {} seconds", self.reloj as u32),
-            vec2(120.0, 26.0),
-            20.0,
-            negro,
-        );
+        crate::ui::badge(124., 412.);
         l.texto(
             &format!("STAGE {}", self.etapa.numero),
-            vec2(70.0, 58.0),
-            22.0,
-            negro,
+            vec2(186., 30.),
+            19.,
+            WHITE,
         );
         for i in 0..self.vidas {
-            l.sprite(PILOTO, vec2(140.0 + i as f32 * 26.0, 58.0), 40.0);
+            l.sprite(PILOTO, vec2(248. + i as f32 * 21., 30.), 36.);
         }
-        let (x0, largo) = (720.0, 120.0);
-        draw_rectangle(x0, 34.0, largo, 6.0, BLACK);
+        l.texto(
+            &format!("{}s", self.reloj as u32),
+            vec2(346., 30.),
+            20.,
+            WHITE,
+        );
+        let (x0, largo) = (397., 115.);
+        draw_rectangle(x0, 27.0, largo, 6.0, WHITE);
         let avance = ((centro.x - self.original.moto) / (self.etapa.meta - self.original.moto))
             .clamp(0.0, 1.0);
-        draw_rectangle(x0 + avance * largo - 6.0, 31.0, 12.0, 12.0, YELLOW);
+        draw_rectangle(x0 + avance * largo - 6.0, 24.0, 12.0, 12.0, YELLOW);
 
         if !self.empezo && self.muerto.is_none() {
-            l.texto("Press ↑ to start", vec2(ANCHO / 2.0, 220.0), 30.0, BLACK);
+            l.texto("Hold to accelerate", vec2(ANCHO / 2.0, 220.0), 30.0, BLACK);
         }
         if let Some((_, t)) = self.llegada {
             l.texto(

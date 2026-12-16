@@ -15,8 +15,12 @@ use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 pub const FICHA: Ficha = Ficha {
     slug: "go-ball",
     titulo: "Go Ball",
+    artwork: (0, 3),
+    unit: "levels",
+    hint: "Roll with arrows    Space to jump    Drag blocks",
+    touch_hint: "Drag the blocks    B to jump    Reach the gem",
     anio: 2011,
-    ayuda: "← →: roll · ↑ or Space: jump · drag the boxes (or Z + arrows; Z alone: next box)",
+    ayuda: "Drag blocks or select with Z and move with Z + arrows.",
     color: Color::new(0.3, 0.6, 0.28, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Horizontal,
@@ -24,7 +28,7 @@ pub const FICHA: Ficha = Ficha {
             letra: "B",
             etiqueta: "JUMP",
         }],
-        start: Some("MENU"),
+        start: None,
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/go-ball.png"),
@@ -1239,26 +1243,7 @@ impl Minijuego for GoBall {
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        clear_background(Color::from_hex(0x9be0f5));
-        // El sol fuerte del original y sus nubes, que van y vienen.
-        for (r, a) in [(300.0, 0.25), (170.0, 0.5), (90.0, 0.7)] {
-            draw_poly(
-                ANCHO / 2.0,
-                -30.0,
-                64,
-                r,
-                0.0,
-                Color::new(1.0, 1.0, 0.93, a),
-            );
-        }
-        for k in 0..6 {
-            let x = (k as f32 * 230.0 + self.tiempo * 12.0 - self.camara * 0.2).rem_euclid(1380.0)
-                - 160.0;
-            let y = 70.0 + (k % 3) as f32 * 45.0;
-            for (dx, dy, r) in [(-34.0, 6.0, 24.0), (0.0, -6.0, 32.0), (36.0, 6.0, 22.0)] {
-                draw_circle(x + dx, y + dy, r, Color::new(1.0, 1.0, 1.0, 0.8));
-            }
-        }
+        l.landscape(self.camara);
         let cam = vec2(self.camara, 0.0);
         let n = &self.n;
 
@@ -1301,7 +1286,7 @@ impl Minijuego for GoBall {
             .map(|a| a.0)
             .or(self.elegida().filter(|_| self.teclado));
         for (i, c) in n.cajas.iter().enumerate() {
-            dibujar_caja(c, c.r.x - self.camara, Some(i) == marcada);
+            dibujar_caja(l, c, c.r.x - self.camara, Some(i) == marcada);
         }
 
         for (tipo, a, tam) in &n.adornos {
@@ -1376,29 +1361,7 @@ impl Minijuego for GoBall {
             );
         }
 
-        // El nivel y las vidas, arriba a la izquierda.
-        draw_rectangle(16.0, 14.0, 150.0, 64.0, Color::new(0.0, 0.0, 0.0, 0.3));
-        l.texto(
-            &format!("LEVEL {}", self.numero),
-            vec2(91.0, 32.0),
-            24.0,
-            WHITE,
-        );
-        for i in 0..VIDAS {
-            let color = if i < self.vidas {
-                WHITE
-            } else {
-                Color::new(0.0, 0.0, 0.0, 0.35)
-            };
-            l.sprite_ex(
-                BOLA,
-                vec2(55.0 + i as f32 * 36.0, 60.0),
-                26.0,
-                0.0,
-                false,
-                color,
-            );
-        }
+        l.level(self.numero, self.vidas, BOLA);
 
         // El fundido a blanco de Transicion al ganar, y de vuelta al empezar.
         let blanco = match self.ganado {
@@ -1426,11 +1389,11 @@ impl Minijuego for GoBall {
 }
 
 /// Una caja vista de frente, en tonos planos: tierra con pasto, piedra con hiedra o madera.
-fn dibujar_caja(c: &Caja, x: f32, marcada: bool) {
+fn dibujar_caja(l: &Lienzo, c: &Caja, x: f32, marcada: bool) {
     let Rect { y, w, h, .. } = c.r;
     let borde = match c.tipo {
         Tipo::Pasto => {
-            draw_rectangle(x, y, w, h, Color::from_hex(0xdcb67c));
+            l.surface(Rect::new(x, y, w, h), 1);
             for k in 1..4 {
                 let gy = y + h * k as f32 / 4.0;
                 draw_line(
@@ -1448,7 +1411,7 @@ fn dibujar_caja(c: &Caja, x: f32, marcada: bool) {
             Color::from_hex(0x8a6a40)
         }
         Tipo::Piedra => {
-            draw_rectangle(x, y, w, h, Color::from_hex(0xb4bcaa));
+            l.surface(Rect::new(x, y, w, h), 0);
             // Manchas de hiedra que no cambian con la caja.
             for k in 0..4 {
                 let s = |f: f32| ((c.r.x + c.r.y) * 0.013 + k as f32 * f).sin() * 0.5 + 0.5;

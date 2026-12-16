@@ -12,13 +12,17 @@ use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
 pub const FICHA: Ficha = Ficha {
     slug: "super-happy-jump",
     titulo: "Super Happy Jump",
+    artwork: (1, 0),
+    unit: "coins",
+    hint: "Press Space to jump twice between the cacti",
+    touch_hint: "Tap to jump    Tap again for a double jump",
     anio: 2014,
-    ayuda: "tap or Space: jump (again in mid-air: double jump)",
+    ayuda: "Press Space to jump, then press again in midair.",
     color: Color::new(0.24, 0.52, 0.55, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Ninguna,
         botones: &[],
-        start: Some("MENU"),
+        start: None,
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/super-happy-jump.png"),
@@ -131,10 +135,12 @@ impl Minijuego for SuperHappyJump {
         if e.accion() && (self.en_suelo || self.doble_salto) {
             if !self.en_suelo {
                 self.doble_salto = false;
+                sonar("doble_salto");
+            } else {
+                sonar("salto");
             }
             self.vy = -SALTO;
             self.en_suelo = false;
-            sonar("salto");
             self.polvo.push((vec2(HEROE_X, self.y + CAJA.y), 0.0));
         }
         self.vy += GRAVEDAD * DT;
@@ -192,18 +198,7 @@ impl Minijuego for SuperHappyJump {
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        clear_background(Color::from_hex(0x58b7c4));
-        draw_rectangle(0.0, 0.0, ANCHO, 180.0, Color::from_hex(0x3f8f9e));
-        // Lomas lejanas, cactus a media distancia y la cerca: tres capas de paralaje.
-        for k in 0..6 {
-            let x = k as f32 * 240.0 - (self.x * 0.15) % 240.0;
-            draw_circle(
-                x,
-                SUELO + 40.0,
-                150.0 + (k % 3) as f32 * 30.0,
-                Color::from_hex(0x8fd0c2),
-            );
-        }
+        l.landscape(self.x);
         for k in 0..8 {
             let n = (self.x * 0.5 / 160.0) as i32 + k;
             let x = n as f32 * 160.0 - self.x * 0.5;
@@ -222,7 +217,7 @@ impl Minijuego for SuperHappyJump {
             let x = k as f32 * 40.0 - self.x % 40.0;
             l.sprite(CERCA, vec2(x, SUELO - 18.0), 40.0);
         }
-        draw_rectangle(0.0, SUELO, ANCHO, ALTO - SUELO, Color::from_hex(0xe3c45a));
+        l.surface(Rect::new(-self.x, SUELO, ANCHO + self.x, ALTO - SUELO), 3);
         draw_rectangle(0.0, SUELO, ANCHO, 8.0, Color::from_hex(0xc9a43c));
         for k in 0..6 {
             let n = (self.x / 230.0) as i32 + k;

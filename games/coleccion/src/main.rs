@@ -1,13 +1,11 @@
-// Museo Infinito: los prototipos del museo reunidos en un solo juego, cada uno convertido en una
-// partida sin fin con su mecánica original y arte minimalista nuevo (tools/arte.py).
-//
-// Uso: coleccion [slug]   (con un slug, por ejemplo `coleccion iman`, empieza en ese juego)
+//! Infinite Museum. Pass a game slug to start directly in that exhibit.
 
 mod comun;
 mod juegos;
 mod sonido;
+mod ui;
 
-use comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego};
+use comun::{ALTO, ANCHO, DT, Entrada, Minijuego};
 use juegos::LISTA;
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta, Pantalla, PasoFijo, Preferencias, Pulsados, Tactil};
@@ -20,14 +18,11 @@ const MENU: ConfigTactil = ConfigTactil {
     start: None,
     zonas: &[],
 };
-const COLUMNAS: usize = 4;
-/// Segundos que se ve la ayuda al empezar y que hay que esperar para empezar otra partida.
-const AYUDA: f32 = 3.0;
 const ESPERA_FIN: f32 = 0.6;
 
 fn window_conf() -> Conf {
     Conf {
-        window_title: "Museo Infinito".to_owned(),
+        window_title: "Infinite Museum".to_owned(),
         window_width: ANCHO as i32,
         window_height: ALTO as i32,
         ..Default::default()
@@ -39,8 +34,6 @@ struct Partida {
     juego: Box<dyn Minijuego>,
     record: u32,
     nuevo_record: bool,
-    /// Segundos desde que empezó, y desde que terminó.
-    jugado: f32,
     fin: Option<f32>,
 }
 
@@ -52,7 +45,6 @@ impl Partida {
             juego: (ficha.nuevo)(),
             record: preferencias.leer_entero(ficha.slug, 0).max(0) as u32,
             nuevo_record: false,
-            jugado: 0.0,
             fin: None,
         }
     }
@@ -69,7 +61,7 @@ fn puntero(pantalla: &Pantalla, tactil: &Tactil) -> Option<Vec2> {
             .map(|t| pantalla.a_virtual(t.position, arriba))
             .next()
     } else {
-        is_mouse_button_down(MouseButton::Left)
+        (is_mouse_button_down(MouseButton::Left) || is_mouse_button_pressed(MouseButton::Left))
             .then(|| pantalla.a_virtual(mouse_position().into(), arriba))
     }
 }
@@ -97,227 +89,389 @@ fn leer_entrada(p: &Pulsados, puntero: Option<Vec2>, antes: &Entrada) -> Entrada
     }
 }
 
-/// La tarjeta `i` del menú.
-fn tarjeta(i: usize) -> Rect {
-    let (w, h, hueco) = (210.0, 118.0, 16.0);
-    let x0 = (ANCHO - COLUMNAS as f32 * w - (COLUMNAS - 1) as f32 * hueco) / 2.0;
-    let (col, fila) = ((i % COLUMNAS) as f32, (i / COLUMNAS) as f32);
-    Rect::new(x0 + col * (w + hueco), 96.0 + fila * (h + 12.0), w, h)
+#[derive(Clone, Copy, PartialEq)]
+enum Overlay {
+    None,
+    Pause,
+    Audio,
 }
 
-fn dibujar_menu(lienzos: &[Lienzo], preferencias: &Preferencias, elegido: usize, con_sonido: bool) {
-    clear_background(Color::from_hex(0x1d1b26));
-    let l = &lienzos[0];
-    l.texto("MUSEO INFINITO", vec2(ANCHO / 2.0, 42.0), 40.0, WHITE);
-    l.texto(
-        if con_sonido {
-            "prototypes 2009-2015, now endless · M: mute"
-        } else {
-            "prototypes 2009-2015, now endless · M: sound on"
-        },
-        vec2(ANCHO / 2.0, 74.0),
-        18.0,
-        GRAY,
-    );
-    for (i, ficha) in LISTA.iter().enumerate() {
-        let r = tarjeta(i);
-        draw_rectangle(r.x, r.y, r.w, r.h, ficha.color);
-        if i == elegido {
-            draw_rectangle_lines(r.x - 3.0, r.y - 3.0, r.w + 6.0, r.h + 6.0, 4.0, WHITE);
-        }
-        lienzos[i].sprite(0, vec2(r.center().x, r.y + 44.0), 72.0);
-        lienzos[i].texto(
-            ficha.titulo,
-            vec2(r.center().x, r.y + r.h - 18.0),
-            16.0,
-            WHITE,
-        );
-        let record = preferencias.leer_entero(ficha.slug, 0);
-        if record > 0 {
-            l.texto(
-                &format!("best {record}"),
-                vec2(r.x + r.w - 44.0, r.y + 14.0),
-                14.0,
-                WHITE,
-            );
-        }
-    }
-    let ficha = &LISTA[elegido];
-    l.texto(
-        &format!("{} ({}) · {}", ficha.titulo, ficha.anio, ficha.ayuda),
-        vec2(ANCHO / 2.0, 512.0),
-        16.0,
-        LIGHTGRAY,
-    );
+fn cycle(index: usize, delta: i32, count: usize) -> usize {
+    (index as i32 + delta).rem_euclid(count as i32) as usize
 }
 
-fn dibujar_partida(partida: &Partida, ficha: &Ficha, l: &Lienzo) {
-    clear_background(BLACK);
-    partida.juego.dibujar(l);
-    let puntos = partida.juego.puntos().to_string();
-    l.texto(
-        &puntos,
-        vec2(ANCHO / 2.0 + 2.0, 40.0),
-        44.0,
-        Color::new(0.0, 0.0, 0.0, 0.5),
-    );
-    l.texto(&puntos, vec2(ANCHO / 2.0, 38.0), 44.0, WHITE);
-    let banda = |y: f32, h: f32, alfa: f32| {
-        draw_rectangle(0.0, y, ANCHO, h, Color::new(0.0, 0.0, 0.0, alfa))
-    };
-    if partida.jugado < AYUDA && partida.fin.is_none() {
-        banda(ALTO - 44.0, 44.0, 0.5);
-        l.texto(ficha.ayuda, vec2(ANCHO / 2.0, ALTO - 22.0), 18.0, WHITE);
-    }
-    if partida.fin.is_some() {
-        banda(0.0, ALTO, 0.55);
-        l.texto("GAME OVER", vec2(ANCHO / 2.0, 170.0), 64.0, WHITE);
-        l.texto(
-            &format!("{} points", partida.juego.puntos()),
-            vec2(ANCHO / 2.0, 240.0),
-            36.0,
-            WHITE,
-        );
-        let record = if partida.nuevo_record {
-            "new record!".to_owned()
-        } else {
-            format!("best: {}", partida.record)
-        };
-        l.texto(&record, vec2(ANCHO / 2.0, 286.0), 24.0, GOLD);
-        l.texto(
-            "tap or press Space to play again · Esc or MENU to go back",
-            vec2(ANCHO / 2.0, 380.0),
-            18.0,
-            LIGHTGRAY,
-        );
+fn direction(
+    positive: KeyCode,
+    alt_positive: KeyCode,
+    negative: KeyCode,
+    alt_negative: KeyCode,
+) -> i32 {
+    i32::from(is_key_pressed(positive) || is_key_pressed(alt_positive))
+        - i32::from(is_key_pressed(negative) || is_key_pressed(alt_negative))
+}
+
+impl Partida {
+    fn update(
+        &mut self,
+        mut e: Entrada,
+        pending: &mut Entrada,
+        clock: &mut PasoFijo,
+        sound: &mut Sonido,
+        prefs: &Preferencias,
+    ) {
+        e.a_pulsado |= pending.a_pulsado;
+        e.b_pulsado |= pending.b_pulsado;
+        if pending.toque && e.puntero.is_none() {
+            e.puntero = pending.puntero;
+        }
+        e.toque |= pending.toque;
+        let steps = clock.pasos();
+        *pending = if steps == 0 { e } else { Entrada::default() };
+        for _ in 0..steps {
+            self.juego.paso(&e);
+            (e.a_pulsado, e.b_pulsado, e.toque) = (false, false, false);
+            if self.juego.terminado() {
+                break;
+            }
+        }
+        sound.tocar_pedidos(steps > 0);
+        if self.juego.terminado() {
+            self.fin = Some(0.);
+            let score = self.juego.puntos();
+            if score > self.record {
+                prefs.guardar_entero(LISTA[self.indice].slug, score as i32);
+                self.nuevo_record = true;
+            }
+            sound.pause(true);
+            sound.efecto(if self.nuevo_record { "record" } else { "fin" });
+        }
     }
 }
 
 #[macroquad::main(window_conf)]
 async fn main() {
-    rand::srand((macroquad::miniquad::date::now() * 1000.0) as u64);
-    let pantalla = Pantalla::nueva(ANCHO, ALTO);
-    let fuente = load_ttf_font_from_bytes(include_bytes!(
-        "../../../crates/construct2/fuentes/LiberationSans-Bold.ttf"
-    ))
-    .expect("la fuente viene en el ejecutable");
-    let lienzos: Vec<Lienzo> = LISTA
-        .iter()
-        .map(|f| Lienzo::nuevo(f.atlas, fuente.clone()))
-        .collect();
-    let preferencias = Preferencias::de("coleccion");
-    let mut tactil = Tactil::nuevo(MENU);
-    let mut paso = PasoFijo::nuevo(DT as f64);
-    let mut elegido = 0;
-    let mut antes = Entrada::default();
-    // Lo pulsado en frames sin pasos de lógica, para el paso siguiente.
-    let mut pendiente = Entrada::default();
-    let mut partida = std::env::args()
+    rand::srand((macroquad::miniquad::date::now() * 1000.) as u64);
+    let screen = Pantalla::nueva(ANCHO, ALTO);
+    let gallery = ui::Gallery::load();
+    let prefs = Preferencias::de("coleccion");
+    let mut sound = Sonido::nuevo(&prefs).await;
+    let mut touch = Tactil::nuevo(MENU);
+    let mut clock = PasoFijo::nuevo(DT as f64);
+    let mut previous = Entrada::default();
+    let mut pending = Entrada::default();
+    let mut current = std::env::args()
         .nth(1)
         .and_then(|slug| LISTA.iter().position(|f| f.slug == slug))
-        .map(|i| Partida::nueva(i, &preferencias));
-    // De qué juego son los controles en pantalla (None: los del menú).
-    let mut controles_de = None;
-    let mut sonido = Sonido::nuevo(&preferencias).await;
-
+        .map(|i| Partida::nueva(i, &prefs));
+    let mut selected = current.as_ref().map_or(0, |p| p.indice);
+    let mut best = prefs.leer_entero(LISTA[selected].slug, 0).max(0) as u32;
+    let mut overlay = Overlay::None;
+    let mut focus = 0;
+    let mut music_for = None;
+    let mut controls_for = None;
+    let mut slide: f32 = 0.;
+    let mut swipe: Option<Vec2> = None;
+    let mut drag = None;
+    let mut wait_release = false;
+    let mut was_vertical = None;
     loop {
-        let jugando = partida.as_ref().map(|p| p.indice);
-        if jugando != controles_de {
-            let activo = tactil.activo;
-            tactil = Tactil::nuevo(jugando.map_or(MENU, |i| LISTA[i].tactil));
-            tactil.activo = activo;
-            controles_de = jugando;
-            sonido.cambiar(jugando.map(|i| LISTA[i].slug)).await;
+        let game = current.as_ref().map(|p| p.indice);
+        let playing = overlay == Overlay::None && current.as_ref().is_some_and(|p| p.fin.is_none());
+        let controls = game.filter(|_| playing);
+        if controls_for != controls {
+            let active = touch.activo;
+            touch = Tactil::nuevo(controls.map_or(MENU, |i| LISTA[i].tactil));
+            touch.activo = active;
+            controls_for = controls;
+            pending = Entrada::default();
+            clock = PasoFijo::nuevo(DT as f64);
         }
+        if music_for != game {
+            sound.cambiar(game.map(|i| LISTA[i].slug)).await;
+            music_for = game;
+        }
+        let buttons = touch.actualizar(&screen);
+        let vertical = touch.activo && screen_height() > screen_width() && screen_width() > 0.;
+        let portrait = vertical.then(|| ui::portrait::Layout::new(screen_width(), screen_height()));
+        if was_vertical
+            .replace(vertical)
+            .is_some_and(|v| v != vertical)
+        {
+            swipe = None;
+            drag = None;
+            pending = Entrada::default();
+            wait_release = true;
+        }
+        let (buttons, pointer) = if let Some(layout) = portrait {
+            layout.input(
+                game,
+                overlay != Overlay::None || current.as_ref().is_some_and(|p| p.fin.is_some()),
+            )
+        } else {
+            (buttons, puntero(&screen, &touch))
+        };
+        let mut e = leer_entrada(&buttons, pointer, &previous);
+        let hover = (!touch.activo).then(|| screen.a_virtual(mouse_position().into(), false));
+        let moved = mouse_delta_position().length_squared() > 0. && !touch.activo;
+        let released = previous.puntero.filter(|_| e.puntero.is_none());
+        previous = e;
+        if wait_release {
+            wait_release = e.puntero.is_some() || e.a || e.b;
+            e.puntero = None;
+            e.toque = false;
+            e.a = false;
+            e.b = false;
+            e.a_pulsado = false;
+            e.b_pulsado = false;
+        }
+        let click = e.puntero.filter(|_| e.toque);
+        let hit = |r: Rect| click.is_some_and(|p| r.contains(p));
+        let confirm = is_key_pressed(KeyCode::Enter) || e.a_pulsado || e.b_pulsado;
+        let esc = is_key_pressed(KeyCode::Escape);
+        let dx = direction(KeyCode::Right, KeyCode::D, KeyCode::Left, KeyCode::A);
+        let dy = direction(KeyCode::Down, KeyCode::S, KeyCode::Up, KeyCode::W);
         if is_key_pressed(KeyCode::M) {
-            sonido.alternar(&preferencias);
+            sound.alternar(&prefs);
         }
-        let pulsados = tactil.actualizar(&pantalla);
-        let mut e = leer_entrada(&pulsados, puntero(&pantalla, &tactil), &antes);
-        antes = e;
-        let enter = is_key_pressed(KeyCode::Enter);
-
-        match &mut partida {
-            None => {
-                let tecla = |ks: [KeyCode; 2]| ks.iter().any(|k| is_key_pressed(*k));
-                let columnas = COLUMNAS as isize;
-                let d = [
-                    (tecla([KeyCode::Right, KeyCode::D]), 1),
-                    (tecla([KeyCode::Left, KeyCode::A]), -1),
-                    (tecla([KeyCode::Down, KeyCode::S]), columnas),
-                    (tecla([KeyCode::Up, KeyCode::W]), -columnas),
-                ]
-                .iter()
-                .filter(|(si, _)| *si)
-                .map(|(_, d)| d)
-                .sum::<isize>();
-                elegido = (elegido as isize + d).rem_euclid(LISTA.len() as isize) as usize;
-                if d != 0 {
-                    sonido.efecto("elegir");
-                }
-                let tocada = e
-                    .puntero
-                    .filter(|_| e.toque)
-                    .and_then(|p| (0..LISTA.len()).find(|&i| tarjeta(i).contains(p)));
-                if let Some(i) = tocada {
-                    elegido = i;
-                }
-                if tocada.is_some() || enter || e.a_pulsado || e.b_pulsado {
-                    sonido.efecto("elegir");
-                    partida = Some(Partida::nueva(elegido, &preferencias));
-                    // Que el toque que eligió el juego no cuente como el primero de la partida.
-                    pendiente = Entrada::default();
-                    paso = PasoFijo::nuevo(DT as f64);
-                }
-                pantalla.vista(Vec2::ZERO);
-                dibujar_menu(&lienzos, &preferencias, elegido, sonido.activo());
+        let mut leave = false;
+        if overlay == Overlay::Audio {
+            focus = cycle(focus, dy, 4);
+            if e.puntero.is_none() {
+                drag = None;
             }
-            Some(p) => {
-                let ficha = &LISTA[p.indice];
-                if is_key_pressed(KeyCode::Escape) || pulsados.start {
-                    elegido = p.indice;
-                    partida = None;
-                    next_frame().await;
-                    continue;
+            for i in 0..2 {
+                if hit(ui::slider(i)) {
+                    drag = Some(i);
+                    focus = i;
                 }
-                let dt = get_frame_time();
-                p.jugado += dt;
-                if let Some(fin) = &mut p.fin {
-                    *fin += dt;
-                    if *fin > ESPERA_FIN && (e.accion() || enter) {
-                        *p = Partida::nueva(p.indice, &preferencias);
-                        p.jugado = AYUDA;
+                if let Some(p) = e.puntero.filter(|_| drag == Some(i)) {
+                    sound.adjust(i, ui::tick(p.x), &prefs);
+                    if i == 1 && e.toque {
+                        sound.efecto("elegir");
                     }
+                } else if focus == i && dx != 0 {
+                    sound.adjust(i, sound.level(i) + dx * 5, &prefs);
+                    if i == 1 {
+                        sound.efecto("elegir");
+                    }
+                }
+            }
+            if hit(ui::slider(2)) || (focus == 2 && confirm) {
+                focus = 2;
+                sound.alternar(&prefs);
+                sound.efecto("elegir");
+            }
+            if esc || hit(ui::BACK) || (focus == 3 && confirm) {
+                overlay = if current.is_some() {
+                    Overlay::Pause
                 } else {
-                    e.a_pulsado |= pendiente.a_pulsado;
-                    e.b_pulsado |= pendiente.b_pulsado;
-                    e.toque |= pendiente.toque;
-                    let pasos = paso.pasos();
-                    pendiente = if pasos == 0 { e } else { Entrada::default() };
-                    for _ in 0..pasos {
-                        p.juego.paso(&e);
-                        (e.a_pulsado, e.b_pulsado, e.toque) = (false, false, false);
-                        if p.juego.terminado() {
-                            break;
-                        }
+                    Overlay::None
+                };
+                focus = 0;
+                drag = None;
+                sound.efecto("volver");
+            }
+        } else if let Some(p) = &mut current {
+            if overlay == Overlay::Pause || p.fin.is_some() {
+                let ended = p.fin.is_some();
+                let count = if ended { 2 } else { 3 };
+                let old = focus;
+                focus = cycle(focus, dy, count);
+                let mut activate = confirm;
+                for i in 0..count {
+                    let rect = ui::option(i + usize::from(ended));
+                    if moved && hover.is_some_and(|pos| rect.contains(pos)) {
+                        focus = i;
                     }
-                    sonido.tocar_pedidos(pasos > 0);
-                    if p.juego.terminado() {
-                        p.fin = Some(0.0);
-                        let puntos = p.juego.puntos();
-                        if puntos > p.record {
-                            preferencias.guardar_entero(ficha.slug, puntos as i32);
-                            p.nuevo_record = true;
-                        }
-                        sonido.callar_continuos();
-                        sonido.efecto(if p.nuevo_record { "record" } else { "fin" });
+                    if hit(rect) {
+                        focus = i;
+                        activate = true;
                     }
                 }
-                pantalla.vista(Vec2::ZERO);
-                dibujar_partida(p, ficha, &lienzos[p.indice]);
+                if old != focus {
+                    sound.efecto("elegir");
+                }
+                if let Some(t) = &mut p.fin {
+                    *t += get_frame_time();
+                    if esc {
+                        leave = true;
+                    } else if *t >= ESPERA_FIN && activate {
+                        if focus == 1 {
+                            leave = true;
+                        } else {
+                            *p = Partida::nueva(selected, &prefs);
+                            sound.pause(false);
+                            sound.efecto("confirmar");
+                            wait_release = true;
+                        }
+                    }
+                } else if esc || (activate && focus == 0) {
+                    sound.pause(false);
+                    sound.efecto("reanudar");
+                    overlay = Overlay::None;
+                    focus = 0;
+                    wait_release = true;
+                } else if activate && focus == 1 {
+                    overlay = Overlay::Audio;
+                    focus = 0;
+                    sound.efecto("confirmar");
+                } else if activate {
+                    leave = true;
+                }
+            } else if esc
+                || (portrait.is_none() && hit(ui::PAUSE))
+                || buttons.start
+                || is_key_pressed(KeyCode::P)
+            {
+                wait_release = true;
+                overlay = Overlay::Pause;
+                focus = 0;
+                sound.pause(true);
+                sound.efecto("pausa");
+            } else {
+                if portrait.is_none() && touch.activo && ui::portrait::direct(&LISTA[p.indice]) {
+                    e.puntero = e
+                        .puntero
+                        .and_then(|pos| ui::portrait::board_point(ui::portrait::UPRIGHT, pos));
+                }
+                p.update(e, &mut pending, &mut clock, &mut sound, &prefs);
+                if p.fin.is_some() {
+                    focus = 0;
+                }
+            }
+        } else {
+            let old = selected;
+            let mut delta = dx + dy;
+            if hit(ui::PREV) {
+                delta = -1;
+            }
+            if hit(ui::NEXT) {
+                delta = 1;
+            }
+            if let Some(start) = click.filter(|p| Rect::new(214., 76., 530., 265.).contains(*p)) {
+                swipe = Some(start);
+            }
+            if let Some(end) = released
+                && let Some(start) = swipe.take()
+            {
+                let travel = end - start;
+                if travel.x.abs() > 48. && travel.x.abs() > travel.y.abs() {
+                    delta = if travel.x < 0. { 1 } else { -1 };
+                }
+            }
+            selected = cycle(selected, delta, LISTA.len());
+            for i in 0..LISTA.len() {
+                if hit(ui::tile(i)) {
+                    selected = i;
+                }
+            }
+            if selected != old {
+                best = prefs.leer_entero(LISTA[selected].slug, 0).max(0) as u32;
+                slide = if delta < 0 || (delta == 0 && selected < old) {
+                    -1.
+                } else {
+                    1.
+                };
+                sound.efecto("elegir");
+            }
+            if hit(ui::MUTE) {
+                sound.alternar(&prefs);
+            } else if hit(ui::SETTINGS) || is_key_pressed(KeyCode::Tab) {
+                overlay = Overlay::Audio;
+                focus = 0;
+                swipe = None;
+                sound.efecto("confirmar");
+            } else if confirm || hit(ui::PLAY) {
+                sound.efecto("confirmar");
+                current = Some(Partida::nueva(selected, &prefs));
+                wait_release = true;
+                swipe = None;
             }
         }
-        museo::presentar(&pantalla, &tactil, &pulsados);
-        next_frame().await
+        if leave {
+            selected = game.unwrap();
+            best = prefs.leer_entero(LISTA[selected].slug, 0).max(0) as u32;
+            current = None;
+            overlay = Overlay::None;
+            focus = 0;
+            wait_release = true;
+            sound.efecto("volver");
+        }
+        let l = &gallery.canvases[selected];
+        let f = &LISTA[selected];
+        screen.vista(Vec2::ZERO);
+        clear_background(BLACK);
+        if let Some(p) = &current {
+            if touch.activo && ui::portrait::direct(f) {
+                if portrait.is_none() {
+                    ui::portrait::winter_scene(&gallery, p, ui::portrait::UPRIGHT);
+                }
+            } else {
+                p.juego.dibujar(l);
+            }
+            if let Some(layout) = portrait {
+                layout.game(&gallery, &screen, p, &buttons);
+            }
+            if p.fin.is_some() {
+                ui::dim(portrait);
+                ui::results(l, f, p, focus);
+            } else if overlay == Overlay::Pause {
+                ui::dim(portrait);
+                ui::pause_menu(l, f, focus, touch.activo);
+            } else if portrait.is_none() && overlay == Overlay::None {
+                ui::hud(l, f, p.juego.puntos());
+            }
+        } else {
+            if let Some(layout) = portrait {
+                layout.menu(&gallery, selected, best, slide, sound.activo());
+            } else {
+                gallery.menu(selected, best, touch.activo, slide, hover, sound.activo());
+            }
+            slide = slide.signum() * (slide.abs() - get_frame_time() / 0.18).max(0.);
+        }
+        if overlay == Overlay::Audio {
+            ui::dim(portrait);
+            ui::audio(l, &sound, focus);
+        }
+        if portrait.is_some() {
+            set_default_camera();
+        } else if playing
+            && overlay == Overlay::None
+            && current.as_ref().is_some_and(|p| p.fin.is_none())
+        {
+            museo::presentar(&screen, &touch, &buttons);
+        } else {
+            screen.presentar(false);
+        }
+        next_frame().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn gallery_matches_games_and_wraps() {
+        let count = LISTA.len();
+        assert_eq!(cycle(0, -1, count), count - 1);
+        assert_eq!(cycle(count - 1, 1, count), 0);
+        let mut slots = std::collections::HashSet::new();
+        for (i, f) in LISTA.iter().enumerate() {
+            let (sheet, cell) = f.artwork;
+            assert!(sheet < 3 && cell < 4 && (sheet, cell) != (2, 3));
+            assert!(slots.insert(f.artwork));
+            let r = ui::tile(i);
+            assert!(r.right() <= ANCHO && r.bottom() <= ALTO);
+            assert!(!r.overlaps(&ui::PLAY));
+            if i > 0 {
+                assert!(!r.overlaps(&ui::tile(i - 1)));
+            }
+        }
+    }
+    #[test]
+    fn volume_control_covers_full_range() {
+        assert_eq!(ui::tick(301.), 0);
+        assert_eq!(ui::tick(480.), 50);
+        assert_eq!(ui::tick(660.), 100);
     }
 }

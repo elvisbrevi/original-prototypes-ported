@@ -10,27 +10,31 @@ web version will get one (phase 4 of the plan). Progress is tracked in [PLAN.md]
 builds everything natively and for wasm ([GitHub Actions](.github/workflows/build.yml)):
 ![build](https://github.com/elvisbrevi/original-prototypes-ported/actions/workflows/build.yml/badge.svg)
 
-## Museo Infinito: all of them in one endless game
+## Infinite Museum
 
-[games/coleccion](games/coleccion) gathers every port into a single game with a menu. Each prototype
-becomes an **endless** game that stays true to the original: the games with designed levels start with
-their **original levels** (extracted from the original data by `tools/niveles/<slug>.py` into
-`games/coleccion/niveles/`) and then keep going with **generated levels** built from pieces of those
-levels, each one checked to be solvable; the arcade games keep their original rules and just keep
-getting harder. You have 3 lives and the menu keeps your record. Art is minimalist and remastered: one 4x4 atlas of 128 px sprites per game,
-redrawn from the original sprites with the OpenAI Images API by [tools/arte.py](tools/arte.py)
-(one call per game, about US$0.03; backgrounds are drawn with shapes, not assets). Music and sound
-effects were generated with ElevenLabs from the prompts in
-[games/coleccion/sonido.json](games/coleccion/sonido.json) and converted to mono Ogg by
-[tools/sonido.sh](tools/sonido.sh): a looping theme per game plus its effects.
+[The collection](games/coleccion) brings eleven games together in an illustrated gallery.
+Select a portrait or swipe the exhibit, then press **Play**. Each game keeps its own best
+score. Games with handmade levels begin with the original layouts, then build more levels
+from those pieces. The arcade games get harder as you play.
+
+Use the arrow keys or WASD to move, Z for A and X or Space for B. Press Esc or P to pause,
+then choose **Resume**, **Audio settings** or **Back to museum**. M toggles sound.
+Music and sound effects have separate volume settings that persist between visits.
+
+On mobile web, turn the phone upright for a vertical gallery and controls below the playfield.
+You can rotate mid-game. The Meaning of Christmas has a full-height portrait board on mobile.
+Tap three gifts inside the fiery row to send them down in flames. Each burning gift scores
+25 points when it reaches the pile. A falling two-note cue means an unlit gift raised
+the pile. Each match gradually increases the falling speed. In Go Ball, drag the blocks directly on the playfield.
+The collection uses [illustrated backgrounds and covers](games/coleccion/assets/gallery)
+and [ElevenLabs audio](games/coleccion/sonido.json) with one looping track for the gallery,
+eleven game tracks and 49 effects. The assets ship with the game and play offline.
 
 ```sh
-cargo run --release -p coleccion [slug]   # PC (with a slug it starts in that game)
-tools/build_web.sh coleccion              # web, in dist/coleccion
-python3 -I tools/arte.py generar [slug]   # new art (needs OPENAI_API_KEY; cached in target/arte)
+cargo run --release -p coleccion                        # Open the gallery
+cargo run --release -p coleccion -- super-happy-jump    # Start one game
+tools/build_web.sh coleccion                            # Build into dist/coleccion
 ```
-
-Controls: arrows/WASD, Z (A) and X/Space (B), mouse or touch; Esc or MENÚ returns to the menu, M mutes.
 
 ## Showroom
 

@@ -5,14 +5,14 @@
 use std::collections::HashMap;
 
 use macroquad::audio::{
-    PlaySoundParams, Sound, load_sound_from_bytes, play_sound, play_sound_once, stop_sound,
+    PlaySoundParams, Sound, load_sound_from_bytes, play_sound, set_sound_volume, stop_sound,
 };
 use museo::Preferencias;
 
 use crate::comun;
 
 /// La música va más baja que los efectos.
-const VOLUMEN_MUSICA: f32 = 0.45;
+const CHANNELS: [&str; 2] = ["music_volume", "effects_volume"];
 
 macro_rules! ogg {
     ($juego:literal, $nombre:literal) => {
@@ -27,10 +27,15 @@ macro_rules! ogg {
 /// (juego, nombre, archivo): "menu" es el del menú; "musica" es la de cada juego.
 static ARCHIVOS: &[(&str, &str, &[u8])] = &[
     ogg!("menu", "musica"),
+    ogg!("menu", "confirmar"),
+    ogg!("menu", "volver"),
+    ogg!("menu", "pausa"),
+    ogg!("menu", "reanudar"),
     ogg!("menu", "elegir"),
     ogg!("menu", "fin"),
     ogg!("menu", "record"),
     ogg!("super-happy-jump", "musica"),
+    ogg!("super-happy-jump", "doble_salto"),
     ogg!("super-happy-jump", "salto"),
     ogg!("super-happy-jump", "moneda"),
     ogg!("super-happy-jump", "choque"),
@@ -39,6 +44,7 @@ static ARCHIVOS: &[(&str, &str, &[u8])] = &[
     ogg!("que-no-caiga", "caida"),
     ogg!("que-no-caiga", "explosion"),
     ogg!("retro-penal", "musica"),
+    ogg!("retro-penal", "poste"),
     ogg!("retro-penal", "tiro"),
     ogg!("retro-penal", "gol"),
     ogg!("retro-penal", "atajada"),
@@ -71,6 +77,7 @@ static ARCHIVOS: &[(&str, &str, &[u8])] = &[
     ogg!("the-meaning-of-christmas", "regalo"),
     ogg!("the-meaning-of-christmas", "fuego"),
     ogg!("the-meaning-of-christmas", "dinero"),
+    ogg!("the-meaning-of-christmas", "pile"),
     ogg!("one-button-prototype", "musica"),
     ogg!("one-button-prototype", "salto"),
     ogg!("one-button-prototype", "estrella"),
@@ -97,6 +104,8 @@ async fn cargar(juego: &str) -> HashMap<&'static str, Sound> {
 pub struct Sonido {
     /// Se apaga y se prende con la tecla M; se recuerda entre partidas.
     activo: bool,
+    levels: [i32; 2],
+    paused: bool,
     menu: HashMap<&'static str, Sound>,
     /// Los del juego que se está jugando (vacío en el menú).
     juego: HashMap<&'static str, Sound>,
@@ -107,6 +116,11 @@ pub struct Sonido {
 impl Sonido {
     pub async fn nuevo(preferencias: &Preferencias) -> Self {
         let sonido = Self {
+            levels: [
+                preferencias.leer_entero(CHANNELS[0], 45).clamp(0, 100),
+                preferencias.leer_entero(CHANNELS[1], 85).clamp(0, 100),
+            ],
+            paused: false,
             activo: preferencias.leer_entero("sonido", 1) != 0,
             menu: cargar("menu").await,
             juego: HashMap::new(),
@@ -129,7 +143,7 @@ impl Sonido {
         if let Some(musica) = self.musica().filter(|_| self.activo) {
             let params = PlaySoundParams {
                 looped: true,
-                volume: VOLUMEN_MUSICA,
+                volume: self.music_gain(),
             };
             play_sound(musica, params);
         }
@@ -146,6 +160,7 @@ impl Sonido {
     /// del nuevo.
     pub async fn cambiar(&mut self, juego: Option<&str>) {
         self.callar();
+        self.paused = false;
         self.juego = match juego {
             Some(slug) => cargar(slug).await,
             None => HashMap::new(),
@@ -154,12 +169,54 @@ impl Sonido {
         self.tocar_musica();
     }
 
+    fn music_gain(&self) -> f32 {
+        self.levels[0] as f32 * if self.paused { 0.003 } else { 0.01 }
+    }
+
+    fn effect_gain(&self) -> f32 {
+        self.levels[1] as f32 / 100.
+    }
+
+    fn update_music(&self) {
+        if let Some(song) = self.musica() {
+            set_sound_volume(song, self.music_gain());
+        }
+    }
+
+    pub fn pause(&mut self, paused: bool) {
+        self.paused = paused;
+        if paused {
+            self.callar_continuos();
+        }
+        self.update_music();
+    }
+
+    pub fn level(&self, channel: usize) -> i32 {
+        self.levels[channel]
+    }
+
+    pub fn adjust(&mut self, channel: usize, value: i32, prefs: &Preferencias) {
+        let value = value.clamp(0, 100);
+        if value != self.levels[channel] {
+            self.levels[channel] = value;
+            prefs.guardar_entero(CHANNELS[channel], value);
+            if channel == 0 {
+                self.update_music();
+            }
+        }
+    }
+
     pub fn activo(&self) -> bool {
         self.activo
     }
 
     pub fn alternar(&mut self, preferencias: &Preferencias) {
         self.callar();
+        if self.activo {
+            for sound in self.menu.values().chain(self.juego.values()) {
+                stop_sound(sound);
+            }
+        }
         self.activo = !self.activo;
         preferencias.guardar_entero("sonido", self.activo as i32);
         self.tocar_musica();
@@ -169,7 +226,13 @@ impl Sonido {
     pub fn efecto(&self, nombre: &str) {
         let sonido = self.juego.get(nombre).or_else(|| self.menu.get(nombre));
         if let Some(sonido) = sonido.filter(|_| self.activo) {
-            play_sound_once(sonido);
+            play_sound(
+                sonido,
+                PlaySoundParams {
+                    looped: false,
+                    volume: self.effect_gain(),
+                },
+            );
         }
     }
 
@@ -180,7 +243,7 @@ impl Sonido {
         for nombre in sueltos {
             self.efecto(nombre);
         }
-        if !hubo_pasos {
+        if !hubo_pasos || !self.activo {
             return;
         }
         for nombre in self.continuos.iter().filter(|n| !continuos.contains(n)) {
@@ -194,7 +257,7 @@ impl Sonido {
                     sonido,
                     PlaySoundParams {
                         looped: true,
-                        volume: 1.0,
+                        volume: self.effect_gain() * 0.65,
                     },
                 );
             }
@@ -208,5 +271,25 @@ impl Sonido {
                 stop_sound(sonido);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn each_exhibit_has_a_unique_soundtrack_and_valid_assets() {
+        let mut files = std::collections::HashSet::new();
+        for &(game, event, bytes) in ARCHIVOS {
+            assert!(files.insert((game, event)));
+            assert!(
+                bytes.starts_with(b"OggS") && bytes.len() > 3500,
+                "{game}/{event}"
+            );
+        }
+        for game in crate::juegos::LISTA.iter().map(|f| f.slug).chain(["menu"]) {
+            assert!(files.contains(&(game, "musica")));
+        }
+        assert_eq!(files.len(), 61);
     }
 }

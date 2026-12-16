@@ -30,6 +30,9 @@
         // crates/museo (tactil.rs) pregunta si el puntero principal es táctil (móvil o tablet)
         // y avisa de si muestra los controles táctiles (lo lee tools/humo-web).
         window.museo = { tactilVisible: null, beta: 0 };
+        // Keep existing high scores when the collection changes its display title.
+        const saveTitle = document.title === "Infinite Museum" ? "Museo Infinito" : document.title;
+        if (document.title === "Infinite Museum") document.documentElement.lang = "en";
         // Inclinación del dispositivo (DeviceOrientationEvent.beta), para los juegos que la usan.
         // En iOS hay que pedir permiso después de un toque.
         window.addEventListener("deviceorientation", function (e) {
@@ -63,7 +66,7 @@
                 // crates/museo (preferencias.rs): enteros guardados por juego en localStorage.
                 importObject.env.museo_pref_leer = function (clave, defecto) {
                     try {
-                        var v = window.localStorage.getItem("museo:" + document.title + ":" + clave);
+                        var v = window.localStorage.getItem("museo:" + saveTitle + ":" + clave);
                         return v === null ? defecto : (parseInt(v, 10) | 0);
                     } catch (e) {
                         return defecto;
@@ -71,7 +74,7 @@
                 };
                 importObject.env.museo_pref_guardar = function (clave, valor) {
                     try {
-                        window.localStorage.setItem("museo:" + document.title + ":" + clave, String(valor));
+                        window.localStorage.setItem("museo:" + saveTitle + ":" + clave, String(valor));
                     } catch (e) {}
                 };
             },

@@ -16,13 +16,17 @@ use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, son
 pub const FICHA: Ficha = Ficha {
     slug: "one-button-prototype",
     titulo: "One Button Prototype",
+    artwork: (2, 1),
+    unit: "levels",
+    hint: "Press Space to jump    Reach the star",
+    touch_hint: "Tap to jump    Reach the star",
     anio: 2015,
-    ayuda: "tap, click or Space: jump (the robot runs on its own and turns at walls)",
+    ayuda: "Jump with Space. The robot turns at walls.",
     color: Color::new(0.45, 0.33, 0.5, 1.0),
     tactil: ConfigTactil {
         cruceta: Cruceta::Ninguna,
         botones: &[],
-        start: Some("MENU"),
+        start: None,
         zonas: &[],
     },
     atlas: include_bytes!("../../assets/one-button-prototype.png"),
@@ -894,34 +898,12 @@ impl Minijuego for OneButton {
 
     fn dibujar(&self, l: &Lienzo) {
         let cam = self.camara;
-        let (arriba, abajo) = if self.nivel.noche {
-            (Color::from_hex(0x123a4f), Color::from_hex(0x2e7a5c))
-        } else {
-            (Color::from_hex(0x4a3b5e), Color::from_hex(0xb98a8a))
-        };
-        for i in 0..18 {
-            let c = Color::from_vec(arriba.to_vec().lerp(abajo.to_vec(), i as f32 / 17.0));
-            draw_rectangle(0.0, i as f32 * 30.0, ANCHO, 31.0, c);
-        }
-        if !self.nivel.noche {
-            let sol = vec2(700.0 - cam.x * 0.05, 150.0 - cam.y * 0.05);
-            draw_circle(sol.x, sol.y, 70.0, Color::new(1.0, 0.85, 0.6, 0.25));
-            draw_circle(sol.x, sol.y, 45.0, Color::new(1.0, 0.9, 0.7, 0.4));
-        }
-        // Colinas lejanas, con un poco de paralaje.
-        let colina = Color::new(0.0, 0.0, 0.0, 0.12);
-        for i in 0..8 {
-            let x = (i as f32 * 260.0 - cam.x * 0.3).rem_euclid(8.0 * 260.0) - 200.0;
-            draw_circle(
-                x,
-                560.0 - cam.y * 0.3,
-                180.0 + (i % 3) as f32 * 40.0,
-                colina,
-            );
+        l.landscape(cam.x);
+        if self.nivel.noche {
+            draw_rectangle(0., 0., ANCHO, ALTO, Color::new(0., 0.15, 0.32, 0.48));
         }
 
-        let tierra = Color::from_hex(0x6b4426);
-        let oscura = Color::from_hex(0x3b2414);
+        let oscura = Color::from_hex(0x321e36);
         let musgo = Color::from_hex(0x7da33c);
         let madera = Color::from_hex(0xb08850);
         let poste = Color::from_hex(0xc9a66b);
@@ -937,12 +919,12 @@ impl Minijuego for OneButton {
             }
             match s.tipo {
                 Tipo::Suelo => {
-                    draw_rectangle(r.x, r.y, r.w, ALTO - r.y, tierra);
+                    l.surface(Rect::new(r.x, r.y, r.w, ALTO - r.y), 2);
                     draw_rectangle(r.x, r.y, r.w, 8.0, oscura);
                     draw_rectangle(r.x, r.y, r.w, 3.0, musgo);
                 }
                 Tipo::Piso if r.h > 24.0 => {
-                    draw_rectangle(r.x, r.y, r.w, r.h, tierra);
+                    l.surface(r, 2);
                     draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0, oscura);
                 }
                 Tipo::Piso => {
@@ -1034,14 +1016,8 @@ impl Minijuego for OneButton {
             }
         }
 
-        // El número de nivel y las vidas.
-        let sombra = Color::new(0.0, 0.0, 0.0, 0.5);
-        let nombre = format!("level {}", self.numero);
-        l.texto(&nombre, vec2(92.0, 34.0), 28.0, sombra);
-        l.texto(&nombre, vec2(90.0, 32.0), 28.0, WHITE);
-        for i in 0..self.vidas {
-            l.sprite(CORRE_A, vec2(ANCHO - 40.0 - i as f32 * 34.0, 32.0), 40.0);
-        }
+        l.level(self.numero, self.vidas, CORRE_A);
+        let nombre = format!("Level {}", self.numero);
         if self.en_nivel < 1.5 && self.ganado.is_none() {
             let alfa = (1.5 - self.en_nivel).min(1.0);
             let origen = if self.numero <= 3 {

@@ -27,6 +27,13 @@ screen. Tap anywhere outside Pause to jump, kick or shoot. In Super Happy Jump, 
 marker at the right edge shows the height of the next gap. Games with a directional pad
 keep their controls below the playfield.
 
+Super Happy Jump and One Button Prototype move at a steady 200 world pixels per second.
+On a narrow phone, that gives you 2.4 seconds per screen width. In One Button Prototype,
+the camera holds steady during ordinary jumps and eases into turns at walls.
+
+Each game has its own [sprite sheet and selector portrait](games/coleccion/arte/README.md).
+The gallery, mobile game header and results screen use the same portrait for each game.
+
 The Meaning of Christmas also uses a full-height board. Tap three gifts inside the fiery
 row to send them down in flames. Each burning gift scores
 25 points when it reaches the pile. A falling two-note cue means an unlit gift raised

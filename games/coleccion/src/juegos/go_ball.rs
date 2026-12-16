@@ -10,7 +10,7 @@
 use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "go-ball",
@@ -35,7 +35,7 @@ pub const FICHA: Ficha = Ficha {
     nuevo: || Box::new(GoBall::nuevo()),
 };
 
-// Celdas del atlas (arte/go-ball.json).
+// Sprite slots in assets/go-ball.png.
 const BOLA: usize = 0;
 const DIAMANTE: usize = 1;
 const CAJA: usize = 2;
@@ -1251,34 +1251,17 @@ impl Minijuego for GoBall {
         for (tipo, a, tam) in &n.adornos {
             if *tipo == Deco::Arbol {
                 let pie = n.donde(a) - cam;
-                let tronco = Color::from_hex(0xa08060);
-                draw_rectangle(
-                    pie.x - tam * 0.03,
-                    pie.y - tam * 0.6,
-                    tam * 0.06,
-                    tam * 0.6,
-                    tronco,
+                l.tile(
+                    Rect::new(pie.x - tam * 0.03, pie.y - tam * 0.6, tam * 0.06, tam * 0.6),
+                    Tile::Timber,
                 );
-                for (dx, dy, r) in [(-0.14, 0.62, 0.17), (0.13, 0.66, 0.16), (0.0, 0.8, 0.2)] {
-                    draw_circle(
-                        pie.x + dx * tam,
-                        pie.y - dy * tam,
-                        r * tam,
-                        Color::new(0.74, 0.88, 0.45, 0.95),
-                    );
-                }
+                l.sprite(8, pie - vec2(0., tam * 0.72), tam * 0.69);
             }
         }
         // Las sierras van detrás de las cajas: asoman bajo las prensas y sobre el suelo.
         for s in &n.sierras {
             let c = n.donde(s) - cam;
-            let giro = self.tiempo * 240.0;
-            let acero = Color::from_hex(0xc9ced6);
-            for k in 0..6 {
-                draw_poly(c.x, c.y, 3, SIERRA, giro + k as f32 * 20.0, acero);
-            }
-            draw_circle(c.x, c.y, SIERRA * 0.72, Color::from_hex(0xe4e8ee));
-            draw_circle(c.x, c.y, SIERRA * 0.18, Color::from_hex(0x6a6a6a));
+            l.sprite_ex(7, c, SIERRA * 2.06, self.tiempo * 4.19, false, WHITE);
         }
 
         let marcada = self
@@ -1308,27 +1291,14 @@ impl Minijuego for GoBall {
             }
         }
 
-        // El fuego era un sistema de partículas que teñía una llama blanca: tres capas que laten.
-        let capas = [
-            (1.0, Color::from_hex(0xff5a1f)),
-            (0.72, Color::from_hex(0xffa024)),
-            (0.45, Color::from_hex(0xffe36b)),
-        ];
         for (k, f) in n.fuegos.iter().enumerate() {
-            let pie = vec2(f.center().x - self.camara, f.bottom() + 6.0);
-            for (j, (escala, color)) in capas.iter().enumerate() {
-                let alto =
-                    escala * f.h * (1.15 + 0.08 * (self.tiempo * 11.0 + (k * 3 + j) as f32).sin());
-                let espejo = (self.tiempo * 8.0 + j as f32 + k as f32) as i32 % 2 == 0;
-                l.sprite_ex(
-                    FUEGO,
-                    pie - vec2(0.0, alto / 2.0),
-                    alto,
-                    0.0,
-                    espejo,
-                    *color,
-                );
-            }
+            let frame = [FUEGO, 9, 10, 11][(self.tiempo * 12. + k as f32) as usize % 4];
+            let tall = f.h * 1.22;
+            l.sprite(
+                frame,
+                vec2(f.center().x - self.camara, f.bottom() - tall * 0.41),
+                tall,
+            );
         }
 
         if self.ganado.is_none() {
@@ -1345,7 +1315,12 @@ impl Minijuego for GoBall {
             );
         }
         if !self.estallo {
-            l.sprite_ex(BOLA, self.pos - cam, 2.0 * R + 2.0, self.giro, false, WHITE);
+            let ball = self.pos - cam;
+            l.sprite_ex(BOLA, ball, 2.0 * R + 2.0, self.giro, false, WHITE);
+            // A glint travels around the stitched rim as the ball rolls.
+            let glint = ball + Vec2::from_angle(self.giro - 1.9) * R * 0.76;
+            let sparkle = (self.giro - 0.5).cos().max(0.);
+            l.sprite(CHISPA, glint, R * 0.52 * sparkle);
         }
         for (p, _, t, c) in &self.chispas {
             l.sprite_ex(
@@ -1388,50 +1363,22 @@ impl Minijuego for GoBall {
     }
 }
 
-/// Una caja vista de frente, en tonos planos: tierra con pasto, piedra con hiedra o madera.
+/// Tiled blocks retain their original outlines and drag handles.
 fn dibujar_caja(l: &Lienzo, c: &Caja, x: f32, marcada: bool) {
     let Rect { y, w, h, .. } = c.r;
     let borde = match c.tipo {
         Tipo::Pasto => {
             l.surface(Rect::new(x, y, w, h), 1);
-            for k in 1..4 {
-                let gy = y + h * k as f32 / 4.0;
-                draw_line(
-                    x + w * 0.2,
-                    gy,
-                    x + w * 0.45,
-                    gy + 8.0,
-                    2.0,
-                    Color::from_hex(0xc49c64),
-                );
-            }
-            let pasto = (h * 0.22).min(22.0);
-            draw_rectangle(x, y, w, pasto, Color::from_hex(0x6cc644));
-            draw_rectangle(x, y + pasto, w, 5.0, Color::from_hex(0x4c9a30));
+            l.tile(Rect::new(x, y, w, h.min(20.)), Tile::Moss);
             Color::from_hex(0x8a6a40)
         }
         Tipo::Piedra => {
             l.surface(Rect::new(x, y, w, h), 0);
-            // Manchas de hiedra que no cambian con la caja.
-            for k in 0..4 {
-                let s = |f: f32| ((c.r.x + c.r.y) * 0.013 + k as f32 * f).sin() * 0.5 + 0.5;
-                draw_circle(
-                    x + s(1.7) * w,
-                    y + 24.0 + s(2.9) * (h - 40.0),
-                    12.0 + s(4.1) * 16.0,
-                    Color::new(0.36, 0.62, 0.28, 0.6),
-                );
-            }
-            draw_rectangle(x, y, w, 12.0, Color::from_hex(0x6cc644));
-            Color::from_hex(0x6f7a68)
+            l.tile(Rect::new(x, y, w, h.min(12.)), Tile::Moss);
+            Color::from_hex(0x51433f)
         }
         Tipo::Madera => {
-            draw_rectangle(x, y, w, h, Color::from_hex(0xc8a06a));
-            let tablas = (w / 27.0).round().max(2.0);
-            for k in 1..tablas as i32 {
-                let xk = x + k as f32 * w / tablas;
-                draw_line(xk, y, xk, y + h, 2.0, Color::from_hex(0x9c7440));
-            }
+            l.tile(Rect::new(x, y, w, h), Tile::Oak);
             Color::from_hex(0x7a5530)
         }
     };

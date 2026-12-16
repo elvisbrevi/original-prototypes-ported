@@ -186,7 +186,7 @@ impl Layout {
             );
             rounded(r, 12., entry.color);
             let pop = if i == index { slide.abs() * 6. } else { 0. };
-            g.canvases[i].sprite(0, r.center(), r.h.min(98.) - 6. + pop);
+            g.canvases[i].icon(r.center(), r.h.min(98.) - 3. + pop);
         }
     }
 
@@ -319,7 +319,7 @@ impl Layout {
         self.background(g);
         let board = self.board();
         disc(vec2(52., 56.), 33., f.color, false);
-        l.sprite(0, vec2(52., 56.), 60.);
+        l.icon(vec2(52., 56.), 60.);
         l.fit(f.titulo, vec2(CENTER, 56.), 33, 343., CREAM);
         disc(PAUSE_CENTER, 31., BLUE, pressed.start);
         for x in [478., 493.] {

@@ -138,9 +138,23 @@ pub struct Ficha {
     pub color: Color,
     /// Per-game controls. Pause is a separate shared hit target.
     pub tactil: ConfigTactil,
-    /// Los 4x4 sprites que genera tools/arte.py (games/coleccion/assets/<slug>.png).
+    /// Four columns of 128 px sprites, including the museum sticker in slot 15.
     pub atlas: &'static [u8],
     pub nuevo: fn() -> Box<dyn Minijuego>,
+}
+
+/// Cells in gallery/materials.jpg, in reading order.
+#[derive(Clone, Copy)]
+pub enum Tile {
+    Oak,
+    Steel,
+    Girder,
+    Moss,
+    Cactus,
+    Canyon,
+    Tissue,
+    Brick,
+    Timber,
 }
 
 /// Donde dibujan los minijuegos: el atlas de su juego y la fuente de la colección.
@@ -150,6 +164,7 @@ pub struct Lienzo {
     background: crate::ui::Panel,
     factory: crate::ui::Panel,
     terrain: Texture2D,
+    materials: Texture2D,
 }
 
 impl Lienzo {
@@ -162,6 +177,7 @@ impl Lienzo {
         background: crate::ui::Panel,
         factory: crate::ui::Panel,
         terrain: Texture2D,
+        materials: Texture2D,
     ) -> Self {
         let atlas = Texture2D::from_file_with_format(atlas, Some(ImageFormat::Png));
         atlas.set_filter(FilterMode::Linear);
@@ -171,6 +187,7 @@ impl Lienzo {
             background,
             factory,
             terrain,
+            materials,
         }
     }
 
@@ -180,9 +197,42 @@ impl Lienzo {
     }
 
     pub fn surface_in(&self, r: Rect, row: u8, view: Rect) {
-        let tile = vec2(480., 120.);
-        let tex = self.terrain.size();
-        let scale = vec2(tex.x - 8., tex.y / 4. - 8.) / tile;
+        let strip = self.terrain.height() / 4.;
+        let src = Rect::new(
+            4.,
+            row as f32 * strip + 4.,
+            self.terrain.width() - 8.,
+            strip - 8.,
+        );
+        Self::repeat(&self.terrain, src, vec2(480., 120.), r, view);
+    }
+
+    pub fn tile(&self, r: Rect, material: Tile) {
+        self.tile_in(r, material, WIDE);
+    }
+
+    pub fn tile_in(&self, r: Rect, material: Tile, view: Rect) {
+        let i = material as usize;
+        let cell = self.materials.size() / 3.;
+        let src = Rect::new(
+            (i % 3) as f32 * cell.x + 5.,
+            (i / 3) as f32 * cell.y + 5.,
+            cell.x - 10.,
+            cell.y - 10.,
+        );
+        let size = match material {
+            Tile::Cactus => vec2(r.w, 105.),
+            Tile::Oak | Tile::Girder => vec2(150., 94.),
+            Tile::Moss => vec2(86., 64.),
+            Tile::Timber => vec2(62., 124.),
+            Tile::Canyon => vec2(320., 185.),
+            _ => vec2(164., 164.),
+        };
+        Self::repeat(&self.materials, src, size, r, view);
+    }
+
+    fn repeat(image: &Texture2D, src: Rect, tile: Vec2, r: Rect, view: Rect) {
+        let scale = src.size() / tile;
         let start = r.point().max(view.point());
         let end = vec2(r.right().min(view.right()), r.bottom().min(view.bottom()));
         let mut y = start.y;
@@ -194,13 +244,13 @@ impl Lienzo {
                 let dx = (x - r.x).rem_euclid(tile.x);
                 let w = (tile.x - dx).max(0.01).min(end.x - x);
                 let source = Rect::new(
-                    4. + dx * scale.x,
-                    4. + row as f32 * tex.y / 4. + dy * scale.y,
+                    src.x + dx * scale.x,
+                    src.y + dy * scale.y,
                     w * scale.x,
                     h * scale.y,
                 );
                 draw_texture_ex(
-                    &self.terrain,
+                    image,
                     x,
                     y,
                     WHITE,
@@ -252,6 +302,16 @@ impl Lienzo {
         self.sprite_ex(i, centro, lado, 0.0, false, WHITE);
     }
 
+    /// Every game reserves cell 15 for its close-up museum sticker.
+    pub fn icon(&self, center: Vec2, size: f32) {
+        self.sprite(15, center, size);
+    }
+
+    /// Stretch a prop into its actual in-game bounds.
+    pub fn prop(&self, i: usize, r: Rect) {
+        self.draw_cell(i, r, 0., false, WHITE);
+    }
+
     /// Como [`Lienzo::sprite`], girado `giro` radianes, en espejo horizontal y teñido de `color`.
     pub fn sprite_ex(
         &self,
@@ -262,14 +322,24 @@ impl Lienzo {
         espejo: bool,
         color: Color,
     ) {
+        self.draw_cell(
+            i,
+            Rect::new(centro.x - lado * 0.5, centro.y - lado * 0.5, lado, lado),
+            giro,
+            espejo,
+            color,
+        );
+    }
+
+    fn draw_cell(&self, i: usize, r: Rect, giro: f32, espejo: bool, color: Color) {
         let c = Self::CELDA;
         draw_texture_ex(
             &self.atlas,
-            centro.x - lado / 2.0,
-            centro.y - lado / 2.0,
+            r.x,
+            r.y,
             color,
             DrawTextureParams {
-                dest_size: Some(vec2(lado, lado)),
+                dest_size: Some(r.size()),
                 source: Some(Rect::new((i % 4) as f32 * c, (i / 4) as f32 * c, c, c)),
                 rotation: giro,
                 flip_x: espejo,

@@ -452,6 +452,35 @@ async fn main() {
 mod tests {
     use super::*;
     #[test]
+    fn sprite_sheets_have_every_game_frame_and_selector_icon() {
+        for game in LISTA {
+            let last = match game.slug {
+                "que-no-caiga" => 8,
+                "da-car" | "iman" | "super-happy-jump" => 10,
+                "go-ball" | "retro-penal" | "the-meaning-of-christmas" => 11,
+                "neuro-battle" => 12,
+                "one-button-prototype" | "proyecto-nutria" => 14,
+                "the-electric-eel-attack" => 24,
+                slug => panic!("Missing sprite layout for {slug}"),
+            };
+            let sheet = Image::from_file_with_format(game.atlas, Some(ImageFormat::Png)).unwrap();
+            assert_eq!(sheet.width, 512, "{}", game.slug);
+            assert_eq!(sheet.height % 128, 0);
+            let pixels = sheet.get_image_data();
+            for slot in (0..=last).chain([15]) {
+                let start = (slot / 4 * 512 + slot % 4) * 128;
+                let visible = (0..128).any(|row| {
+                    let x = start + row * 512;
+                    pixels
+                        .get(x..x + 128)
+                        .is_some_and(|line| line.iter().any(|p| p[3] > 0))
+                });
+                assert!(visible, "{} missing sprite {slot}", game.slug);
+            }
+        }
+    }
+
+    #[test]
     fn gallery_matches_games_and_wraps() {
         let count = LISTA.len();
         assert_eq!(cycle(0, -1, count), count - 1);

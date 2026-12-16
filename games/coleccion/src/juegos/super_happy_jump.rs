@@ -1,13 +1,10 @@
-// Super Happy Jump (2014): el vaquero corre solo; se salta tocando y se vuelve a saltar en el aire.
-// Cada par de cactus deja un hueco con una moneda, que da un punto; tocar un cactus termina la
-// carrera. Ya era infinito y aquí juega igual (la misma física, un par cada 2,5 s, el mismo hueco a
-// las mismas alturas); lo nuevo es que el vaquero corre un poco más rápido con cada par y que su caja
-// es tan ancha como su dibujo (en el original medía 0,38 u, unos 22 px), para que se vea dónde choca.
+// The museum keeps the original jump height at a gentler pace.
+// The cowboy can jump once in the air, and earns a point for each coin.
 
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
 
-use crate::comun::{ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, WIDE, sonar};
+use crate::comun::{ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, WIDE, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "super-happy-jump",
@@ -29,9 +26,8 @@ pub const FICHA: Ficha = Ficha {
     nuevo: || Box::new(SuperHappyJump::nuevo()),
 };
 
-// Celdas del atlas (arte/super-happy-jump.json).
-const CORRE_A: usize = 0;
-const CORRE_B: usize = 1;
+// Sprite slots in assets/super-happy-jump.png.
+const RUN: [usize; 4] = [0, 9, 1, 10];
 const SALTA: usize = 2;
 const CAE: usize = 3;
 const MONEDA: usize = 4;
@@ -44,20 +40,22 @@ const SUELO: f32 = 470.0;
 const HEROE_X: f32 = 220.0;
 /// Medio ancho y medio alto de la caja del vaquero: lo que ocupa su dibujo de LADO_HEROE.
 const CAJA: Vec2 = vec2(25.0, 30.0);
-/// El vaquero ocupa 102×124 de su celda de 128: a este lado mide justo la caja.
+/// Keep the cowboy’s boots at ground level in each running pose.
 const LADO_HEROE: f32 = 62.0;
 /// Píxeles por unidad de Unity: la caja del vaquero mide 1,03 unidades en el original.
 const U: f32 = 58.0;
-/// Gravedad 9,81 × 1,5 (gravityScale) y el salto de jumpForce 400 en un paso de 0,02 s: 8 u/s.
-const GRAVEDAD: f32 = 9.81 * 1.5 * U;
-const SALTO: f32 = 8.0 * U;
-/// maxSpeed 8, y hasta 1,5 veces eso.
-const VELOCIDAD: f32 = 8.0 * U;
-const VELOCIDAD_MAX: f32 = 1.5 * VELOCIDAD;
-/// Un par cada 2,5 s (Spawn: spawnMin = spawnMax = 2,5).
-const CADA: f32 = 2.5;
-/// El hueco entre los dos cactus del prefab «muro»: 2 unidades.
-const HUECO: f32 = 2.0 * U;
+// Scale the whole arc together. Slowing only the obstacles would leave
+// the cowboy falling into the lower cactus while crossing a gap.
+const PACE: f32 = 0.72;
+const GRAVEDAD: f32 = 9.81 * 1.5 * U * PACE * PACE;
+const SALTO: f32 = 8.0 * U * PACE;
+// Keep a constant 2.4 seconds per portrait screen, even on long runs.
+const PHONE_WIDTH: f32 = 480.;
+const VELOCIDAD: f32 = PHONE_WIDTH / 2.4;
+// Allow the same number of jumps between pairs.
+const CADA: f32 = 2.5 / PACE;
+// A slower crossing needs a little more room above and below the arc.
+const HUECO: f32 = 136.;
 /// Altura del centro del hueco sobre el suelo: yMin y yMax de Spawn más 4, desde el suelo (-1,85).
 const ALTURA_HUECO: [f32; 2] = [2.45 * U, 4.85 * U];
 const ANCHO_CACTUS: f32 = 56.0;
@@ -77,7 +75,6 @@ pub struct SuperHappyJump {
     vy: f32,
     en_suelo: bool,
     doble_salto: bool,
-    velocidad: f32,
     pares: Vec<Par>,
     proximo: f32,
     puntos: u32,
@@ -95,7 +92,6 @@ impl SuperHappyJump {
             vy: 0.0,
             en_suelo: true,
             doble_salto: true,
-            velocidad: VELOCIDAD,
             pares: Vec::new(),
             // 1,5 s más de carrera antes del primer par.
             proximo: ANCHO + 1.5 * VELOCIDAD,
@@ -120,7 +116,7 @@ impl SuperHappyJump {
 
 impl Minijuego for SuperHappyJump {
     fn paso(&mut self, e: &Entrada) {
-        self.tiempo += DT;
+        self.tiempo += DT * PACE;
         self.polvo.retain_mut(|(_, t)| {
             *t += DT;
             *t < 0.4
@@ -155,9 +151,8 @@ impl Minijuego for SuperHappyJump {
             self.y = CAJA.y;
             self.vy = self.vy.max(0.0);
         }
-        self.x += self.velocidad * DT;
+        self.x += VELOCIDAD * DT;
 
-        // Un par cada 2,5 s como en el original, cada vez un poco más rápido.
         if self.x + ANCHO + 100.0 > self.proximo {
             self.pares.push(Par {
                 x: self.proximo,
@@ -165,8 +160,7 @@ impl Minijuego for SuperHappyJump {
                 alto: HUECO,
                 moneda: true,
             });
-            self.velocidad = (self.velocidad * 1.01).min(VELOCIDAD_MAX);
-            self.proximo += self.velocidad * CADA;
+            self.proximo += VELOCIDAD * CADA;
         }
         self.pares.retain(|p| p.x - self.x > -ANCHO_CACTUS);
 
@@ -192,13 +186,13 @@ impl Minijuego for SuperHappyJump {
         }
         if choca {
             self.muerto = Some(0.0);
-            self.vy = -600.0;
+            self.vy = -600.0 * PACE;
             sonar("choque");
         }
     }
 
     fn portrait_view(&self, aspect: f32) -> Option<(usize, Rect)> {
-        let w = (680. * aspect).max(460.);
+        let w = (680. * aspect).max(PHONE_WIDTH);
         let h = w / aspect;
         let view = Rect::new(HEROE_X - 0.17 * w, SUELO - 0.82 * h, w, h);
         Some((0, view))
@@ -233,7 +227,12 @@ impl Minijuego for SuperHappyJump {
             3,
             view,
         );
-        draw_rectangle(0.0, SUELO, ANCHO, 8.0, Color::from_hex(0xc9a43c));
+        l.tile_in(
+            Rect::new(-self.x, SUELO, ANCHO + self.x, 14.),
+            Tile::Canyon,
+            view,
+        );
+        draw_rectangle(0., SUELO, ANCHO, 3., Color::from_hex(0xffc76c));
         for k in 0..6 {
             let n = (self.x / 230.0) as i32 + k;
             l.sprite(
@@ -265,11 +264,13 @@ impl Minijuego for SuperHappyJump {
                     c.h += c.y - view.y;
                     c.y = view.y;
                 }
-                let punta = if i == 0 { c.bottom() - 6.0 } else { c.y };
-                draw_rectangle(c.x, c.y, c.w, c.h, Color::from_hex(0x2f7d32));
-                draw_rectangle(c.x + 10.0, c.y, 8.0, c.h, Color::from_hex(0x4caf50));
-                draw_rectangle(c.x + 34.0, c.y, 5.0, c.h, Color::from_hex(0x1f5e22));
-                draw_rectangle(c.x, punta, c.w, 6.0, Color::from_hex(0x1f5e22));
+                let tip = if i == 0 { c.bottom() - 9. } else { c.y };
+                l.tile_in(c, Tile::Cactus, view);
+                let edge = Color::from_hex(0x164830);
+                draw_rectangle_lines(c.x, c.y, c.w, c.h, 3., edge);
+                draw_rectangle(c.x, tip, c.w, 9., edge);
+                draw_rectangle(c.x + 2., tip + 2., c.w - 4., 5., Color::from_hex(0x9bcc4a));
+                draw_rectangle(c.x + 5., tip + 2., c.w * 0.3, 2., Color::from_hex(0xfef292));
             }
             if par.moneda {
                 let salto = (self.tiempo * 5.0 + par.x).sin() * 4.0;
@@ -281,7 +282,7 @@ impl Minijuego for SuperHappyJump {
             let c = Color::new(1.0, 1.0, 1.0, 1.0 - t / 0.4);
             l.sprite_ex(
                 POLVO,
-                *p - vec2(self.velocidad * t, 0.0),
+                *p - vec2(VELOCIDAD * t, 0.0),
                 30.0 + t * 60.0,
                 0.0,
                 false,
@@ -293,12 +294,8 @@ impl Minijuego for SuperHappyJump {
             Some(t) => l.sprite_ex(CAE, centro, LADO_HEROE, t * 8.0, false, WHITE),
             None if !self.en_suelo => l.sprite(SALTA, centro, LADO_HEROE),
             None => {
-                let paso = (self.tiempo * 8.0) as i32 % 2;
-                l.sprite(
-                    if paso == 0 { CORRE_A } else { CORRE_B },
-                    centro,
-                    LADO_HEROE,
-                );
+                let paso = (self.x / 24.) as usize % RUN.len();
+                l.sprite(RUN[paso], centro, LADO_HEROE);
             }
         }
     }
@@ -317,7 +314,42 @@ mod pruebas {
     use super::*;
 
     #[test]
-    fn los_huecos_son_los_del_original_y_se_alcanzan() {
+    fn the_opening_run_leaves_time_to_react() {
+        let mut game = SuperHappyJump::nuevo();
+        for _ in 0..60 {
+            game.paso(&Entrada::default());
+        }
+        assert!((game.x - 200.).abs() < 1.);
+        let (_, view) = game.portrait_view(0.45).unwrap();
+        let approach = view.right() - HEROE_X - CAJA.x;
+        assert!(approach / VELOCIDAD > 1.8);
+        assert!(view.w / VELOCIDAD >= 2.4);
+    }
+
+    #[test]
+    fn single_and_double_jumps_clear_the_extreme_gaps() {
+        for (height, extra) in [(ALTURA_HUECO[0], 0), (ALTURA_HUECO[1], 45)] {
+            let mut game = SuperHappyJump::nuevo();
+            game.proximo = f32::INFINITY;
+            game.pares.push(Par {
+                x: HEROE_X + (45 + extra) as f32 * DT * VELOCIDAD,
+                hueco: SUELO - height,
+                alto: HUECO,
+                moneda: true,
+            });
+            for tick in 0..135 {
+                game.paso(&Entrada {
+                    toque: tick == 0 || tick == extra,
+                    ..Entrada::default()
+                });
+                assert!(game.muerto.is_none(), "{height} at {tick}");
+            }
+            assert_eq!(game.puntos(), 1);
+        }
+    }
+
+    #[test]
+    fn los_huecos_se_alcanzan() {
         let mut j = SuperHappyJump::nuevo();
         let mut antes: Option<f32> = None;
         for _ in 0..60 * 20 {
@@ -327,9 +359,8 @@ mod pruebas {
                 let altura = SUELO - p.hueco;
                 assert!(p.alto == HUECO && (ALTURA_HUECO[0]..=ALTURA_HUECO[1]).contains(&altura));
                 if antes.is_some_and(|x| x != p.x) {
-                    // Entre un par y el siguiente pasan 2,5 s a la velocidad del momento.
                     let d = p.x - antes.unwrap();
-                    assert!((d / j.velocidad - CADA).abs() < 0.05, "{d}");
+                    assert!((d / VELOCIDAD - CADA).abs() < 0.05, "{d}");
                 }
                 antes = Some(p.x);
             }

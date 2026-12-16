@@ -154,6 +154,7 @@ impl Gallery {
             font.populate_font_cache(&Font::ascii_character_list(), size);
         }
         let terrain = jpg(include_bytes!("../assets/gallery/terrain.jpg"));
+        let materials = jpg(include_bytes!("../assets/gallery/materials.jpg"));
         let mut covers = Vec::new();
         let mut canvases = Vec::new();
         for f in LISTA {
@@ -165,6 +166,7 @@ impl Gallery {
                 Panel::quadrant(&backgrounds[sheet], cell),
                 factory.clone(),
                 terrain.clone(),
+                materials.clone(),
             ));
         }
         Self {
@@ -269,7 +271,7 @@ impl Gallery {
             );
             rounded(r, 9., entry.color);
             let pop = if selected { slide.abs() * 6. } else { 0. };
-            self.canvases[i].sprite(0, r.center(), 54. + pop);
+            self.canvases[i].icon(r.center(), 57. + pop);
         }
         if let Some(p) = hover {
             if PLAY.contains(p) {
@@ -466,7 +468,7 @@ pub fn results(l: &Lienzo, f: &Ficha, p: &Partida, focus: usize) {
             "GAME OVER"
         },
     );
-    l.sprite(0, vec2(359., 205.), 105.);
+    l.icon(vec2(359., 205.), 105.);
     l.fit(&score(f, p.juego.puntos()), vec2(543., 194.), 40, 238., INK);
     let best = if p.nuevo_record {
         "Previous best"

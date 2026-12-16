@@ -17,7 +17,7 @@ use std::f32::consts::PI;
 use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
+use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "the-electric-eel-attack",
@@ -50,23 +50,26 @@ pub const FICHA: Ficha = Ficha {
 
 const NIVELES: &str = include_str!("../../niveles/the-electric-eel-attack.txt");
 
-// Celdas del atlas (arte/the-electric-eel-attack.json).
-const CORRE_A: usize = 0;
-const CORRE_B: usize = 1;
+// Sprite slots in assets/the-electric-eel-attack.png.
+const RUN: [usize; 4] = [0, 16, 1, 17];
 const QUIETO: usize = 2;
 const SALTA: usize = 3;
 const ELECTROCUTADO: usize = 4;
-const HUNTER_A: usize = 5;
-const HUNTER_B: usize = 6;
-const HUNTER_ELECTRICO: usize = 7;
-const KAMIKAZE: usize = 8;
-const KAMIKAZE_ELECTRICO: usize = 9;
+const SWIM: [usize; 4] = [5, 6, 8, 9];
+const CHARGED: [usize; 4] = [7, 18, 19, 20];
+
+fn eel_frame(time: f32, charged: bool) -> usize {
+    let cycle = if charged { CHARGED } else { SWIM };
+    cycle[(time * 10.) as usize % cycle.len()]
+}
+
 const PILA: usize = 10;
 const MAPA: usize = 11;
 const VORTICE: usize = 12;
 const ARBUSTO: usize = 13;
 const NUBE: usize = 14;
-const PAJARO: usize = 15;
+const PAJARO: usize = 21;
+const MACHINE: usize = 24;
 
 /// Los niveles están en píxeles del original (640x480): se ven 480 de alto en los 540 de la colección.
 const ESCALA: f32 = ALTO / 480.0;
@@ -994,7 +997,7 @@ impl Minijuego for ElectricEel {
         self.dibujar_fondo(l, &pal);
         for f in &self.n.fachadas {
             let r = self.en_pantalla(*f);
-            draw_rectangle(r.x, r.y, r.w, r.h, Color::from_hex(0x9c6b22));
+            l.tile(r, Tile::Brick);
         }
         for k in self.n.kamikazes.iter().filter(|k| k.activo) {
             let electrico = !k.baja && !k.muerto;
@@ -1002,16 +1005,16 @@ impl Minijuego for ElectricEel {
             if electrico && (self.tiempo * 20.0) as i32 % 2 == 0 {
                 draw_circle(centro.x, centro.y, 30.0, Color::new(1.0, 1.0, 0.3, 0.3));
             }
-            let celda = if electrico {
-                KAMIKAZE_ELECTRICO
+            let celda = eel_frame(self.tiempo, electrico);
+            let giro = if k.baja || k.muerto {
+                PI * 0.5
             } else {
-                KAMIKAZE
+                -PI * 0.5
             };
-            let giro = if k.baja || k.muerto { PI } else { 0.0 };
             let tinte = if k.muerto { GRAY } else { WHITE };
             l.sprite_ex(celda, centro, 56.0 * ESCALA, giro, false, tinte);
         }
-        self.dibujar_terreno(&pal);
+        self.dibujar_terreno(l, &pal);
         self.dibujar_objetos(l);
         for (f, a) in self.n.fachadas.iter().zip(&self.alfa_fachadas) {
             let r = self.en_pantalla(*f);
@@ -1138,7 +1141,7 @@ impl ElectricEel {
         }
     }
 
-    fn dibujar_terreno(&self, pal: &Paleta) {
+    fn dibujar_terreno(&self, l: &Lienzo, pal: &Paleta) {
         let fondo = self.n.camara.bottom();
         for s in &self.n.solidos {
             let mut r = s.r;
@@ -1148,30 +1151,10 @@ impl ElectricEel {
             }
             let r = self.en_pantalla(r);
             if s.barril {
-                draw_rectangle(r.x + 1.0, r.y, r.w - 2.0, r.h, Color::from_hex(0xd8262a));
-                for k in [0.2, 0.75] {
-                    draw_rectangle(
-                        r.x + 1.0,
-                        r.y + r.h * k,
-                        r.w - 2.0,
-                        3.0,
-                        Color::from_hex(0x8c1012),
-                    );
-                }
+                l.prop(22, r);
                 if self.ardiendo {
-                    let alto = 14.0 + (self.tiempo * 25.0 + r.x).sin() * 5.0;
-                    draw_triangle(
-                        vec2(r.x, r.y),
-                        vec2(r.right(), r.y),
-                        vec2(r.center().x, r.y - alto),
-                        ORANGE,
-                    );
-                    draw_triangle(
-                        vec2(r.x + 6.0, r.y),
-                        vec2(r.right() - 6.0, r.y),
-                        vec2(r.center().x, r.y - alto * 0.6),
-                        YELLOW,
-                    );
+                    let h = 24. + (self.tiempo * 21. + r.x).sin() * 5.;
+                    l.sprite(23, vec2(r.center().x, r.y - h * 0.34), h);
                 }
                 continue;
             }
@@ -1182,7 +1165,17 @@ impl ElectricEel {
                 } else {
                     Color::from_hex(0x8d8d8d)
                 };
-                draw_rectangle(r.x, r.y, r.w, r.h, color);
+                l.tile(r, Tile::Steel);
+                draw_rectangle(
+                    r.x,
+                    r.y,
+                    r.w,
+                    r.h,
+                    Color {
+                        a: if electrica { 0.83 } else { 0.22 },
+                        ..color
+                    },
+                );
                 draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, Color::from_hex(0x505050));
                 if electrica && (self.tiempo * 20.0) as i32 % 2 == 0 {
                     let mut x = r.x + 6.0;
@@ -1198,9 +1191,20 @@ impl ElectricEel {
                 _ if s.mueve.is_some() => (Color::from_hex(0x7a5230), Some(pal.borde)),
                 _ => (pal.suelo, Some(pal.borde)),
             };
-            draw_rectangle(r.x, r.y, r.w, r.h, relleno);
+            let material = match self.n.tema {
+                _ if s.mueve.is_some() => Tile::Oak,
+                Tema::Campo => Tile::Canyon,
+                Tema::Cueva | Tema::Ciudad => Tile::Brick,
+                Tema::Fabrica => Tile::Steel,
+            };
+            l.tile(r, material);
+            draw_rectangle(r.x, r.y, r.w, r.h, Color { a: 0.2, ..relleno });
             if let Some(tapa) = tapa {
-                draw_rectangle(r.x, r.y, r.w, 5.0, tapa);
+                if matches!(self.n.tema, Tema::Campo) && s.mueve.is_none() {
+                    l.tile(Rect::new(r.x, r.y, r.w, r.h.min(10.)), Tile::Moss);
+                } else {
+                    draw_rectangle(r.x, r.y, r.w, 3., tapa);
+                }
             }
             if s.caja.is_some() {
                 draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0, mezclar(relleno, BLACK, 0.4));
@@ -1220,7 +1224,7 @@ impl ElectricEel {
                 continue;
             };
             let r = self.en_pantalla(Rect::new(k.pos.x - 4.0, tope - 4.0, 28.0, 14.0));
-            draw_rectangle(r.x, r.y, r.w, r.h, Color::from_hex(0x6a2bd8));
+            l.tile(r, Tile::Steel);
             draw_rectangle(r.x, r.y, r.w, 4.0, Color::from_hex(0x9a6bff));
         }
     }
@@ -1230,14 +1234,7 @@ impl ElectricEel {
         let vaiven = (self.tiempo * 4.0).sin() * 3.0;
         if let Some(m) = n.maquina {
             let r = self.en_pantalla(m);
-            draw_rectangle(r.x, r.y, r.w, r.h, Color::from_hex(0x3a3a42));
-            draw_rectangle(
-                r.x + 6.0,
-                r.y + 8.0,
-                r.w - 12.0,
-                10.0,
-                Color::from_hex(0xf2c14e),
-            );
+            l.prop(MACHINE, r);
             let luz = if self.ardiendo { ORANGE } else { RED };
             draw_circle(r.right() - 12.0, r.bottom() - 12.0, 6.0, luz);
         }
@@ -1310,13 +1307,9 @@ impl ElectricEel {
             if electrico && (self.tiempo * 20.0) as i32 % 2 == 0 {
                 draw_circle(centro.x, centro.y, 34.0, Color::new(1.0, 1.0, 0.3, 0.3));
             }
-            let celda = match electrico {
-                true => HUNTER_ELECTRICO,
-                false if (self.tiempo * 6.0) as i32 % 2 == 0 => HUNTER_A,
-                false => HUNTER_B,
-            };
+            let celda = eel_frame(self.tiempo, electrico);
             let (giro, tinte) = if h.muerto { (PI, GRAY) } else { (0.0, WHITE) };
-            l.sprite_ex(celda, centro, 54.0 * ESCALA, giro, h.espejo, tinte);
+            l.sprite_ex(celda, centro, 54.0 * ESCALA, giro, !h.espejo, tinte);
         }
         for b in &self.balas {
             let r = self.en_pantalla(cuerpo(b.pos, T_BALA));
@@ -1341,15 +1334,7 @@ impl ElectricEel {
                 },
             ),
             _ if !h.t.sobre || h.saltando => (SALTA, WHITE, 0.0),
-            _ if h.camina => (
-                if (self.tiempo * 10.0) as i32 % 2 == 0 {
-                    CORRE_A
-                } else {
-                    CORRE_B
-                },
-                WHITE,
-                0.0,
-            ),
+            _ if h.camina => (RUN[(self.tiempo * 13.) as usize % RUN.len()], WHITE, 0.0),
             _ => (QUIETO, WHITE, 0.0),
         };
         let centro = self.punto(h.pos + T_HEROE / 2.0 - vec2(0.0, 4.0)) + vec2(temblor, 0.0);

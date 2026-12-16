@@ -15,7 +15,7 @@ mod the_meaning_of_christmas;
 
 use crate::comun::Ficha;
 
-pub const LISTA: &[Ficha] = &[
+pub static LISTA: &[Ficha] = &[
     proyecto_nutria::FICHA,
     iman::FICHA,
     the_electric_eel_attack::FICHA,

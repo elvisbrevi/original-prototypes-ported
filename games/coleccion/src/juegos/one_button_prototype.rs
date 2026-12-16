@@ -11,7 +11,7 @@ use std::collections::{HashSet, VecDeque};
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, WIDE, sonar};
+use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, WIDE, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "one-button-prototype",
@@ -35,13 +35,11 @@ pub const FICHA: Ficha = Ficha {
 
 const NIVELES: &str = include_str!("../../niveles/one-button-prototype.txt");
 
-// Celdas del atlas (arte/one-button-prototype.json).
-const CORRE_A: usize = 0;
-const CORRE_B: usize = 1;
+// Sprite slots in assets/one-button-prototype.png.
+const RUN: [usize; 4] = [0, 11, 1, 12];
 const SALTA: usize = 2;
 const CAE: usize = 3;
-const DRAGON_A: usize = 4;
-const DRAGON_B: usize = 5;
+const DRAGON_RUN: [usize; 4] = [4, 13, 5, 14];
 const ESTRELLA: usize = 6;
 const PINCHOS: usize = 7;
 const HIERBA: usize = 8;
@@ -50,6 +48,9 @@ const HOJAS: usize = 10;
 
 // La física del original en píxeles (30 px por unidad de Unity): corre a 10 u/s, la gravedad es
 // 9.81 x 3 y el salto (AddForce de 700 en un paso de 0.02 s) sale a 14 u/s: sube 3.33 unidades.
+// Run the robot, dragons and level solver on the same slower motion clock.
+// Interface timers, input buffering and the camera still tick in real time.
+const MOTION_DT: f32 = DT * (2. / 3.);
 const VELOCIDAD: f32 = 300.0;
 const GRAVEDAD: f32 = 883.0;
 const SALTO: f32 = 420.0;
@@ -60,7 +61,7 @@ const DRAGON: Vec2 = vec2(36.0, 30.0);
 /// Lo que baja la tierra maciza bajo su borde de arriba.
 const HONDO: f32 = 2000.0;
 /// Un toque poco antes de aterrizar también salta.
-const MEMORIA_SALTO: f32 = 0.1;
+const MEMORIA_SALTO: f32 = 0.15;
 const MUERTE: f32 = 1.2;
 const VICTORIA: f32 = 1.0;
 const VIDAS: u32 = 3;
@@ -263,7 +264,7 @@ impl Cuerpo {
     fn mover(&mut self, solidos: &[Solido]) {
         let mut giro = None;
         if self.dir != 0.0 {
-            self.pos.x += self.dir * self.velocidad * DT;
+            self.pos.x += self.dir * self.velocidad * MOTION_DT;
             let caja = self.caja();
             let mut tope: Option<f32> = None;
             for s in solidos.iter().filter(|s| toca(&caja, &s.r)) {
@@ -281,8 +282,8 @@ impl Cuerpo {
                 self.pos.x = t - self.dir * self.medida.x;
             }
         }
-        self.vy += GRAVEDAD * DT;
-        self.pos.y += self.vy * DT;
+        self.vy += GRAVEDAD * MOTION_DT;
+        self.pos.y += self.vy * MOTION_DT;
         let caja = self.caja();
         let mut tope: Option<f32> = None;
         for s in solidos.iter().filter(|s| toca(&caja, &s.r)) {
@@ -734,12 +735,59 @@ struct Dragon {
     aplastado: Option<f32>,
 }
 
+/// A single world-space focus shared by both aspect ratios. Looking ahead
+/// relative to a clamped widescreen view used to hide obstacles near walls.
+#[derive(Default)]
+struct FollowCamera {
+    focus: Vec2,
+    lead: f32,
+    ground: f32,
+}
+
+impl FollowCamera {
+    const LEAD: f32 = 102.;
+
+    fn reset(&mut self, hero: &Cuerpo) {
+        self.lead = hero.dir * Self::LEAD;
+        self.focus = hero.pos + vec2(self.lead, 0.);
+        self.ground = hero.pos.y;
+    }
+
+    fn follow(&mut self, hero: &Cuerpo) {
+        // Ease the lead through a reversal and bound the pan speed at a wall.
+        self.lead += ((Self::LEAD * hero.dir - self.lead) * 5.).clamp(-180., 180.) * DT;
+        let dx = hero.pos.x + self.lead - self.focus.x;
+        self.focus.x += (dx * 9.).clamp(-270., 270.) * DT;
+
+        // A normal jump rises about 100 px. Hold the horizon until landing,
+        // but follow longer falls and high bounces before the robot leaves view.
+        self.ground = if hero.en_suelo {
+            hero.pos.y
+        } else {
+            self.ground.clamp(hero.pos.y - 55., hero.pos.y + 110.)
+        };
+        self.focus.y += ((self.ground - self.focus.y) * 7.).clamp(-260., 260.) * DT;
+    }
+
+    fn origin(&self, level: &Nivel, width: f32) -> Vec2 {
+        let (left, right, top, bottom) = level.limites();
+        let x = if right - left < width {
+            (left + right - width) * 0.5
+        } else {
+            (self.focus.x - width * 0.5).clamp(left - 20., right + 20. - width)
+        };
+        let floor = bottom - ALTO;
+        let y = (self.focus.y - ALTO * 0.6).clamp(top.min(floor), floor);
+        vec2(x, y)
+    }
+}
+
 pub struct OneButton {
     numero: u32,
     nivel: Nivel,
     heroe: Cuerpo,
     dragones: Vec<Dragon>,
-    camara: Vec2,
+    camara: FollowCamera,
     vidas: u32,
     puntos: u32,
     salto_pendiente: f32,
@@ -757,7 +805,7 @@ impl OneButton {
             nivel: Nivel::default(),
             heroe: Cuerpo::nuevo(Vec2::ZERO, VELOCIDAD, HEROE),
             dragones: Vec::new(),
-            camara: Vec2::ZERO,
+            camara: FollowCamera::default(),
             vidas: VIDAS,
             puntos: 0,
             salto_pendiente: 0.0,
@@ -790,22 +838,7 @@ impl OneButton {
         self.ganado = None;
         self.salto_pendiente = 0.0;
         self.en_nivel = 0.0;
-        self.camara = self.objetivo_camara();
-    }
-
-    /// La cámara mira adelante del robot, sin salirse del nivel.
-    fn objetivo_camara(&self) -> Vec2 {
-        let (izq, der, arriba, abajo) = self.nivel.limites();
-        let h = self.heroe.pos;
-        let x = h.x + self.heroe.dir * 120.0 - ANCHO / 2.0;
-        let x = if der - izq < ANCHO {
-            (izq + der - ANCHO) / 2.0
-        } else {
-            x.clamp(izq - 20.0, der + 20.0 - ANCHO)
-        };
-        let fondo = abajo - ALTO;
-        let y = (h.y - ALTO * 0.6).clamp(arriba.min(fondo), fondo);
-        vec2(x, y)
+        self.camara.reset(&self.heroe);
     }
 
     fn morir(&mut self) {
@@ -818,7 +851,7 @@ impl OneButton {
 
 impl Minijuego for OneButton {
     fn paso(&mut self, e: &Entrada) {
-        self.tiempo += DT;
+        self.tiempo += MOTION_DT;
         self.en_nivel += DT;
         for d in &mut self.dragones {
             if let Some(t) = &mut d.aplastado {
@@ -892,34 +925,39 @@ impl Minijuego for OneButton {
             Evento::Nada if choca => self.morir(),
             Evento::Nada => {}
         }
-        let objetivo = self.objetivo_camara();
-        self.camara += (objetivo - self.camara) * (5.0 * DT);
+        self.camara.follow(&self.heroe);
     }
 
     fn portrait_view(&self, aspect: f32) -> Option<(usize, Rect)> {
-        // Limit the wide camera's lead so the runner stays visible through turns.
-        // Stop scrolling at the outer walls of the level.
-        let w = (680. * aspect).max(470.);
+        let w = (680. * aspect).max(480.);
         let h = w / aspect;
-        let hero = self.heroe.pos.x - self.camara.x;
-        let lead = (ANCHO * 0.5 - hero).clamp(-w * 0.16, w * 0.16);
-        let (left, right, _, _) = self.nivel.limites();
-        let x = if right - left < w {
-            (left + right - w) * 0.5
-        } else {
-            (self.heroe.pos.x + lead - w * 0.5).clamp(left - 20., right + 20. - w)
-        };
-        let view = Rect::new(x - self.camara.x, ALTO * 0.72 - h * 0.72, w, h);
-        Some((3, view))
+        let origin = self.camara.origin(&self.nivel, w);
+        let x = origin.x;
+        let y = origin.y + (ALTO - h) * 0.72;
+        Some((3, Rect::new(x, y, w, h)))
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        l.landscape(self.camara.x);
-        self.dibujar_vertical(l, WIDE);
+        let cam = self.camara.origin(&self.nivel, ANCHO);
+        l.landscape(cam.x);
+        self.draw_world(l, cam, WIDE);
     }
 
     fn dibujar_vertical(&self, l: &Lienzo, view: Rect) {
-        let cam = self.camara;
+        self.draw_world(l, Vec2::ZERO, view);
+    }
+
+    fn puntos(&self) -> u32 {
+        self.puntos
+    }
+
+    fn terminado(&self) -> bool {
+        self.vidas == 0 && self.muerto.is_some_and(|t| t > MUERTE)
+    }
+}
+
+impl OneButton {
+    fn draw_world(&self, l: &Lienzo, cam: Vec2, view: Rect) {
         if self.nivel.noche {
             draw_rectangle(
                 view.x,
@@ -932,8 +970,6 @@ impl Minijuego for OneButton {
 
         let oscura = Color::from_hex(0x321e36);
         let musgo = Color::from_hex(0x7da33c);
-        let madera = Color::from_hex(0xb08850);
-        let poste = Color::from_hex(0xc9a66b);
         for (celda, p, lado) in &self.nivel.adornos {
             if *celda == HOJAS {
                 l.sprite(*celda, *p - cam, *lado);
@@ -947,20 +983,21 @@ impl Minijuego for OneButton {
             match s.tipo {
                 Tipo::Suelo => {
                     l.surface_in(Rect::new(r.x, r.y, r.w, view.bottom() - r.y), 2, view);
-                    draw_rectangle(r.x, r.y, r.w, 8.0, oscura);
-                    draw_rectangle(r.x, r.y, r.w, 3.0, musgo);
+                    l.tile_in(Rect::new(r.x, r.y, r.w, 12.), Tile::Moss, view);
+                    draw_rectangle(r.x, r.y + 11., r.w, 3., oscura);
+                    draw_rectangle(r.x, r.y, r.w, 2., musgo);
                 }
                 Tipo::Piso if r.h > 24.0 => {
                     l.surface_in(r, 2, view);
                     draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0, oscura);
                 }
                 Tipo::Piso => {
-                    draw_rectangle(r.x, r.y, r.w, r.h, madera);
+                    l.tile_in(r, Tile::Oak, view);
                     draw_rectangle(r.x, r.y + r.h - 3.0, r.w, 3.0, oscura);
                     draw_rectangle(r.x, r.y, r.w, 3.0, musgo);
                 }
                 Tipo::ParedDer | Tipo::ParedIzq => {
-                    draw_rectangle(r.x, r.y, r.w, r.h, poste);
+                    l.tile_in(r, Tile::Timber, view);
                     draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, oscura);
                 }
             }
@@ -1007,23 +1044,23 @@ impl Minijuego for OneButton {
         }
 
         for d in &self.dragones {
-            let centro = d.c.pos - cam - vec2(0.0, 24.0);
+            let centro = d.c.pos - cam - vec2(0.0, 29.0);
             match d.aplastado {
                 Some(t) => l.sprite_ex(
-                    DRAGON_A,
+                    DRAGON_RUN[0],
                     centro + vec2(0.0, t * 40.0),
-                    86.0,
+                    78.0,
                     std::f32::consts::PI,
                     d.c.dir > 0.0,
                     Color::new(1.0, 1.0, 1.0, 1.0 - t / 0.6),
                 ),
                 None => {
-                    let paso = if d.c.dir != 0.0 && (self.tiempo * 7.0) as i32 % 2 == 0 {
-                        DRAGON_A
+                    let paso = if d.c.dir == 0. {
+                        DRAGON_RUN[0]
                     } else {
-                        DRAGON_B
+                        DRAGON_RUN[(self.tiempo * 13.) as usize % DRAGON_RUN.len()]
                     };
-                    l.sprite_ex(paso, centro, 86.0, 0.0, d.c.dir < 0.0, WHITE);
+                    l.sprite_ex(paso, centro, 78.0, 0.0, d.c.dir < 0.0, WHITE);
                 }
             }
         }
@@ -1034,21 +1071,17 @@ impl Minijuego for OneButton {
             Some(t) => l.sprite_ex(CAE, centro, 66.0, t * 8.0, espejo, WHITE),
             None if !self.heroe.en_suelo => l.sprite_ex(SALTA, centro, 66.0, 0.0, espejo, WHITE),
             None => {
-                let paso = if (self.tiempo * 9.0) as i32 % 2 == 0 {
-                    CORRE_A
-                } else {
-                    CORRE_B
-                };
+                let paso = RUN[(self.tiempo * 16.) as usize % RUN.len()];
                 l.sprite_ex(paso, centro, 66.0, 0.0, espejo, WHITE);
             }
         }
 
         let banner = if view == WIDE {
-            l.level(self.numero, self.vidas, CORRE_A);
+            l.level(self.numero, self.vidas, RUN[0]);
             vec2(ANCHO / 2., 200.)
         } else {
             let status = vec2(view.x + 112., view.y + view.h * 0.14);
-            l.level_at(self.numero, self.vidas, CORRE_A, status);
+            l.level_at(self.numero, self.vidas, RUN[0], status);
             vec2(view.center().x, view.y + view.h * 0.36)
         };
         let nombre = format!("Level {}", self.numero);
@@ -1071,14 +1104,6 @@ impl Minijuego for OneButton {
             l.texto("level complete!", banner, 48.0, GOLD);
         }
     }
-
-    fn puntos(&self) -> u32 {
-        self.puntos
-    }
-
-    fn terminado(&self) -> bool {
-        self.vidas == 0 && self.muerto.is_some_and(|t| t > MUERTE)
-    }
 }
 
 #[cfg(test)]
@@ -1089,18 +1114,48 @@ mod pruebas {
     fn portrait_camera_follows_the_robot_in_both_directions() {
         let mut game = OneButton::nuevo();
         for aspect in [0.42, 0.56, 0.75] {
+            game.cargar(1);
+            let mut prev = game.portrait_view(aspect).unwrap().1;
             for dir in [1., -1.] {
-                for x in (70..2200).step_by(5) {
+                for x in (70..2200).step_by(4) {
                     game.heroe.pos.x = if dir > 0. { x as f32 } else { 2270. - x as f32 };
                     game.heroe.dir = dir;
-                    game.camara += (game.objetivo_camara() - game.camara) * (5. * DT);
+                    game.camara.follow(&game.heroe);
                     let (_, view) = game.portrait_view(aspect).unwrap();
-                    let feet = game.heroe.pos - game.camara;
+                    let feet = game.heroe.pos;
                     assert!(view.contains(feet));
                     assert!(view.contains(feet - vec2(0., 66.)));
+                    assert!((view.x - prev.x).abs() <= 270. * DT + 0.001);
+                    prev = view;
                 }
             }
         }
+    }
+
+    #[test]
+    fn slower_robot_keeps_jump_range_and_a_steady_horizon() {
+        let mut game = OneButton::nuevo();
+        let idle = Entrada::default();
+        let start = game.heroe.pos.x;
+        for _ in 0..60 {
+            game.paso(&idle);
+        }
+        assert!((game.heroe.pos.x - start - 200.).abs() < 0.1);
+        let launch = game.heroe.pos;
+        let y = game.camara.focus.y;
+        game.paso(&Entrada {
+            toque: true,
+            ..idle
+        });
+        for _ in 0..100 {
+            game.paso(&idle);
+            assert!((game.camara.focus.y - y).abs() < 0.1);
+            if game.heroe.en_suelo {
+                break;
+            }
+        }
+        assert!(game.heroe.en_suelo);
+        assert!((280.0..=290.0).contains(&(game.heroe.pos.x - launch.x)));
     }
 
     #[test]

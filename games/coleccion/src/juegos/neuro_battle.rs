@@ -15,7 +15,7 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "neuro-battle",
@@ -46,13 +46,13 @@ pub const FICHA: Ficha = Ficha {
     nuevo: || Box::new(NeuroBattle::nuevo()),
 };
 
-// Celdas del atlas (arte/neuro-battle.json).
-const NUCLEO: usize = 0;
+// Sprite slots in assets/neuro-battle.png.
+const PULSE: [usize; 4] = [0, 8, 9, 10];
 const BASICA: usize = 1;
 const LARGA: usize = 2;
 const DEFENSA: usize = 3;
 const ATAQUE: usize = 4;
-const VIRUS: [usize; 2] = [5, 6];
+const VIRUS: [usize; 4] = [5, 6, 11, 12];
 const BALA: usize = 7;
 
 /// El nivel del original, en unidades de Unity con y hacia arriba.
@@ -288,7 +288,12 @@ fn dibujar_neurona(l: &Lienzo, celda: usize, p: Vec2, giro: f32, color: Color) {
             draw_line(horquilla.x, horquilla.y, rama.x, rama.y, 2.0, azul);
         }
     }
-    l.sprite_ex(celda, p, radio * 2.1, giro, false, color);
+    let side = if PULSE.contains(&celda) {
+        2.5 * PX
+    } else {
+        radio * 2.1
+    };
+    l.sprite_ex(celda, p, side, giro, false, color);
 }
 
 impl Minijuego for NeuroBattle {
@@ -478,7 +483,11 @@ impl Minijuego for NeuroBattle {
         let luz = Color::from_hex(0xffa23a);
         let caja = |a: Vec2, b: Vec2, color| {
             let (p, q) = (self.pantalla(vec2(a.x, b.y)), self.pantalla(vec2(b.x, a.y)));
-            draw_rectangle(p.x, p.y, q.x - p.x, q.y - p.y, color);
+            if color == pared {
+                l.tile(Rect::new(p.x, p.y, q.x - p.x, q.y - p.y), Tile::Tissue);
+            } else {
+                draw_rectangle(p.x, p.y, q.x - p.x, q.y - p.y, color);
+            }
         };
         let (a, b) = (vec2(x0 - PARED, y0 - PARED), vec2(x1 + PARED, y1 + PARED));
         caja(a, vec2(b.x, y0), pared);
@@ -506,10 +515,11 @@ impl Minijuego for NeuroBattle {
             let p = self.pantalla(self.en_el_mundo(n));
             dibujar_neurona(l, n.celda, p, -(self.giro + n.giro), WHITE);
         }
-        dibujar_neurona(l, NUCLEO, self.pantalla(self.p), -self.giro, opaco);
+        let core = PULSE[(self.tiempo * 7.) as usize % PULSE.len()];
+        dibujar_neurona(l, core, self.pantalla(self.p), -self.giro, opaco);
 
         for z in &self.enemigos {
-            let celda = VIRUS[(self.tiempo * 6.0 + z.fase) as usize % 2];
+            let celda = VIRUS[(self.tiempo * 6.0 + z.fase) as usize % VIRUS.len()];
             let color = if z.vida < self.plantilla.1 {
                 Color::new(1.0, 0.6, 0.6, 1.0)
             } else {

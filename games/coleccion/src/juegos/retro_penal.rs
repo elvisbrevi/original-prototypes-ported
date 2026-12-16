@@ -31,7 +31,7 @@ pub const FICHA: Ficha = Ficha {
     nuevo: || Box::new(RetroPenal::nuevo()),
 };
 
-// Celdas del atlas (arte/retro-penal.json).
+// Sprite slots in assets/retro-penal.png.
 const PARADO: usize = 0;
 const CARRERA: usize = 1;
 const PATEA: usize = 2;
@@ -250,9 +250,9 @@ impl Minijuego for RetroPenal {
             TRAVESANO,
             der - izq,
             LINEA - TRAVESANO,
-            Color::new(0.9, 0.93, 1.0, 0.25),
+            Color::new(0.08, 0.18, 0.3, 0.28),
         );
-        let hilo = Color::new(1.0, 1.0, 1.0, 0.35);
+        let hilo = Color::new(1.0, 1.0, 1.0, 0.59);
         for k in 1..20 {
             let x = izq + k as f32 * (der - izq) / 20.0;
             draw_line(x, TRAVESANO, x, LINEA, 1.0, hilo);
@@ -277,6 +277,14 @@ impl Minijuego for RetroPenal {
             WHITE,
         );
 
+        // A cool inner edge gives the posts depth against the crowd.
+        let rim = Color::from_hex(0x98c2da);
+        draw_line(izq, TRAVESANO + 2., der, TRAVESANO + 2., 3., rim);
+        for x in [izq + 2., der - 2.] {
+            draw_line(x, TRAVESANO, x, LINEA, 2., rim);
+            draw_ellipse(x, LINEA + 2., 9., 3., 0., Color::new(0., 0., 0., 0.27));
+        }
+
         let a = self.arquero();
         let espejo = self.tirada.is_some_and(|lado| lado < 0.0);
         let (cuadro, lado) = match self.tirada {
@@ -297,7 +305,23 @@ impl Minijuego for RetroPenal {
             (_, Some(_)) => REMATE,
             (_, None) => PARADO,
         };
-        l.sprite(jugador, vec2(PENAL.x - 50.0, 400.0), 230.0);
+        // Step towards the ball during the approach, then settle back for the result.
+        let run = self.carrera.unwrap_or_default();
+        let stride = if self.resultado.is_some() {
+            0.
+        } else {
+            (run / SALE).min(1.)
+        };
+        let foot = vec2(PENAL.x - 69. + stride * 19., 406. - stride * 12.);
+        draw_ellipse(
+            foot.x,
+            foot.y + 96.,
+            52.,
+            9.,
+            0.,
+            Color::new(0., 0., 0., 0.18),
+        );
+        l.sprite(jugador, foot, 218.);
         let r = self.radio();
         l.sprite_ex(
             PELOTA,
@@ -311,19 +335,7 @@ impl Minijuego for RetroPenal {
         // Keep the aim visible on the grass.
         if self.carrera.is_none() && self.resultado.is_none() {
             let dir = vec2(self.angulo().sin(), -self.angulo().cos());
-            let (base, punta) = (PENAL + dir * 24.0, PENAL + dir * 110.0);
-            let gold = Color::from_hex(0xffce28);
-            draw_line(
-                base.x,
-                base.y,
-                punta.x,
-                punta.y,
-                16.,
-                Color::from_hex(0x64360d),
-            );
-            draw_line(base.x, base.y, punta.x, punta.y, 12.0, gold);
-            let lado = vec2(-dir.y, dir.x) * 16.0;
-            draw_triangle(punta + lado, punta - lado, punta + dir * 26.0, gold);
+            l.sprite_ex(11, PENAL + dir * 81., 114., self.angulo(), false, WHITE);
         }
 
         // Intentos: pelotas que quedan y círculos por los fallos, arriba a la izquierda.

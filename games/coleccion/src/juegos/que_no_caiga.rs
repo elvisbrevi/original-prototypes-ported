@@ -31,7 +31,7 @@ pub const FICHA: Ficha = Ficha {
     nuevo: || Box::new(QueNoCaiga::nuevo()),
 };
 
-// Celdas del atlas (arte/que-no-caiga.json).
+// Sprite slots in assets/que-no-caiga.png.
 const PARADO: usize = 0;
 const MIRA: usize = 1;
 const PATEA: usize = 2;
@@ -236,7 +236,9 @@ impl Minijuego for QueNoCaiga {
             None if mira_arriba => MIRA,
             None => PARADO,
         };
-        l.sprite(cuadro, vec2(JUGADOR, SUELO - 56.0), 140.0);
+        // Keep the planted foot under the same hip when the kicking leg extends.
+        let shift = if cuadro == PATEA { 12. } else { 0. };
+        l.sprite(cuadro, vec2(JUGADOR + shift, SUELO - 56.), 140.);
 
         for c in &self.cosas {
             let p = vec2(COLUMNA, c.y - R);

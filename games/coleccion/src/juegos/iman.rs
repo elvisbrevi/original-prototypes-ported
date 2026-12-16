@@ -12,7 +12,7 @@ use macroquad::prelude::*;
 use macroquad::rand::gen_range;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar, sostener};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, sonar, sostener};
 
 pub const FICHA: Ficha = Ficha {
     slug: "iman",
@@ -43,11 +43,11 @@ pub const FICHA: Ficha = Ficha {
     nuevo: || Box::new(Iman::nuevo()),
 };
 
-// Celdas del atlas (arte/iman.json). Los sprites del niño miran a la izquierda.
+// Sprite slots in assets/iman.png. Los sprites del niño miran a la izquierda.
 const CAMINA: [usize; 4] = [0, 1, 2, 3];
 const QUIETO: usize = 4;
 const SALTA: usize = 5;
-const ATRAE: usize = 6;
+const PULL: [usize; 2] = [6, 9];
 const CAJA: usize = 7;
 
 // Medidas y física del original (Iman.Objetos e Iman.Fisicas), en px y pasos de 1/60 s.
@@ -705,11 +705,8 @@ impl Minijuego for Iman {
             .filter(|p| p.tipo == Tipo::Repisa)
             .map(|p| p.r.y)
             .fold(f32::MIN, f32::max);
-        let (tierra, pasto, borde) = if campo {
-            (0x9a6a3a, 0x6dbb3c, 0x6e4a26)
-        } else {
-            (0x46525e, 0xd8432a, 0x5a1a10)
-        };
+        let edge = if campo { Tile::Moss } else { Tile::Girder };
+        let border = Color::from_hex(if campo { 0x624122 } else { 0x501c29 });
         for p in &self.fijos {
             let r = en_vista(p.r);
             if p.tipo == Tipo::Bloque || (p.tipo == Tipo::Repisa && p.r.y == mas_baja) {
@@ -723,37 +720,19 @@ impl Minijuego for Iman {
                 if campo {
                     l.surface(Rect::new(izq, r.y, der - izq, alto), 1);
                 } else {
-                    draw_rectangle(izq, r.y, der - izq, alto, Color::from_hex(tierra));
+                    l.tile(Rect::new(izq, r.y, der - izq, alto), Tile::Steel);
                 }
-                draw_rectangle(izq, r.y, der - izq, 12.0, Color::from_hex(pasto));
-                draw_line(
-                    izq,
-                    r.y + 12.0,
-                    der,
-                    r.y + 12.0,
-                    2.0,
-                    Color::from_hex(borde),
-                );
+                l.tile(Rect::new(izq, r.y, der - izq, 15.), edge);
+                draw_line(izq, r.y + 15., der, r.y + 15., 2., border);
             } else if p.tipo == Tipo::Repisa {
-                draw_rectangle(
-                    r.x,
-                    r.y,
-                    r.w,
-                    r.h,
-                    Color::from_hex(if campo { tierra } else { pasto }),
-                );
+                l.tile(r, if campo { Tile::Oak } else { Tile::Girder });
                 if campo {
-                    draw_rectangle(r.x, r.y, r.w, 8.0, Color::from_hex(pasto));
-                } else {
-                    for k in 0..(r.w / 26.0) as i32 {
-                        let x = r.x + 13.0 + k as f32 * 26.0;
-                        draw_circle(x, r.y + r.h / 2.0, 3.0, Color::from_hex(borde));
-                    }
+                    l.tile(Rect::new(r.x, r.y, r.w, r.h.min(9.)), Tile::Moss);
                 }
-                draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0, Color::from_hex(borde));
+                draw_rectangle_lines(r.x, r.y, r.w, r.h, 3., border);
             } else {
-                draw_rectangle(r.x, r.y, r.w, r.h, Color::from_hex(0xa7afb2));
-                draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0, Color::from_hex(0x4d5559));
+                l.tile(r, Tile::Steel);
+                draw_rectangle_lines(r.x, r.y, r.w, r.h, 3., Color::from_hex(0x22344c));
             }
         }
 
@@ -764,7 +743,7 @@ impl Minijuego for Iman {
                 let (y0, y1) = (a.desde - 40.0 - cam.y, a.hasta + r.h - cam.y);
                 draw_line(r.x + dx, y0, r.x + dx, y1, 3.0, Color::from_hex(0x4d5559));
             }
-            draw_rectangle(r.x, r.y, r.w, r.h, Color::from_hex(0xd8432a));
+            l.tile(r, Tile::Girder);
             draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0, Color::from_hex(0x5a1a10));
             for k in 0..5 {
                 let x = r.x + 18.0 + k as f32 * 28.5;
@@ -778,25 +757,19 @@ impl Minijuego for Iman {
             .fold(linea, f32::min);
         let (fx, base) = (fx - cam.x, base - cam.y);
         draw_line(fx, base, fx, base - 80.0, 4.0, Color::from_hex(0x4d5559));
-        let flamea = (self.tiempo * 5.0).sin() * 5.0;
-        draw_triangle(
-            vec2(fx, base - 80.0),
-            vec2(fx + 46.0, base - 68.0 + flamea),
-            vec2(fx, base - 54.0),
-            GOLD,
+        l.sprite_ex(
+            10,
+            vec2(fx + 27., base - 57.),
+            64.,
+            (self.tiempo * 5.).sin() * 0.08,
+            false,
+            WHITE,
         );
 
         for c in &self.cajas {
             let r = en_vista(c.r);
             if c.r.h > c.r.w {
-                // El barril del escenario 2.
-                draw_rectangle(r.x, r.y, r.w, r.h, Color::from_hex(0xc2552b));
-                draw_rectangle(r.x + 7.0, r.y, 8.0, r.h, Color::from_hex(0xde7a48));
-                for f in [0.18, 0.82] {
-                    let y = r.y + r.h * f - 4.0;
-                    draw_rectangle(r.x, y, r.w, 8.0, Color::from_hex(0x7a2e12));
-                }
-                draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0, Color::from_hex(0x4a1c0b));
+                l.prop(8, r);
             } else {
                 l.sprite(CAJA, r.center(), r.w + 4.0);
             }
@@ -828,10 +801,10 @@ impl Minijuego for Iman {
         }
 
         let centro = self.r.center() - cam - vec2(0.0, 2.0);
-        let espejo = !self.izquierda;
+        let espejo = self.izquierda;
         let celda = match self.haz {
             _ if self.colgado => SALTA,
-            Some((_, false)) => ATRAE,
+            Some((_, false)) => PULL[(self.tiempo * 4.) as usize % PULL.len()],
             _ if self.suelo.is_none() => SALTA,
             _ if self.camina => CAMINA[(self.tiempo * 10.0) as usize % 4],
             _ => QUIETO,

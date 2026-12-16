@@ -10,7 +10,9 @@ use std::f32::consts::PI;
 use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, sonar, sostener};
+use crate::comun::{
+    ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, sonar, sostener,
+};
 
 pub const FICHA: Ficha = Ficha {
     slug: "da-car",
@@ -35,13 +37,17 @@ pub const FICHA: Ficha = Ficha {
     nuevo: || Box::new(DaCar::nuevo()),
 };
 
-// Celdas del atlas (arte/da-car.json).
+// Sprite slots in assets/da-car.png.
 const MOTO: usize = 0;
 const RUEDA: usize = 1;
 const PILOTO: usize = 2;
 const CAIDO: usize = 3;
 const POLVO: usize = 4;
 const ARCO: usize = 5;
+const HELMET: usize = 6;
+const TUCK: usize = 7;
+const LEAN_BACK: usize = 8;
+const DUST_CLOUD: usize = 9;
 
 /// La carrera original, extraída de data.js por tools/niveles/da-car.py.
 const ORIGINAL: &str = include_str!("../../niveles/da-car.txt");
@@ -528,7 +534,6 @@ impl Minijuego for DaCar {
         l.landscape(self.camara.x);
         let cam = self.camara;
         let suelo = self.original.suelo - cam.y;
-        let cerro = Color::from_hex(0xbb6141);
         let borde = Color::from_hex(0x632f2b);
         let paso = 6.0;
         for k in 0..(ANCHO / paso) as i32 + 1 {
@@ -538,13 +543,24 @@ impl Minijuego for DaCar {
                 self.etapa.altura(cam.x + x + paso) - cam.y,
             );
             let (a, b) = (vec2(x, y0), vec2(x + paso, y1));
-            draw_triangle(a, b, vec2(x + paso, suelo), cerro);
-            draw_triangle(a, vec2(x + paso, suelo), vec2(x, suelo), cerro);
-            if y0 < suelo - 1.0 || y1 < suelo - 1.0 {
-                draw_line(a.x, a.y, b.x, b.y, 3.0, borde);
+            // Slice the same rock texture along the actual suspension path.
+            if y0.min(y1) < suelo {
+                let top = y0.min(y1);
+                let start = -cam.x.max(0.);
+                l.tile_in(
+                    Rect::new(start, suelo - ALTO, ANCHO - start, ALTO),
+                    Tile::Canyon,
+                    Rect::new(x, top, paso, suelo - top),
+                );
+                draw_line(a.x, a.y, b.x, b.y, 6., borde);
+                draw_line(a.x, a.y - 1., b.x, b.y - 1., 3., Color::from_hex(0xffc269));
             }
         }
-        draw_rectangle(0.0, suelo, ANCHO, 12.0, Color::from_hex(0xf4af61));
+        l.tile(
+            Rect::new(-cam.x.max(0.), suelo, ANCHO + cam.x.max(0.), 14.),
+            Tile::Canyon,
+        );
+        draw_line(0., suelo, ANCHO, suelo, 3., Color::from_hex(0xffc269));
         l.surface(
             Rect::new(-cam.x.max(0.), suelo + 12., ANCHO + cam.x.max(0.), ALTO),
             3,
@@ -554,24 +570,48 @@ impl Minijuego for DaCar {
         let meta = vec2(self.etapa.meta - cam.x, suelo);
         if (-200.0..ANCHO + 200.0).contains(&meta.x) {
             l.sprite(ARCO, meta - vec2(0.0, 135.0), 300.0);
-            l.texto("FINISH", meta - vec2(0.0, 243.0), 30.0, BLACK);
+            for sign in [-1., 1.] {
+                l.sprite_ex(
+                    10,
+                    meta + vec2(104. * sign, -258.),
+                    76.,
+                    0.,
+                    sign < 0.,
+                    WHITE,
+                );
+            }
+            l.texto("FINISH", meta - vec2(0.0, 219.0), 26.0, crate::ui::INK);
         }
 
         for (p, _, t) in &self.polvo {
             let c = Color::new(1.0, 1.0, 1.0, 0.8 - t);
-            l.sprite_ex(POLVO, *p - cam, 22.0 + t * 50.0, *t, false, c);
+            l.sprite_ex(
+                if *t < 0.18 { POLVO } else { DUST_CLOUD },
+                *p - cam,
+                22.0 + t * 50.0,
+                *t,
+                false,
+                c,
+            );
         }
         let (centro, eje, arriba) = self.cuerpo();
         let angulo = eje.y.atan2(eje.x);
         for rueda in self.ruedas {
             l.sprite_ex(RUEDA, rueda - cam, 2.0 * R, self.giro_ruedas, false, WHITE);
         }
-        l.sprite_ex(MOTO, centro - cam, 96.0, angulo, false, WHITE);
+        l.sprite_ex(MOTO, centro - cam + arriba * 2., 108., angulo, false, WHITE);
+        let (pose, offset) = if angulo < -0.36 {
+            (LEAN_BACK, -4.)
+        } else if self.objetivo > 160. || angulo > 0.3 {
+            (TUCK, 0.)
+        } else {
+            (PILOTO, -6.)
+        };
         match self.muerto {
             None => l.sprite_ex(
-                PILOTO,
-                centro + arriba * 32.0 - eje * 4.0 - cam,
-                86.0,
+                pose,
+                centro + arriba * 21. + eje * offset - cam,
+                89.,
                 angulo,
                 false,
                 WHITE,
@@ -594,7 +634,7 @@ impl Minijuego for DaCar {
             WHITE,
         );
         for i in 0..self.vidas {
-            l.sprite(PILOTO, vec2(248. + i as f32 * 21., 30.), 36.);
+            l.sprite(HELMET, vec2(248. + i as f32 * 25., 30.), 25.);
         }
         l.texto(
             &format!("{}s", self.reloj as u32),

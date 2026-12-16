@@ -12,7 +12,7 @@
 use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, sonar};
+use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "proyecto-nutria",
@@ -43,14 +43,14 @@ pub const FICHA: Ficha = Ficha {
     nuevo: || Box::new(ProyectoNutria::nuevo()),
 };
 
-// Celdas del atlas (arte/proyecto-nutria.json).
+// Sprite slots in assets/proyecto-nutria.png.
 const PARADO: usize = 0;
 const CORRE_A: usize = 1;
 const CORRE_B: usize = 2;
 const SALTA: usize = 3;
 const BOLA: usize = 4;
 const POLLO_A: usize = 5;
-const POLLO_B: usize = 6;
+const FLAP: [usize; 4] = [POLLO_A, 11, 6, 12];
 const PISTOLA: usize = 7;
 const LASER: usize = 8;
 const CAJA_ARMAS: usize = 9;
@@ -812,7 +812,7 @@ impl Minijuego for ProyectoNutria {
             }
             let r = Rect::new(r.x - cam, r.y, r.w, r.h);
             l.surface(r, 0);
-            draw_rectangle(r.x, r.y, r.w, 6., Color::from_hex(0x42731a));
+            l.tile(Rect::new(r.x, r.y, r.w, r.h.min(10.)), Tile::Moss);
             draw_rectangle(r.x, r.y, r.w, 3., Color::from_hex(0x9ad43d));
             draw_rectangle(r.x, r.bottom() - 3., r.w, 3., Color::from_hex(0x392931));
         };
@@ -831,8 +831,7 @@ impl Minijuego for ProyectoNutria {
             let pasos = ((b.x - a.x).abs() / 9.0).ceil() as i32;
             for k in 0..=pasos {
                 let p = a.lerp(b, k as f32 / pasos as f32) + vec2(-cam, 5.0);
-                draw_circle(p.x, p.y, 6.0, Color::from_hex(0x755b55));
-                draw_circle(p.x, p.y, 2.5, Color::from_hex(0xb0947a));
+                l.sprite(13, p, 16.);
             }
         }
 
@@ -853,8 +852,8 @@ impl Minijuego for ProyectoNutria {
                 l.sprite_ex(POLLO_A, centro, 72.0, t * 12.0, espejo, ROJO);
                 continue;
             }
-            let paso = if c.vx.abs() > 20.0 && (self.tiempo * 8.0) as i32 % 2 == 0 {
-                POLLO_B
+            let paso = if c.vx.abs() > 20.0 {
+                FLAP[(self.tiempo * 11.) as usize % FLAP.len()]
             } else {
                 POLLO_A
             };
@@ -941,16 +940,13 @@ impl Minijuego for ProyectoNutria {
 
         crate::ui::badge(124., 321.);
         for i in 0..3 {
-            draw_rectangle(
-                141. + i as f32 * 22.,
-                24.,
-                20.,
-                12.,
-                if i < self.vidas {
-                    Color::from_hex(0xff524b)
-                } else {
-                    DARKGRAY
-                },
+            l.sprite_ex(
+                14,
+                vec2(151. + i as f32 * 22., 30.),
+                21.,
+                0.,
+                false,
+                if i < self.vidas { WHITE } else { DARKGRAY },
             );
         }
         l.texto(

@@ -28,8 +28,8 @@ pub const FICHA: Ficha = Ficha {
     nuevo: || Box::new(MeaningOfChristmas::nuevo()),
 };
 
-// Celdas del atlas (arte/the-meaning-of-christmas.json).
-const REGALO: usize = 0; // los tres regalos: 0, 1 y 2
+// Sprite slots in assets/the-meaning-of-christmas.png.
+const REGALO: usize = 0; // Four wrapping colors share one bow silhouette.
 const FUEGO: usize = 4; // los cuatro cuadros de la llama: 4 a 7
 const BILLETES: usize = 8;
 const MONEDAS: usize = 9;
@@ -124,7 +124,7 @@ impl MeaningOfChristmas {
         let x = (rand::gen_range(0, COLUMNAS) as f32 + 0.5) * ANCHO_COLUMNA;
         Regalo {
             pos: vec2(x, -MEDIO - LADO * rand::gen_range(0, 5) as f32),
-            tipo: rand::gen_range(0, 3),
+            tipo: rand::gen_range(0, 4),
             quemado: false,
             encendido: 0.,
             elegido: false,

@@ -22,6 +22,7 @@ pub const FICHA: Ficha = Ficha {
         start: None,
         zonas: &[],
     },
+    outlined: &[0, 1, SALTA, CAE, MONEDA, 9, 10],
     atlas: include_bytes!("../../assets/super-happy-jump.png"),
     nuevo: || Box::new(SuperHappyJump::nuevo()),
 };
@@ -35,6 +36,9 @@ const CACTUS: usize = 5;
 const CERCA: usize = 6;
 const POLVO: usize = 7;
 const FLOR: usize = 8;
+const CACTUS_TOP: usize = 11;
+const CACTUS_STEM: usize = 12;
+const CACTUS_BOTTOM: usize = 13;
 
 const SUELO: f32 = 470.0;
 const HEROE_X: f32 = 220.0;
@@ -204,23 +208,38 @@ impl Minijuego for SuperHappyJump {
     }
 
     fn dibujar_vertical(&self, l: &Lienzo, view: Rect) {
+        // Keep the warm canyon in the distance. Only the solid columns are vivid green.
+        draw_rectangle(
+            view.x,
+            view.y,
+            view.w,
+            view.h,
+            Color::new(0.73, 0.91, 1., 0.27),
+        );
         for k in 0..8 {
             let n = (self.x * 0.5 / 160.0) as i32 + k;
             let x = n as f32 * 160.0 - self.x * 0.5;
             if n % 3 != 0 {
                 l.sprite_ex(
                     CACTUS,
-                    vec2(x, SUELO - 40.0),
-                    80.0,
+                    vec2(x, SUELO - 26.),
+                    58.,
                     0.0,
                     n % 2 == 0,
-                    Color::new(0.75, 0.9, 0.85, 1.0),
+                    Color::new(0.52, 0.76, 0.92, 0.48),
                 );
             }
         }
         for k in 0..26 {
             let x = k as f32 * 40.0 - self.x % 40.0;
-            l.sprite(CERCA, vec2(x, SUELO - 18.0), 40.0);
+            l.sprite_ex(
+                CERCA,
+                vec2(x, SUELO - 14.),
+                40.,
+                0.,
+                false,
+                Color::new(0.76, 0.66, 0.75, 0.43),
+            );
         }
         l.surface_in(
             Rect::new(-self.x, SUELO, ANCHO + self.x, view.bottom() - SUELO),
@@ -232,7 +251,15 @@ impl Minijuego for SuperHappyJump {
             Tile::Canyon,
             view,
         );
-        draw_rectangle(0., SUELO, ANCHO, 3., Color::from_hex(0xffc76c));
+        draw_rectangle(
+            0.,
+            SUELO + 12.,
+            ANCHO,
+            view.bottom() - SUELO - 12.,
+            Color::new(0.19, 0.08, 0.26, 0.32),
+        );
+        draw_rectangle(0., SUELO, ANCHO, 4., Color::from_hex(0xffdf94));
+        draw_rectangle(0., SUELO + 12., ANCHO, 2., Color::from_hex(0x793d38));
         for k in 0..6 {
             let n = (self.x / 230.0) as i32 + k;
             l.sprite(
@@ -264,17 +291,33 @@ impl Minijuego for SuperHappyJump {
                     c.h += c.y - view.y;
                     c.y = view.y;
                 }
-                let tip = if i == 0 { c.bottom() - 9. } else { c.y };
-                l.tile_in(c, Tile::Cactus, view);
-                let edge = Color::from_hex(0x164830);
-                draw_rectangle_lines(c.x, c.y, c.w, c.h, 3., edge);
-                draw_rectangle(c.x, tip, c.w, 9., edge);
-                draw_rectangle(c.x + 2., tip + 2., c.w - 4., 5., Color::from_hex(0x9bcc4a));
-                draw_rectangle(c.x + 5., tip + 2., c.w * 0.3, 2., Color::from_hex(0xfef292));
+                if !view.overlaps(&c) {
+                    continue;
+                }
+                // Keep the cap flush with the gap. Stretch only the repeating stem.
+                let cap = 34_f32.min(c.h);
+                let (slot, tip, stem) = if i == 0 {
+                    (CACTUS_BOTTOM, c.bottom() - cap, c.y)
+                } else {
+                    (CACTUS_TOP, c.y, c.y + cap)
+                };
+                let pieces = ((c.h - cap) / 66.).round().max(1.) as usize;
+                let h = (c.h - cap) / pieces as f32;
+                for k in 0..pieces {
+                    l.prop(CACTUS_STEM, Rect::new(c.x, stem + k as f32 * h, c.w, h));
+                }
+                l.prop(slot, Rect::new(c.x, tip, c.w, cap));
             }
             if par.moneda {
                 let salto = (self.tiempo * 5.0 + par.x).sin() * 4.0;
-                l.sprite(MONEDA, vec2(par.x - self.x, par.hueco + salto), 44.0);
+                let coin = vec2(x, par.hueco + salto);
+                draw_circle(
+                    coin.x,
+                    coin.y,
+                    27. + salto * 0.4,
+                    Color::new(1., 0.99, 0.68, 0.34),
+                );
+                l.sprite(MONEDA, coin, 44.0);
             }
         }
 

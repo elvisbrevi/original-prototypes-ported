@@ -27,6 +27,7 @@ pub const FICHA: Ficha = Ficha {
         start: None,
         zonas: &[],
     },
+    outlined: &[PELOTA],
     atlas: include_bytes!("../../assets/retro-penal.png"),
     nuevo: || Box::new(RetroPenal::nuevo()),
 };
@@ -239,6 +240,14 @@ impl Minijuego for RetroPenal {
     }
 
     fn dibujar_vertical(&self, l: &Lienzo, view: Rect) {
+        // Recess the crowd behind the posts and the yellow keeper.
+        draw_rectangle(
+            view.x,
+            view.y,
+            view.w,
+            LINEA - view.y,
+            Color::new(0.04, 0.09, 0.23, 0.43),
+        );
         let cal = Color::new(1.0, 1.0, 1.0, 0.75);
         draw_rectangle(0.0, LINEA - 2.0, ANCHO, 4.0, cal);
         draw_rectangle_lines(160.0, LINEA - 2.0, 640.0, 175.0, 4.0, cal);
@@ -250,7 +259,7 @@ impl Minijuego for RetroPenal {
             TRAVESANO,
             der - izq,
             LINEA - TRAVESANO,
-            Color::new(0.08, 0.18, 0.3, 0.28),
+            Color::new(0.06, 0.16, 0.3, 0.52),
         );
         let hilo = Color::new(1.0, 1.0, 1.0, 0.59);
         for k in 1..20 {

@@ -11,7 +11,7 @@ use std::collections::{HashSet, VecDeque};
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, WIDE, sonar};
+use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Ledge, Lienzo, Minijuego, WIDE, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "one-button-prototype",
@@ -29,6 +29,7 @@ pub const FICHA: Ficha = Ficha {
         start: None,
         zonas: &[],
     },
+    outlined: &[0, 1, SALTA, CAE, 11, 12, ESTRELLA],
     atlas: include_bytes!("../../assets/one-button-prototype.png"),
     nuevo: || Box::new(OneButton::nuevo()),
 };
@@ -1015,10 +1016,16 @@ impl OneButton {
             );
         }
 
-        let oscura = Color::from_hex(0x321e36);
-        let musgo = Color::from_hex(0x7da33c);
+        let ink = Color::from_hex(0x171734);
         for &(slot, root, size) in &self.nivel.adornos {
-            l.sprite(slot, plant_center(slot, root, size) - cam, size);
+            l.sprite_ex(
+                slot,
+                plant_center(slot, root, size) - cam,
+                size,
+                0.,
+                false,
+                Color::from_hex(0x9afcde),
+            );
         }
         for s in &self.nivel.solidos {
             let r = Rect::new(s.r.x - cam.x, s.r.y - cam.y, s.r.w, s.r.h);
@@ -1026,25 +1033,28 @@ impl OneButton {
                 continue;
             }
             match s.tipo {
-                Tipo::Suelo => {
-                    l.surface_in(Rect::new(r.x, r.y, r.w, view.bottom() - r.y), 2, view);
-                    l.tile_in(Rect::new(r.x, r.y, r.w, 12.), Tile::Moss, view);
-                    draw_rectangle(r.x, r.y + 11., r.w, 3., oscura);
-                    draw_rectangle(r.x, r.y, r.w, 2., musgo);
+                Tipo::Suelo | Tipo::Bloque => {
+                    let mut cliff = r;
+                    if s.tipo == Tipo::Suelo {
+                        cliff.h = view.bottom() - cliff.y;
+                    }
+                    let lip = cliff.h.min(25.);
+                    let base = Rect::new(cliff.x, cliff.y + lip, cliff.w, cliff.h - lip);
+                    if base.h > 0. {
+                        l.ledge(base, Ledge::Basalt, view);
+                        draw_rectangle(
+                            base.x,
+                            base.y,
+                            base.w,
+                            base.h,
+                            Color::new(0.08, 0.05, 0.22, 0.5),
+                        );
+                    }
+                    l.ledge(Rect { h: lip, ..cliff }, Ledge::Clover, view);
+                    draw_rectangle_lines(cliff.x, cliff.y, cliff.w, cliff.h, 3., ink);
                 }
-                Tipo::Bloque => {
-                    l.surface_in(r, 2, view);
-                    draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0, oscura);
-                }
-                Tipo::Piso => {
-                    l.tile_in(r, Tile::Oak, view);
-                    draw_rectangle(r.x, r.y + r.h - 3.0, r.w, 3.0, oscura);
-                    draw_rectangle(r.x, r.y, r.w, 3.0, musgo);
-                }
-                Tipo::ParedDer | Tipo::ParedIzq => {
-                    l.tile_in(r, Tile::Timber, view);
-                    draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, oscura);
-                }
+                Tipo::Piso => l.ledge(r, Ledge::Plank, view),
+                Tipo::ParedDer | Tipo::ParedIzq => l.post(r),
             }
         }
         for p in &self.nivel.pinchos {

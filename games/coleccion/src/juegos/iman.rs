@@ -12,7 +12,9 @@ use macroquad::prelude::*;
 use macroquad::rand::gen_range;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, sonar, sostener};
+use crate::comun::{
+    ALTO, ANCHO, DT, Entrada, Ficha, Ledge, Lienzo, Minijuego, Tile, WIDE, sonar, sostener,
+};
 
 pub const FICHA: Ficha = Ficha {
     slug: "iman",
@@ -39,6 +41,7 @@ pub const FICHA: Ficha = Ficha {
         start: None,
         zonas: &[],
     },
+    outlined: &[],
     atlas: include_bytes!("../../assets/iman.png"),
     nuevo: || Box::new(Iman::nuevo()),
 };
@@ -743,12 +746,7 @@ impl Minijuego for Iman {
                 let (y0, y1) = (a.desde - 40.0 - cam.y, a.hasta + r.h - cam.y);
                 draw_line(r.x + dx, y0, r.x + dx, y1, 3.0, Color::from_hex(0x4d5559));
             }
-            l.tile(r, Tile::Girder);
-            draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0, Color::from_hex(0x5a1a10));
-            for k in 0..5 {
-                let x = r.x + 18.0 + k as f32 * 28.5;
-                draw_circle(x, r.y + r.h / 2.0, 3.0, Color::from_hex(0x5a1a10));
-            }
+            l.ledge(r, Ledge::Conduit, WIDE);
         }
         let fx = x1 - 90.0;
         let base = (self.fijos.iter())

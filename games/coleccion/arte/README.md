@@ -12,15 +12,23 @@ animation. The Electric Eel Attack uses three additional rows below the portrait
 | The Electric Eel Attack | Run 0, 16, 1, 17. Swim 5, 6, 8, 9. Charged swim 7, 18, 19, 20 |
 | Go Ball | Rotate ball 0 and saw 7. Highlight 6 |
 | The Meaning of Christmas | Wrapping variants 0–3 and flames 4–7 |
-| Super Happy Jump | Run 0, 9, 1, 10. Jump 2 and fall 3 |
+| Super Happy Jump | Run 0, 9, 1, 10. Jump 2, fall 3, and cactus cap, stem and inverted cap 11–13 |
 | Keep It Up | Idle, watch, kick and stunned poses 0–3 |
 | Retro Penalty | Striker 0–5 and goalkeeper 6–9 |
 | One Button Prototype | Run 0, 11, 1, 12 and dragon 4, 13, 5, 14 |
 | Neuro Battle | Pulse 0, 8, 9, 10 and virus 5, 6, 11, 12 |
 | Da Car | Rider 2, 7, 8 and crash 3. Dust 4, 9 |
 
+The renderer adds a cream outline to the gameplay poses listed in each game's
+`outlined` field. Keep the gallery portrait in slot 15 out of that list.
+
+The left 627 × 627 pixels of [ledges.jpg](../assets/gallery/ledges.jpg) hold six
+horizontal strips. From top to bottom they are clover, basalt, planks, riverbank,
+inlaid stone and electrical conduits. `Ledge::source` selects the repeat boundaries.
+The 314 × 627 panel on the right is the power station in The Electric Eel Attack.
+
 The nine cells in [materials.jpg](../assets/gallery/materials.jpg) follow the order
-of the `Tile` enum in [comun.rs](../src/comun.rs). The renderer clips each repeated
+of the `Tile` enum in [comun.rs](../src/comun.rs). Slot 4 is reserved for the old cactus. The renderer clips each repeated
 texture to the visible part of the object.
 
 The JSON files here describe the earlier prototypes. Running `tools/arte.py` writes

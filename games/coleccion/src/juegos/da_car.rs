@@ -33,6 +33,7 @@ pub const FICHA: Ficha = Ficha {
         start: None,
         zonas: &[],
     },
+    outlined: &[PILOTO, 7, 8],
     atlas: include_bytes!("../../assets/da-car.png"),
     nuevo: || Box::new(DaCar::nuevo()),
 };
@@ -532,9 +533,10 @@ impl Minijuego for DaCar {
 
     fn dibujar(&self, l: &Lienzo) {
         l.landscape(self.camara.x);
+        draw_rectangle(0., 0., ANCHO, ALTO, Color::new(0.65, 0.75, 1., 0.17));
         let cam = self.camara;
         let suelo = self.original.suelo - cam.y;
-        let borde = Color::from_hex(0x632f2b);
+        let borde = Color::from_hex(0x421e3d);
         let paso = 6.0;
         for k in 0..(ANCHO / paso) as i32 + 1 {
             let x = k as f32 * paso;
@@ -553,14 +555,14 @@ impl Minijuego for DaCar {
                     Rect::new(x, top, paso, suelo - top),
                 );
                 draw_line(a.x, a.y, b.x, b.y, 6., borde);
-                draw_line(a.x, a.y - 1., b.x, b.y - 1., 3., Color::from_hex(0xffc269));
+                draw_line(a.x, a.y - 1., b.x, b.y - 1., 3., Color::from_hex(0xffdc84));
             }
         }
         l.tile(
             Rect::new(-cam.x.max(0.), suelo, ANCHO + cam.x.max(0.), 14.),
             Tile::Canyon,
         );
-        draw_line(0., suelo, ANCHO, suelo, 3., Color::from_hex(0xffc269));
+        draw_line(0., suelo, ANCHO, suelo, 3., Color::from_hex(0xffdc84));
         l.surface(
             Rect::new(-cam.x.max(0.), suelo + 12., ANCHO + cam.x.max(0.), ALTO),
             3,

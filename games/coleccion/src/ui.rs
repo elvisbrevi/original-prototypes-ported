@@ -155,18 +155,20 @@ impl Gallery {
         }
         let terrain = jpg(include_bytes!("../assets/gallery/terrain.jpg"));
         let materials = jpg(include_bytes!("../assets/gallery/materials.jpg"));
+        let ledges = jpg(include_bytes!("../assets/gallery/ledges.jpg"));
         let mut covers = Vec::new();
         let mut canvases = Vec::new();
         for f in LISTA {
             let (sheet, cell) = f.artwork;
             covers.push(Panel::quadrant(&exhibits[sheet], cell));
             canvases.push(Lienzo::nuevo(
-                f.atlas,
+                f,
                 font.clone(),
                 Panel::quadrant(&backgrounds[sheet], cell),
                 factory.clone(),
                 terrain.clone(),
                 materials.clone(),
+                ledges.clone(),
             ));
         }
         Self {

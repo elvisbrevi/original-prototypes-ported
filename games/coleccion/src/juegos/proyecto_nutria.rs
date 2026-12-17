@@ -39,6 +39,7 @@ pub const FICHA: Ficha = Ficha {
         start: None,
         zonas: &[],
     },
+    outlined: &[PARADO, CORRE_A, CORRE_B, SALTA, BOLA],
     atlas: include_bytes!("../../assets/proyecto-nutria.png"),
     nuevo: || Box::new(ProyectoNutria::nuevo()),
 };
@@ -804,7 +805,7 @@ impl Minijuego for ProyectoNutria {
     fn dibujar(&self, l: &Lienzo) {
         let cam = self.camara;
         l.landscape(cam);
-        draw_rectangle(0., 0., ANCHO, ALTO, Color::new(0.95, 0.96, 0.78, 0.16));
+        draw_rectangle(0., 0., ANCHO, ALTO, Color::new(0.67, 0.86, 0.91, 0.32));
         // Rocas planas: gris pardo con piedras más claras y musgo encima.
         let roca = |r: Rect| {
             if r.right() < cam || r.x > cam + ANCHO {

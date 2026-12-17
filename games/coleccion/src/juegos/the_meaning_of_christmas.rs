@@ -24,6 +24,7 @@ pub const FICHA: Ficha = Ficha {
         start: None,
         zonas: &[],
     },
+    outlined: &[],
     atlas: include_bytes!("../../assets/the-meaning-of-christmas.png"),
     nuevo: || Box::new(MeaningOfChristmas::nuevo()),
 };

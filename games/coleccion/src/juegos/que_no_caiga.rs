@@ -27,6 +27,7 @@ pub const FICHA: Ficha = Ficha {
         start: None,
         zonas: &[],
     },
+    outlined: &[PELOTA, BOMBA, BRILLA],
     atlas: include_bytes!("../../assets/que-no-caiga.png"),
     nuevo: || Box::new(QueNoCaiga::nuevo()),
 };

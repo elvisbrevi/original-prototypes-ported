@@ -140,6 +140,8 @@ pub struct Ficha {
     pub tactil: ConfigTactil,
     /// Four columns of 128 px sprites, including the museum sticker in slot 15.
     pub atlas: &'static [u8],
+    /// Gameplay frames with a light outer stroke around the original ink.
+    pub outlined: &'static [usize],
     pub nuevo: fn() -> Box<dyn Minijuego>,
 }
 
@@ -150,11 +152,35 @@ pub enum Tile {
     Steel,
     Girder,
     Moss,
-    Cactus,
-    Canyon,
+    Canyon = 5, // Slot 4 is the retired cactus texture.
     Tissue,
     Brick,
     Timber,
+}
+
+/// A complete side profile, including its upper lip and lower shadow.
+#[derive(Clone, Copy)]
+pub enum Ledge {
+    Clover,
+    Basalt,
+    Plank,
+    Bank,
+    Inlay,
+    Conduit,
+}
+
+impl Ledge {
+    // Crop at matching seams in the six painted strips of gallery/ledges.jpg.
+    fn source(self) -> Rect {
+        match self {
+            Self::Clover => Rect::new(1., 5., 313.5, 99.),
+            Self::Basalt => Rect::new(97., 107., 389.5, 100.),
+            Self::Plank => Rect::new(54., 210., 280., 103.),
+            Self::Bank => Rect::new(1., 315., 313.5, 102.),
+            Self::Inlay => Rect::new(122.5, 420., 255., 102.),
+            Self::Conduit => Rect::new(1., 524., 241., 101.),
+        }
+    }
 }
 
 /// Donde dibujan los minijuegos: el atlas de su juego y la fuente de la colección.
@@ -165,6 +191,52 @@ pub struct Lienzo {
     factory: crate::ui::Panel,
     terrain: Texture2D,
     materials: Texture2D,
+    ledges: Texture2D,
+}
+
+impl Ficha {
+    /// Bake the cream rim once on load. Sample within the cell so that a
+    /// neighbouring pose cannot leave a mark on an animation or portrait.
+    pub fn sprites(&self) -> Image {
+        let mut sheet = Image::from_file_with_format(self.atlas, Some(ImageFormat::Png)).unwrap();
+        if self.outlined.is_empty() {
+            return sheet;
+        }
+        let stride = sheet.width as usize;
+        let original = sheet.get_image_data().to_vec();
+        let output = sheet.get_image_data_mut();
+        for &slot in self.outlined {
+            let start = (slot / 4 * stride + slot % 4) * 128;
+            for y in 0..128usize {
+                for x in 0..128usize {
+                    let i = start + y * stride + x;
+                    if original[i][3] >= 128 {
+                        continue;
+                    }
+                    let edge = [
+                        (3, 0),
+                        (2, 2),
+                        (0, 3),
+                        (-2, 2),
+                        (-3, 0),
+                        (-2, -2),
+                        (0, -3),
+                        (2, -2),
+                    ]
+                    .iter()
+                    .any(|&(dx, dy)| {
+                        let u = x.wrapping_add_signed(dx);
+                        let v = y.wrapping_add_signed(dy);
+                        u < 128 && v < 128 && original[start + v * stride + u][3] > 180
+                    });
+                    if edge {
+                        output[i] = [255, 245, 208, 244];
+                    }
+                }
+            }
+        }
+        sheet
+    }
 }
 
 impl Lienzo {
@@ -172,14 +244,15 @@ impl Lienzo {
     const CELDA: f32 = 128.0;
 
     pub fn nuevo(
-        atlas: &[u8],
+        game: &Ficha,
         fuente: Font,
         background: crate::ui::Panel,
         factory: crate::ui::Panel,
         terrain: Texture2D,
         materials: Texture2D,
+        ledges: Texture2D,
     ) -> Self {
-        let atlas = Texture2D::from_file_with_format(atlas, Some(ImageFormat::Png));
+        let atlas = Texture2D::from_image(&game.sprites());
         atlas.set_filter(FilterMode::Linear);
         Self {
             atlas,
@@ -188,6 +261,7 @@ impl Lienzo {
             factory,
             terrain,
             materials,
+            ledges,
         }
     }
 
@@ -221,7 +295,6 @@ impl Lienzo {
             cell.y - 10.,
         );
         let size = match material {
-            Tile::Cactus => vec2(r.w, 105.),
             Tile::Oak | Tile::Girder => vec2(150., 94.),
             Tile::Moss => vec2(86., 64.),
             Tile::Timber => vec2(62., 124.),
@@ -229,6 +302,77 @@ impl Lienzo {
             _ => vec2(164., 164.),
         };
         Self::repeat(&self.materials, src, size, r, view);
+    }
+
+    /// Fit the whole edge even on thin platforms. Keep both end fittings visible.
+    pub fn ledge(&self, r: Rect, style: Ledge, view: Rect) {
+        let Some(clip) = view.intersect(r) else {
+            return;
+        };
+        if clip.w <= 0. || clip.h <= 0. {
+            return;
+        }
+        let src = style.source();
+        let width = match style {
+            Ledge::Plank => 68.,
+            Ledge::Conduit => 58.,
+            Ledge::Basalt => 208.,
+            _ => 96.,
+        };
+        let columns = (r.w / width).round().max(1.);
+        let tile_w = r.w / columns;
+        if matches!(style, Ledge::Basalt) {
+            // Stagger the masonry by half a brick. Its origin stays in world space.
+            let mut row = Rect::new(r.x, r.y, r.w, 46.);
+            let offset = tile_w / 6.;
+            while row.y < clip.bottom() {
+                Self::repeat(&self.ledges, src, vec2(tile_w, row.h), row, clip);
+                row.y += row.h;
+                row.x = if row.x == r.x { r.x - offset } else { r.x };
+                row.w = r.right() - row.x;
+            }
+        } else {
+            Self::repeat(&self.ledges, src, vec2(tile_w, r.h), r, clip);
+        }
+    }
+
+    /// The tower occupies the right side of the ledge sheet.
+    pub fn tower(&self, r: Rect, opacity: f32) {
+        draw_texture_ex(
+            &self.ledges,
+            r.x,
+            r.y,
+            Color {
+                a: opacity,
+                ..WHITE
+            },
+            DrawTextureParams {
+                source: Some(Rect::new(628., 1., 312., 625.)),
+                dest_size: Some(r.size()),
+                ..Default::default()
+            },
+        );
+    }
+
+    /// Turn the metal strip upright so narrow walls still have two bolted ends.
+    pub fn post(&self, r: Rect) {
+        let count = (r.h / (r.w * 3.5)).round().max(1.) as usize;
+        let span = r.h / count as f32;
+        for i in 0..count {
+            let center = vec2(r.center().x, r.y + (i as f32 + 0.5) * span);
+            draw_texture_ex(
+                &self.ledges,
+                center.x - span * 0.5,
+                center.y - r.w * 0.5,
+                WHITE,
+                DrawTextureParams {
+                    source: Some(Ledge::Conduit.source()),
+                    rotation: std::f32::consts::FRAC_PI_2,
+                    dest_size: Some(vec2(span, r.w)),
+                    ..Default::default()
+                },
+            );
+        }
     }
 
     fn repeat(image: &Texture2D, src: Rect, tile: Vec2, r: Rect, view: Rect) {
@@ -340,7 +484,13 @@ impl Lienzo {
             color,
             DrawTextureParams {
                 dest_size: Some(r.size()),
-                source: Some(Rect::new((i % 4) as f32 * c, (i / 4) as f32 * c, c, c)),
+                // Avoid sampling a neighbouring pose along the edges of full-bleed props.
+                source: Some(Rect::new(
+                    (i % 4) as f32 * c + 0.5,
+                    (i / 4) as f32 * c + 0.5,
+                    c - 1.,
+                    c - 1.,
+                )),
                 rotation: giro,
                 flip_x: espejo,
                 ..Default::default()

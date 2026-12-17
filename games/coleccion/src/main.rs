@@ -456,7 +456,8 @@ mod tests {
         for game in LISTA {
             let last = match game.slug {
                 "que-no-caiga" => 8,
-                "da-car" | "iman" | "super-happy-jump" => 10,
+                "da-car" | "iman" => 10,
+                "super-happy-jump" => 13,
                 "go-ball" | "retro-penal" | "the-meaning-of-christmas" => 11,
                 "neuro-battle" => 12,
                 "one-button-prototype" | "proyecto-nutria" => 14,
@@ -477,6 +478,33 @@ mod tests {
                 });
                 assert!(visible, "{} missing sprite {slot}", game.slug);
             }
+        }
+    }
+
+    #[test]
+    fn character_outlines_stay_in_the_selected_cells() {
+        for game in LISTA.iter().filter(|game| !game.outlined.is_empty()) {
+            let source = Image::from_file_with_format(game.atlas, Some(ImageFormat::Png)).unwrap();
+            let painted = game.sprites();
+            let mut changed = std::collections::HashSet::new();
+            for (i, (before, after)) in source
+                .get_image_data()
+                .iter()
+                .zip(painted.get_image_data())
+                .enumerate()
+            {
+                if before != after {
+                    assert!(before[3] < 128 && after[3] > before[3], "{}", game.slug);
+                    changed.insert((i / 512 / 128) * 4 + (i % 512 / 128));
+                }
+            }
+            assert!(!changed.contains(&15));
+            assert_eq!(
+                changed,
+                game.outlined.iter().copied().collect(),
+                "{}",
+                game.slug
+            );
         }
     }
 

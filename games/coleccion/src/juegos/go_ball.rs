@@ -31,6 +31,7 @@ pub const FICHA: Ficha = Ficha {
         start: None,
         zonas: &[],
     },
+    outlined: &[BOLA, DIAMANTE],
     atlas: include_bytes!("../../assets/go-ball.png"),
     nuevo: || Box::new(GoBall::nuevo()),
 };
@@ -1386,7 +1387,20 @@ fn dibujar_caja(l: &Lienzo, c: &Caja, x: f32, marcada: bool) {
     // Las que se arrastran llevan flechas; la que mueve el teclado o el puntero, un marco.
     if let Some(vertical) = c.arrastrable() {
         let m = vec2(x + w / 2.0, y + h.min(140.0) / 2.0);
-        let col = Color::new(1.0, 1.0, 1.0, 0.8);
+        let col = Color::from_hex(0xfff5dc);
+        let pad = if vertical {
+            vec2(22., 40.)
+        } else {
+            vec2(40., 22.)
+        };
+        draw_ellipse(
+            m.x,
+            m.y,
+            pad.x,
+            pad.y.min(h * 0.48),
+            0.,
+            Color::new(0.04, 0.15, 0.28, 0.8),
+        );
         let (a, b) = if vertical {
             (vec2(0.0, 1.0), vec2(1.0, 0.0))
         } else {

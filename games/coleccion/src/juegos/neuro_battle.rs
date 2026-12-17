@@ -42,6 +42,7 @@ pub const FICHA: Ficha = Ficha {
         start: None,
         zonas: &[],
     },
+    outlined: &[BALA],
     atlas: include_bytes!("../../assets/neuro-battle.png"),
     nuevo: || Box::new(NeuroBattle::nuevo()),
 };
@@ -477,6 +478,7 @@ impl Minijuego for NeuroBattle {
 
     fn dibujar(&self, l: &Lienzo) {
         l.landscape(self.camara.x * 12.);
+        draw_rectangle(0., 0., ANCHO, ALTO, Color::new(0.09, 0.05, 0.27, 0.39));
         // Las paredes de la arena, con sus franjas de luz.
         let [x0, y0, x1, y1] = self.arena;
         let pared = Color::from_hex(0x7a1010);
@@ -526,7 +528,7 @@ impl Minijuego for NeuroBattle {
                 WHITE
             };
             let pt = self.pantalla(z.p);
-            draw_circle(pt.x, pt.y, 0.59 * PX, Color::from_hex(0xff7668));
+            draw_circle(pt.x, pt.y, 0.59 * PX, Color::from_hex(0xffb66b));
             l.sprite_ex(celda, self.pantalla(z.p), 1.15 * PX, z.fase, false, color);
         }
         for (p, v, _) in &self.balas {

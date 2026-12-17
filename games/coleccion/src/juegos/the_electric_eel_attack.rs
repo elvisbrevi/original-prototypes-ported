@@ -17,7 +17,9 @@ use std::f32::consts::PI;
 use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, sonar};
+use crate::comun::{
+    ALTO, ANCHO, Azar, DT, Entrada, Ficha, Ledge, Lienzo, Minijuego, Tile, WIDE, sonar,
+};
 
 pub const FICHA: Ficha = Ficha {
     slug: "the-electric-eel-attack",
@@ -44,6 +46,7 @@ pub const FICHA: Ficha = Ficha {
         start: None,
         zonas: &[],
     },
+    outlined: &[0, 1, QUIETO, SALTA, ELECTROCUTADO, PILA, MAPA, 16, 17],
     atlas: include_bytes!("../../assets/the-electric-eel-attack.png"),
     nuevo: || Box::new(ElectricEel::nuevo()),
 };
@@ -982,7 +985,9 @@ impl Minijuego for ElectricEel {
     fn dibujar(&self, l: &Lienzo) {
         let pal = paleta(self.n.tema);
         l.landscape(self.camara.x);
-        if self.n.tema != Tema::Campo {
+        if self.n.tema == Tema::Campo {
+            draw_rectangle(0., 0., ANCHO, ALTO, Color::new(0.72, 0.94, 1., 0.22));
+        } else {
             draw_rectangle(
                 0.,
                 0.,
@@ -998,6 +1003,7 @@ impl Minijuego for ElectricEel {
         for f in &self.n.fachadas {
             let r = self.en_pantalla(*f);
             l.tile(r, Tile::Brick);
+            draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.05, 0.09, 0.23, 0.56));
         }
         for k in self.n.kamikazes.iter().filter(|k| k.activo) {
             let electrico = !k.baja && !k.muerto;
@@ -1018,11 +1024,8 @@ impl Minijuego for ElectricEel {
         self.dibujar_objetos(l);
         for (f, a) in self.n.fachadas.iter().zip(&self.alfa_fachadas) {
             let r = self.en_pantalla(*f);
-            draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.2, 0.65, 0.78, *a));
-            let mut y = r.y + 30.0;
-            while y < r.bottom() {
-                draw_line(r.x, y, r.right(), y, 3.0, Color::new(0.1, 0.45, 0.4, *a));
-                y += 120.0;
+            if *a > 0. && r.overlaps(&WIDE) {
+                l.tower(r, *a);
             }
         }
         // Lo que queda fuera de un nivel más angosto que la pantalla.
@@ -1055,27 +1058,27 @@ fn paleta(t: Tema) -> Paleta {
     match t {
         Tema::Campo => Paleta {
             cielo: c(0x87ceeb),
-            suelo: c(0xe6bf45),
-            borde: c(0xa9a9b3),
-            muro: c(0xd9ad35),
+            suelo: c(0x924440),
+            borde: c(0x30203e),
+            muro: c(0x955436),
         },
         Tema::Cueva => Paleta {
-            cielo: c(0x3a2210),
-            suelo: c(0x9a9a9a),
-            borde: c(0xc8c8c8),
-            muro: c(0xb5651d),
+            cielo: c(0x302950),
+            suelo: c(0x585c93),
+            borde: c(0x161a40),
+            muro: c(0x484681),
         },
         Tema::Ciudad => Paleta {
-            cielo: c(0xe58ce5),
-            suelo: c(0x6f6f6f),
-            borde: c(0x3ccf4e),
-            muro: c(0x1f9e6e),
+            cielo: c(0x9787b4),
+            suelo: c(0x49557d),
+            borde: c(0x262045),
+            muro: c(0x6c4487),
         },
         Tema::Fabrica => Paleta {
-            cielo: c(0x8fbf3a),
-            suelo: c(0xb9b9b9),
-            borde: c(0xe0e0e0),
-            muro: c(0x9c4a1a),
+            cielo: c(0x476078),
+            suelo: c(0x32617b),
+            borde: c(0x0c2135),
+            muro: c(0x37405b),
         },
     }
 }
@@ -1116,7 +1119,15 @@ impl ElectricEel {
                 }
                 // Los arbustos de un trozo del campo no crecen en la cueva ni en la fábrica.
                 TipoDecor::Arbusto if matches!(self.n.tema, Tema::Campo | Tema::Ciudad) => {
-                    l.sprite(ARBUSTO, r.center(), r.w.max(r.h) * 1.3);
+                    let size = r.w.max(r.h).min(95.);
+                    l.sprite_ex(
+                        ARBUSTO,
+                        vec2(r.center().x, r.bottom() - size * 0.39),
+                        size,
+                        0.,
+                        false,
+                        Color::new(0.46, 0.82, 0.94, 0.72),
+                    );
                 }
                 TipoDecor::Arbusto => {}
             }
@@ -1125,7 +1136,7 @@ impl ElectricEel {
             let tinte = if self.n.tema == Tema::Ciudad {
                 Color::from_hex(0xff8a6a)
             } else {
-                WHITE
+                Color::new(1., 1., 1., 0.64)
             };
             for k in 0..3 {
                 let x = (k as f32 * 380.0 + self.tiempo * 14.0) % (ANCHO + 300.0) - 150.0;
@@ -1150,6 +1161,9 @@ impl ElectricEel {
                 r.h = fondo + 120.0 - r.y;
             }
             let r = self.en_pantalla(r);
+            if !WIDE.overlaps(&r) {
+                continue;
+            }
             if s.barril {
                 l.prop(22, r);
                 if self.ardiendo {
@@ -1160,55 +1174,64 @@ impl ElectricEel {
             }
             if let Some(i) = s.electrica {
                 let electrica = self.n.hunters[i].electrico();
-                let color = if electrica {
-                    Color::from_hex(0xffef3a)
-                } else {
-                    Color::from_hex(0x8d8d8d)
-                };
-                l.tile(r, Tile::Steel);
+                l.ledge(r, Ledge::Conduit, WIDE);
+                if electrica {
+                    let hot = Color::from_hex(0xffcf30);
+                    draw_rectangle(r.x, r.y, r.w, r.h, Color::new(1., 0.34, 0.03, 0.52));
+                    draw_rectangle(r.x, r.y, r.w, 3., hot);
+                    // The jagged conductor is visible throughout the dangerous phase.
+                    let mut x = r.x;
+                    while x + 16. <= r.right() {
+                        let y = r.center().y;
+                        let peak = y - 8. - 3. * (self.tiempo * 14. + x).sin();
+                        draw_line(x, y, x + 6., peak, 3., hot);
+                        draw_line(x + 6., peak, x + 10., y + 4., 3., WHITE);
+                        draw_line(x + 10., y + 4., x + 16., y, 3., hot);
+                        x += 16.;
+                    }
+                }
+                continue;
+            }
+            let wall = matches!(s.choque, Choque::Lateral | Choque::Inferior);
+            let style = match self.n.tema {
+                _ if s.mueve.is_some() || s.caja.is_some() => Ledge::Plank,
+                Tema::Campo => Ledge::Bank,
+                Tema::Cueva | Tema::Ciudad => Ledge::Inlay,
+                Tema::Fabrica => Ledge::Conduit,
+            };
+            if r.h > r.w * 2. && r.w <= 48. {
+                l.post(r);
+            } else if wall {
+                l.ledge(r, Ledge::Basalt, WIDE);
                 draw_rectangle(
                     r.x,
                     r.y,
                     r.w,
                     r.h,
                     Color {
-                        a: if electrica { 0.83 } else { 0.22 },
-                        ..color
+                        a: 0.28,
+                        ..pal.muro
                     },
                 );
-                draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, Color::from_hex(0x505050));
-                if electrica && (self.tiempo * 20.0) as i32 % 2 == 0 {
-                    let mut x = r.x + 6.0;
-                    while x < r.right() {
-                        draw_line(x, r.y, x + 6.0, r.y - 10.0, 2.0, YELLOW);
-                        x += 26.0;
-                    }
+            } else {
+                let lip = r.h.min(28.);
+                if r.h > lip {
+                    let body = Rect::new(r.x, r.y + lip, r.w, r.h - lip);
+                    l.ledge(body, Ledge::Basalt, WIDE);
+                    draw_rectangle(
+                        body.x,
+                        body.y,
+                        body.w,
+                        body.h,
+                        Color {
+                            a: 0.28,
+                            ..pal.suelo
+                        },
+                    );
                 }
-                continue;
+                l.ledge(Rect { h: lip, ..r }, style, WIDE);
             }
-            let (relleno, tapa) = match s.choque {
-                Choque::Lateral | Choque::Inferior => (pal.muro, None),
-                _ if s.mueve.is_some() => (Color::from_hex(0x7a5230), Some(pal.borde)),
-                _ => (pal.suelo, Some(pal.borde)),
-            };
-            let material = match self.n.tema {
-                _ if s.mueve.is_some() => Tile::Oak,
-                Tema::Campo => Tile::Canyon,
-                Tema::Cueva | Tema::Ciudad => Tile::Brick,
-                Tema::Fabrica => Tile::Steel,
-            };
-            l.tile(r, material);
-            draw_rectangle(r.x, r.y, r.w, r.h, Color { a: 0.2, ..relleno });
-            if let Some(tapa) = tapa {
-                if matches!(self.n.tema, Tema::Campo) && s.mueve.is_none() {
-                    l.tile(Rect::new(r.x, r.y, r.w, r.h.min(10.)), Tile::Moss);
-                } else {
-                    draw_rectangle(r.x, r.y, r.w, 3., tapa);
-                }
-            }
-            if s.caja.is_some() {
-                draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0, mezclar(relleno, BLACK, 0.4));
-            }
+            draw_rectangle_lines(r.x, r.y, r.w, r.h, 2., pal.borde);
         }
         // Los tubos de los kamikazes, donde se esconden.
         for k in &self.n.kamikazes {
@@ -1224,8 +1247,8 @@ impl ElectricEel {
                 continue;
             };
             let r = self.en_pantalla(Rect::new(k.pos.x - 4.0, tope - 4.0, 28.0, 14.0));
-            l.tile(r, Tile::Steel);
-            draw_rectangle(r.x, r.y, r.w, 4.0, Color::from_hex(0x9a6bff));
+            l.ledge(r, Ledge::Conduit, WIDE);
+            draw_rectangle(r.x, r.y, r.w, 3., Color::from_hex(0xff6e68));
         }
     }
 
@@ -1360,6 +1383,7 @@ impl ElectricEel {
         if self.t_nivel < 2.2 && self.estado == Estado::Jugando {
             let a = (2.2 - self.t_nivel).min(1.0);
             let sombra = Color::new(0.0, 0.0, 0.0, 0.6 * a);
+            draw_rectangle(0., 152., ANCHO, 124., Color::new(0.03, 0.08, 0.2, 0.54 * a));
             let numero = self.n.numero;
             let titulo = format!("LEVEL {numero}");
             l.texto(&titulo, vec2(ANCHO / 2.0 + 3.0, 203.0), 56.0, sombra);
@@ -1391,7 +1415,7 @@ impl ElectricEel {
             let color = if i < juntados {
                 WHITE
             } else {
-                Color::new(0.0, 0.0, 0.0, 0.4)
+                Color::new(0.55, 0.76, 1., 0.51)
             };
             l.sprite_ex(
                 MAPA,

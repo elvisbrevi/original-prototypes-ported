@@ -206,35 +206,71 @@ fn originales() -> Vec<Nivel> {
     niveles
 }
 
-/// El nivel nuevo número `g` (0 es el primero después del original): una fila de bloques, cada
-/// uno más alto que el anterior, y en cada tramo lo necesario para subir al siguiente con una de
-/// las soluciones de los escenarios originales.
+#[derive(Clone, Copy)]
+enum Puzzle {
+    DragCrate,
+    Beams,
+    RideLift,
+    PullDown,
+    CrateToBeam,
+    DragBarrel,
+    Hang,
+}
+
+// Each group has a vertical magnet puzzle, a horizontal pull and a jumping break.
+// Alternate between pulling a crate off a ledge and hanging from a high lift.
+// Keep the first wall magnetic even if the player has a perfect running jump.
+fn route(g: u32) -> Vec<Puzzle> {
+    use Puzzle::*;
+    match g {
+        0 => return vec![DragCrate, Beams],
+        1 => return vec![Hang, DragBarrel, RideLift],
+        _ => {}
+    }
+    let groups = (3 + (g - 2) / 3).min(5);
+    let first = gen_range(0, 2);
+    let mut puzzles = Vec::new();
+    for i in 0..groups {
+        let vertical = if (i + first).is_multiple_of(2) {
+            PullDown
+        } else {
+            Hang
+        };
+        let drag = match (i + g % 3) % 3 {
+            0 => DragCrate,
+            1 => DragBarrel,
+            _ => CrateToBeam,
+        };
+        let jump = if gen_range(0, 2) == 0 {
+            Beams
+        } else {
+            RideLift
+        };
+        let mut group = [vertical, drag, jump];
+        group.swap(1, gen_range(1, 3));
+        if i > 0 {
+            group.swap(0, gen_range(0, 3));
+        }
+        puzzles.extend(group);
+    }
+    puzzles
+}
+
+/// Generated levels follow the two original stages. Keep loose steps far enough
+/// from their targets that the player must drag them before jumping.
 fn generar(g: u32) -> Nivel {
     let d = (g as f32 / 12.0).min(1.0);
-    let tramos = (2 + (g + 1) / 3).min(5);
+    let puzzles = route(g);
+    let tramos = puzzles.len();
     // Las medidas se acercan al tope de su rango a medida que sube la dificultad.
     let medida = |a: f32, b: f32| gen_range(a, a + (b - a) * (0.4 + 0.6 * d));
     let velocidad = || if gen_range(0.0, 1.0) < d { 2.0 } else { 1.0 };
-    // Los acertijos se suman de a poco: los más fáciles primero.
-    let acertijos = match g {
-        0..=1 => 3,
-        2..=3 => 5,
-        _ => 7,
-    };
     let mut piezas = Vec::new();
     let (mut x, mut y) = (0.0, 0.0);
-    for k in 0..tramos {
-        let acertijo = if k > 0 && gen_range(0, 6) == 0 {
-            None
-        } else {
-            Some(gen_range(0, acertijos))
-        };
-        // Lo de cada tramo empieza a 90 px de su borde: ahí puede quedar la caja del anterior.
-        let (ancho, subida) = match acertijo {
-            // Un escalón que se salta sin ayuda.
-            None => (gen_range(180.0, 280.0), medida(50.0, 100.0)),
+    for puzzle in puzzles {
+        let (ancho, subida) = match puzzle {
             // Caja suelta: llevarla al muro con el imán y subirse a ella.
-            Some(0) => {
+            Puzzle::DragCrate => {
                 piezas.push(pieza(
                     Tipo::Caja,
                     x + gen_range(90.0, 150.0),
@@ -242,10 +278,10 @@ fn generar(g: u32) -> Nivel {
                     50.0,
                     50.0,
                 ));
-                (gen_range(320.0, 420.0), medida(130.0, 160.0))
+                (gen_range(460.0, 520.0), medida(140.0, 158.0))
             }
             // Vigas en zigzag (escenario 1).
-            Some(1) => {
+            Puzzle::Beams => {
                 let n = if gen_range(0.0, 1.0) < d { 3 } else { 2 };
                 let paso = medida(70.0, 95.0);
                 let ancho = 90.0 + 160.0 + 110.0 * (n - 1) as f32 + 30.0 + gen_range(0.0, 60.0);
@@ -260,7 +296,7 @@ fn generar(g: u32) -> Nivel {
                 (ancho, paso * (n + 1) as f32)
             }
             // Un ascensor al que se sube de un salto y que pasa sobre el muro (escenario 1).
-            Some(2) => {
+            Puzzle::RideLift => {
                 let (ancho, subida) = (gen_range(280.0, 360.0), medida(170.0, 260.0));
                 piezas.push(ascensor(
                     x + ancho - 150.0 - gen_range(5.0, 20.0),
@@ -271,14 +307,14 @@ fn generar(g: u32) -> Nivel {
                 (ancho, subida)
             }
             // La caja al borde del muro (escenario 1): se baja saltando con el imán.
-            Some(3) => {
-                let (ancho, subida) = (gen_range(260.0, 360.0), medida(130.0, 160.0));
+            Puzzle::PullDown => {
+                let (ancho, subida) = (gen_range(320.0, 390.0), medida(140.0, 158.0));
                 piezas.push(pieza(Tipo::Caja, x + ancho, y - subida - 50.0, 50.0, 50.0));
                 (ancho, subida)
             }
             // Una caja para alcanzar la viga y de la viga al muro (escenario 1).
-            Some(4) => {
-                let ancho = gen_range(380.0, 460.0);
+            Puzzle::CrateToBeam => {
+                let ancho = gen_range(630.0, 680.0);
                 let viga = medida(135.0, 155.0);
                 piezas.push(pieza(
                     Tipo::Viga,
@@ -297,7 +333,7 @@ fn generar(g: u32) -> Nivel {
                 (ancho, viga + medida(60.0, 95.0))
             }
             // El barril de escalón (escenario 2).
-            Some(5) => {
+            Puzzle::DragBarrel => {
                 piezas.push(pieza(
                     Tipo::Barril,
                     x + gen_range(90.0, 180.0),
@@ -305,11 +341,11 @@ fn generar(g: u32) -> Nivel {
                     50.0,
                     100.0,
                 ));
-                (gen_range(320.0, 420.0), medida(165.0, 200.0))
+                (gen_range(490.0, 540.0), medida(175.0, 200.0))
             }
             // Un ascensor alto del que se cuelga con el imán hacia arriba y que, arriba, deja los
             // pies sobre el muro (escenario 2).
-            Some(_) => {
+            Puzzle::Hang => {
                 let (ancho, subida) = (gen_range(280.0, 360.0), medida(190.0, 250.0));
                 // El borde de abajo del ascensor, en lo más bajo y en lo más alto.
                 let bajo = y - gen_range(190.0, 230.0);
@@ -629,7 +665,7 @@ impl Minijuego for Iman {
         self.camina = eje != 0.0;
         // Niño.saltar: solo desde el suelo, y soltar B lo corta.
         let mut d = vec2(eje * CAMINAR, 0.0);
-        if e.b_pulsado && self.suelo.is_some() {
+        if e.b_pulsado && e.b && self.suelo.is_some() {
             self.salto = Some(SALTO);
             sonar("salto");
         }
@@ -915,6 +951,18 @@ impl Minijuego for Iman {
             23.,
             if s <= 10 { GOLD } else { WHITE },
         );
+        if self.numero >= 5 {
+            let walls = self.fijos.iter().filter(|p| p.tipo == Tipo::Bloque).skip(1);
+            let total = walls.clone().count();
+            let section = (1 + walls.take_while(|p| self.r.x >= p.r.x).count()).min(total);
+            crate::ui::badge(444., 168.);
+            l.texto(
+                &format!("PART {section}/{total}"),
+                vec2(528., 30.),
+                21.,
+                WHITE,
+            );
+        }
         if self.rendirse > 0. {
             draw_rectangle(338., 46., 88. * (self.rendirse / RENDIRSE).min(1.), 4., RED);
         }
@@ -1312,6 +1360,76 @@ mod pruebas {
             return Err("la meta no está sobre el último bloque".into());
         }
         Ok(())
+    }
+
+    // Give jumps every advantage: full height, no obstacles, both edges of the
+    // feet, and boarding a lift at its lowest point then riding it to the top.
+    fn check_magnet_required(n: Nivel) {
+        let mut j = Iman::nuevo();
+        j.cargar(n, "");
+        // Let the two original stages' loose items settle before measuring them.
+        for _ in 0..60 {
+            j.paso(&Entrada::default());
+        }
+        let mut surfaces: Vec<_> = j.pisables(None).map(|r| (r, r.y)).collect();
+        for ((r, lowest), lift) in surfaces.iter_mut().zip(&j.ascensores) {
+            r.y = lift.desde;
+            *lowest = lift.hasta;
+        }
+        let mut reachable = vec![surfaces[j.suelo.unwrap()].0];
+        while let Some(from) = reachable.pop() {
+            assert!(
+                from.y - ALTURA_SALTO - NINO.y >= j.nivel.meta.y,
+                "can reach exit height by jumping from {from:?}"
+            );
+            surfaces.retain(|&(to, lowest)| {
+                // A full jump returns to takeoff height in under 60 steps.
+                let steps = 60. + (lowest - from.y).max(0.) / CAIDA;
+                let gap = (to.x - from.right()).max(from.x - to.right());
+                let can_jump = from.y - lowest <= ALTURA_SALTO + 3.
+                    && gap <= CAMINAR * steps + NINO.x - 2. * FOOT_INSET;
+                if can_jump {
+                    reachable.push(to);
+                }
+                !can_jump
+            });
+        }
+    }
+
+    #[test]
+    fn jumps_alone_cannot_clear_the_original_or_generated_levels() {
+        for level in originales() {
+            check_magnet_required(level);
+        }
+        for g in 0..50 {
+            let level = generar(g);
+            let walls = contar(&level, Tipo::Bloque) - 1;
+            let expected = match g {
+                0 => 2,
+                1 => 3,
+                2..=4 => 9,
+                5..=7 => 12,
+                _ => 15,
+            };
+            assert_eq!(walls, expected);
+            check_magnet_required(level);
+        }
+    }
+
+    #[test]
+    fn jump_cue_plays_only_once_on_takeoff() {
+        let mut j = Iman::nuevo();
+        hasta(&mut j, Entrada::default(), |j| j.suelo.is_some(), 60);
+        crate::comun::pedidos();
+        let jump = Entrada {
+            b: true,
+            b_pulsado: true,
+            ..Default::default()
+        };
+        j.paso(&jump);
+        assert_eq!(crate::comun::pedidos().0, ["salto"]);
+        j.paso(&jump);
+        assert!(crate::comun::pedidos().0.is_empty());
     }
 
     #[test]

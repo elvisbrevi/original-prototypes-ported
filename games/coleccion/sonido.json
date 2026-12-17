@@ -37,7 +37,7 @@
     "musica": "Original instrumental game loop, 112 BPM. Playful riverbank chase in southern Chile. Charango plays a springy syncopated figure, low bombo and plucked bass take alternating beats. A short airy panpipe response every eight bars. Keep the high register sparse for animal calls. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
     "efectos": {
       "salto": [
-        "Springy wooden board flex and a tuft of air lifting, very short. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        "Single classic platform game jump sound effect. Instant attack, smooth quick upward pitch slide from low to high in 0.18 seconds then silence. Hollow woody pluck with a bouncy soft cartoon spring. Dry isolated one-shot, no landing, voice, reverb, music or repetition.",
         0.5
       ],
       "disparo": [
@@ -58,7 +58,7 @@
     "musica": "Original instrumental game loop, 84 BPM. Sunlit science playground. Mellow electric piano, muted guitar harmonics and a lightly ticking brushed rim. A four-bar question leaves a bar of silence for the answer. Avoid sustained electrical drones and ringing metal tones. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
     "efectos": {
       "salto": [
-        "Short airy sneaker push off grass and soft fabric flick. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        "Single classic platform game jump sound effect. Instant attack, smooth quick upward pitch slide from low to high in 0.18 seconds then silence. Warm springy rounded electric piano synth, subtle sneaker push underneath. Dry isolated one-shot, no landing, voice, reverb, music or repetition.",
         0.5
       ],
       "iman": [
@@ -80,7 +80,7 @@
     "musica": "Original instrumental game loop, 144 BPM. Electric desert platform chase. Muted surf guitar, bouncing triangle bass, tight toms and a short pulse-wave counterline, alternating four bars of pursuit with four of release. Avoid noise sweeps and high crackles. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
     "efectos": {
       "salto": [
-        "One upward rounded triangle-wave chirp, clean short attack. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        "Single classic platform game jump sound effect. Instant attack, smooth quick upward pitch slide from low to high in 0.18 seconds then silence. Clean arcade triangle-wave swoop with a faint electric edge. Dry isolated one-shot, no landing, voice, reverb, music or repetition.",
         0.5
       ],
       "disparo": [
@@ -152,7 +152,7 @@
     "musica": "Original instrumental game loop, 132 BPM. Cheerful pocket western. Palm-muted acoustic strumming and a sparse banjo phrase over a skipping bass and brushed train rhythm. Leave a gap after each banjo response. Avoid metallic pings and whistles. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
     "efectos": {
       "salto": [
-        "Quick springy cowboy boot push with airy ascending bend, dry, suitable for two rapid repeats. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        "Single classic platform game jump sound effect. Instant attack, smooth quick upward pitch slide from low to high in 0.18 seconds then silence. Quick cowboy boot thup underneath a warm rubbery twang. Dry isolated one-shot, no landing, voice, reverb, music or repetition.",
         0.5
       ],
       "moneda": [
@@ -164,7 +164,7 @@
         0.8
       ],
       "doble_salto": [
-        "A second lighter puff of air with a higher spring chirp, no boot contact. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        "Single classic platform game jump sound effect. Instant attack, smooth quick upward pitch slide from low to high in 0.18 seconds then silence. Light airy double jump with a higher whistling twang. Dry isolated one-shot, no landing, voice, reverb, music or repetition.",
         0.5
       ]
     }
@@ -211,7 +211,7 @@
     "musica": "Original instrumental game loop, 128 BPM. Clockwork toy runner at dusk. Dry muted analog bass in even eighths, brushed electronic kick, soft plucked synth ostinato opening into high chords every eight bars. Mechanical and focused, no servo sounds or sudden breaks. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
     "efectos": {
       "salto": [
-        "Tiny toy servo flick and spring winding upward in one brief gesture. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+        "Single classic platform game jump sound effect. Instant attack, smooth quick upward pitch slide from low to high in 0.18 seconds then silence. Tiny toy robot hop, soft perky chip synth, a little mechanical click at takeoff. Dry isolated one-shot, no landing, voice, reverb, music or repetition.",
         0.5
       ],
       "estrella": [

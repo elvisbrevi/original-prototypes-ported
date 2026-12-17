@@ -33,7 +33,6 @@ const SALTA: usize = 2;
 const CAE: usize = 3;
 const MONEDA: usize = 4;
 const CACTUS: usize = 5;
-const CERCA: usize = 6;
 const POLVO: usize = 7;
 const FLOR: usize = 8;
 const CACTUS_TOP: usize = 11;
@@ -230,17 +229,6 @@ impl Minijuego for SuperHappyJump {
                 );
             }
         }
-        for k in 0..26 {
-            let x = k as f32 * 40.0 - self.x % 40.0;
-            l.sprite_ex(
-                CERCA,
-                vec2(x, SUELO - 14.),
-                40.,
-                0.,
-                false,
-                Color::new(0.76, 0.66, 0.75, 0.43),
-            );
-        }
         l.surface_in(
             Rect::new(-self.x, SUELO, ANCHO + self.x, view.bottom() - SUELO),
             3,
@@ -338,7 +326,7 @@ impl Minijuego for SuperHappyJump {
             None if !self.en_suelo => l.sprite(SALTA, centro, LADO_HEROE),
             None => {
                 let paso = (self.x / 24.) as usize % RUN.len();
-                l.sprite(RUN[paso], centro, LADO_HEROE);
+                l.sprite(RUN[paso], centro + vec2(0., 1.), LADO_HEROE);
             }
         }
     }

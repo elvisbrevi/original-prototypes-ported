@@ -1278,15 +1278,15 @@ impl Minijuego for GoBall {
             match tipo {
                 Deco::Planta => {
                     let t = tam.clamp(28.0, 110.0);
-                    l.sprite(PASTO, pie - vec2(0.0, t * 0.45), t);
+                    l.sprite(PASTO, pie - vec2(0.0, t * 0.27), t);
                 }
                 Deco::Roca => {
                     let t = tam.clamp(30.0, 90.0);
-                    l.sprite(PIEDRA, pie - vec2(0.0, t * 0.38), t);
+                    l.sprite(PIEDRA, pie - vec2(0.0, t * 0.32), t);
                 }
                 Deco::Caja => {
                     let t = tam * 0.8;
-                    l.sprite(CAJA, pie - vec2(0.0, t / 2.0), t);
+                    l.sprite(CAJA, pie - vec2(0.0, t * 0.45), t);
                 }
                 Deco::Arbol => {}
             }

@@ -87,7 +87,7 @@ impl Panel {
         }
     }
 
-    fn paint(&self, r: Rect, tint: Color) {
+    pub(crate) fn paint(&self, r: Rect, tint: Color) {
         draw_texture_ex(
             &self.image,
             r.x,

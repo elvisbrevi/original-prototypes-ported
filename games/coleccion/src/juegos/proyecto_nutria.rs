@@ -12,7 +12,9 @@
 use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, sonar};
+use crate::comun::{
+    ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, sonar, support_at,
+};
 
 pub const FICHA: Ficha = Ficha {
     slug: "proyecto-nutria",
@@ -209,6 +211,20 @@ impl Nivel {
             }
         }
         mejor
+    }
+
+    /// Use the same horizontal reach as apoyo, but keep the planted paws
+    /// on the visible surface even when the body overhangs a moving rock.
+    fn footing(&self, c: Cuerpo) -> Option<Rect> {
+        if !c.en_suelo {
+            return None;
+        }
+        let moving = self.moviles.iter().map(|m| Rect::new(m.x, m.y, m.w, 28.));
+        support_at(
+            c.pos,
+            vec2(PIE, 0.01),
+            self.rocas.iter().copied().chain(moving),
+        )
     }
 
     /// La roca fija bajo un punto (cajas, coipo y pollos están sobre una).
@@ -841,7 +857,7 @@ impl Minijuego for ProyectoNutria {
             let alfa = (1.0 - t).clamp(0.0, 1.0);
             if alfa > 0.0 {
                 let color = Color::new(1.0, 1.0, 1.0, alfa);
-                let p = c + vec2(-cam, -22.0 + (self.tiempo * 4.0).sin() * 2.0);
+                let p = c + vec2(-cam, -21.);
                 l.sprite_ex(CAJA_ARMAS, p, 48.0, 0.0, false, color);
             }
         }
@@ -853,11 +869,17 @@ impl Minijuego for ProyectoNutria {
                 l.sprite_ex(POLLO_A, centro, 72.0, t * 12.0, espejo, ROJO);
                 continue;
             }
-            let paso = if c.vx.abs() > 20.0 {
+            let floor = self.nivel.footing(c);
+            let edge = floor.is_some_and(|r| c.pos.x < r.x + 18. || c.pos.x > r.right() - 18.);
+            let paso = if c.vx.abs() > 20.0 && !edge {
                 FLAP[(self.tiempo * 11.) as usize % FLAP.len()]
             } else {
                 POLLO_A
             };
+            let mut centro = centro;
+            if let Some(r) = floor {
+                centro.x = c.pos.x.clamp(r.x - 6., r.right() + 6.) - cam;
+            }
             l.sprite_ex(paso, centro, 72.0, 0.0, espejo, TINTE_POLLO);
             if p.balas > 0 {
                 let arma = centro + vec2(c.mira * 26.0, 12.0);
@@ -893,8 +915,15 @@ impl Minijuego for ProyectoNutria {
             }
             None if parpadea => {}
             None => {
+                let mut centro = centro;
+                let floor = self.nivel.footing(c);
+                if let Some(r) = floor {
+                    centro.x = c.pos.x.clamp(r.x, r.right()) - cam;
+                }
                 let cuadro = if !c.en_suelo {
                     SALTA
+                } else if floor.is_some_and(|r| c.pos.x < r.x + 4. || c.pos.x > r.right() - 4.) {
+                    PARADO
                 } else if c.vx.abs() > 30.0 {
                     if (self.tiempo * 10.0) as i32 % 2 == 0 {
                         CORRE_A
@@ -1052,6 +1081,23 @@ mod pruebas {
             c.paso(&nivel, &[], 1.0, borde, true);
         }
         assert_eq!(c.pos.y, SUELO);
+    }
+
+    #[test]
+    fn footing_tracks_horizontal_and_vertical_rocks_at_the_edge() {
+        for i in 0..2 {
+            let mut level = leer_original();
+            let rock = level.moviles[i];
+            let mut c = Cuerpo::nuevo(vec2(rock.x + rock.w + PIE - 1., rock.y));
+            c.sobre = Some(i);
+            for _ in 0..50 {
+                let movement: Vec<_> = level.moviles.iter_mut().map(Movil::mover).collect();
+                c.paso(&level, &movement, 0., false, false);
+                let floor = level.footing(c).unwrap();
+                assert!((floor.y - c.pos.y).abs() < 0.01);
+                assert!((floor.right() - c.pos.x).abs() <= PIE);
+            }
+        }
     }
 
     #[test]

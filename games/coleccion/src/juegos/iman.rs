@@ -51,6 +51,8 @@ const SALTA: usize = 5;
 const PULL: [usize; 2] = [6, 9];
 const CAJA: usize = 7;
 const BALANCE: usize = 11;
+const FLAG: usize = 10;
+const RAIL_INSET: f32 = 20.;
 
 // The six full-width strips under the four rows of character sprites.
 #[derive(Clone, Copy)]
@@ -569,6 +571,14 @@ impl Iman {
             .chain(self.fijos.iter().map(|p| p.r))
     }
 
+    // The first exit is a height reached on a lift. Other exits are on solid ground.
+    fn exit_lift(&self) -> Option<&Ascensor> {
+        let line = self.nivel.meta.y + NINO.y;
+        self.ascensores.iter().find(|a| {
+            self.nivel.meta.x == self.nivel.limites.0 && a.desde <= line && line <= a.hasta
+        })
+    }
+
     /// La esquina de arriba a la izquierda de la vista: sigue al niño sin salir de los bordes.
     fn camara(&self) -> Vec2 {
         let b = self.bordes;
@@ -739,13 +749,20 @@ impl Minijuego for Iman {
         // La meta: un resplandor sobre la zona a la que hay que llegar.
         let meta = self.nivel.meta;
         let linea = meta.y + NINO.y;
-        draw_rectangle(
-            meta.x - cam.x,
-            0.0,
-            x1 - meta.x,
-            linea - cam.y,
-            Color::new(1.0, 0.85, 0.2, 0.2),
-        );
+        let exit_lift = self.exit_lift();
+        if let Some(lift) = exit_lift {
+            let x = lift.r.x + RAIL_INSET - cam.x;
+            let w = lift.r.w - 2. * RAIL_INSET;
+            draw_rectangle(x, linea - cam.y - 5., w, 5., GOLD);
+        } else {
+            draw_rectangle(
+                meta.x - cam.x,
+                0.,
+                x1 - meta.x,
+                linea - cam.y,
+                Color::new(1.0, 0.85, 0.2, 0.2),
+            );
+        }
 
         // El suelo (los bloques y la repisa más baja) llega hasta abajo y, en los límites, hasta
         // el borde de la pantalla.
@@ -785,29 +802,42 @@ impl Minijuego for Iman {
         // Los ascensores con sus rieles, y la bandera de la meta.
         for a in &self.ascensores {
             let r = en_vista(a.r);
-            for dx in [20.0, r.w - 20.0] {
+            for dx in [RAIL_INSET, r.w - RAIL_INSET] {
                 let (y0, y1) = (a.desde - 40.0 - cam.y, a.hasta + r.h - cam.y);
                 let x = r.x + dx;
                 draw_rectangle(x - 3., y0, 6., y1 - y0, Color::from_hex(0x243551));
                 draw_rectangle(x - 1., y0, 2., y1 - y0, Color::from_hex(0x82b8ca));
             }
-            Material::Lift.draw(l, r);
         }
-        let fx = x1 - 90.0;
-        let base = (self.fijos.iter())
-            .filter(|p| p.r.x <= fx && p.r.right() >= fx && (linea - 40.0..=linea).contains(&p.r.y))
-            .map(|p| p.r.y)
-            .fold(linea, f32::min);
-        let (fx, base) = (fx - cam.x, base - cam.y);
-        draw_line(fx, base, fx, base - 80.0, 4.0, Color::from_hex(0x4d5559));
-        l.sprite_ex(
-            10,
-            vec2(fx + 27., base - 57.),
-            64.,
-            (self.tiempo * 5.).sin() * 0.08,
-            false,
-            WHITE,
-        );
+        if let Some(lift) = exit_lift {
+            let pin = vec2(lift.r.right() - RAIL_INSET, linea) - cam;
+            l.sprite(FLAG, pin + vec2(17., -21.), 42.);
+            draw_circle(pin.x, pin.y, 5., Color::from_hex(0x243551));
+            draw_circle(pin.x, pin.y, 3., GOLD);
+        } else {
+            let fx = x1 - 90.;
+            let base = self
+                .fijos
+                .iter()
+                .filter(|p| {
+                    p.r.x <= fx && p.r.right() >= fx && (linea - 40.0..=linea).contains(&p.r.y)
+                })
+                .map(|p| p.r.y)
+                .fold(linea, f32::min);
+            let (fx, base) = (fx - cam.x, base - cam.y);
+            draw_line(fx, base, fx, base - 80.0, 4.0, Color::from_hex(0x4d5559));
+            l.sprite_ex(
+                FLAG,
+                vec2(fx + 27., base - 57.),
+                64.,
+                (self.tiempo * 5.).sin() * 0.08,
+                false,
+                WHITE,
+            );
+        }
+        for lift in &self.ascensores {
+            Material::Lift.draw(l, en_vista(lift.r));
+        }
 
         for c in &self.cajas {
             let r = en_vista(c.r);
@@ -944,6 +974,18 @@ mod pruebas {
 
     fn contar(n: &Nivel, tipo: Tipo) -> usize {
         n.piezas.iter().filter(|p| p.tipo == tipo).count()
+    }
+
+    #[test]
+    fn only_the_first_exit_is_on_an_elevator() {
+        let mut game = Iman::nuevo();
+        let lift = game.exit_lift().unwrap();
+        assert_eq!(lift.r.right() - RAIL_INSET, 170.);
+        assert_eq!(game.nivel.meta.y + NINO.y, 125.);
+        game.siguiente();
+        assert!(game.exit_lift().is_none());
+        game.siguiente();
+        assert!(game.exit_lift().is_none());
     }
 
     #[test]

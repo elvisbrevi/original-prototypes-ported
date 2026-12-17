@@ -145,6 +145,35 @@ pub struct Ficha {
     pub nuevo: fn() -> Box<dyn Minijuego>,
 }
 
+/// Choose the top face with the most room under the feet, including at seams.
+/// Rendering only: each game retains its own landing and jump tolerances.
+pub fn support_at(feet: Vec2, reach: Vec2, surfaces: impl Iterator<Item = Rect>) -> Option<Rect> {
+    let margin = |s: &Rect| (feet.x - s.x).min(s.right() - feet.x);
+    surfaces
+        .filter(|s| (s.y - feet.y).abs() <= reach.y && margin(s) >= -reach.x)
+        .max_by(|a, b| margin(a).total_cmp(&margin(b)))
+}
+
+/// The first running frame plants the leading foot, the last plants the trailing
+/// one. At a lip, finish the stride on the foot that still has support.
+pub fn planted_step(x: f32, left: bool, floor: Rect, step: usize) -> usize {
+    let (back, front) = if left {
+        (floor.right() - x, x - floor.x)
+    } else {
+        (x - floor.x, floor.right() - x)
+    };
+    if front.max(back) < 11. {
+        // A narrow post only fits the foot beneath the hip.
+        1
+    } else if front.min(back) >= 14. {
+        step
+    } else if front < back {
+        3
+    } else {
+        0
+    }
+}
+
 /// Cells in gallery/materials.jpg, in reading order.
 #[derive(Clone, Copy)]
 pub enum Tile {
@@ -415,6 +444,10 @@ impl Lienzo {
 
     pub fn landscape(&self, camera: f32) {
         self.background.pan(camera);
+    }
+
+    pub fn backdrop(&self, bounds: Rect) {
+        self.background.paint(bounds, WHITE);
     }
 
     pub fn factory(&self, camera: f32) {

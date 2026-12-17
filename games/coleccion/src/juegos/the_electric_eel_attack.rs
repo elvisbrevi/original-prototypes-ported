@@ -18,7 +18,8 @@ use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
 
 use crate::comun::{
-    ALTO, ANCHO, Azar, DT, Entrada, Ficha, Ledge, Lienzo, Minijuego, Tile, WIDE, sonar,
+    ALTO, ANCHO, Azar, DT, Entrada, Ficha, Ledge, Lienzo, Minijuego, Tile, WIDE, planted_step,
+    sonar, support_at,
 };
 
 pub const FICHA: Ficha = Ficha {
@@ -1084,6 +1085,26 @@ fn paleta(t: Tema) -> Paleta {
 }
 
 impl ElectricEel {
+    fn footing(&self) -> Option<Rect> {
+        let h = &self.heroe;
+        if !h.t.sobre || h.saltando || self.estado != Estado::Jugando {
+            return None;
+        }
+        // The original collision uses the previous integer rectangle with
+        // one pixel of overlap. The last half-step can leave up to 3.5 px
+        // between the standing pose and the support, even on a moving deck.
+        let feet = h.pos + vec2(T_HEROE.x * 0.5, T_HEROE.y - 1.);
+        support_at(
+            feet,
+            vec2(T_HEROE.x * 0.5, 3.5),
+            self.n
+                .solidos
+                .iter()
+                .filter(|s| matches!(s.choque, Choque::Superior | Choque::Total))
+                .map(|s| s.r),
+        )
+    }
+
     fn punto(&self, p: Vec2) -> Vec2 {
         (p - self.camara) * ESCALA
     }
@@ -1342,6 +1363,7 @@ impl ElectricEel {
             return;
         }
         let h = &self.heroe;
+        let floor = self.footing();
         let (celda, color, temblor) = match self.estado {
             Estado::Muriendo(t) => (
                 ELECTROCUTADO,
@@ -1357,10 +1379,23 @@ impl ElectricEel {
                 },
             ),
             _ if !h.t.sobre || h.saltando => (SALTA, WHITE, 0.0),
-            _ if h.camina => (RUN[(self.tiempo * 13.) as usize % RUN.len()], WHITE, 0.0),
+            _ if h.camina => {
+                let step = (self.tiempo * 13.) as usize % RUN.len();
+                let step = floor.map_or(step, |r| {
+                    planted_step(h.pos.x + T_HEROE.x * 0.5, h.izquierda, r, step)
+                });
+                (RUN[step], WHITE, 0.)
+            }
             _ => (QUIETO, WHITE, 0.0),
         };
-        let centro = self.punto(h.pos + T_HEROE / 2.0 - vec2(0.0, 4.0)) + vec2(temblor, 0.0);
+        let mut center = h.pos + T_HEROE / 2.0 - vec2(0., 4.);
+        if let Some(r) = floor {
+            // Idle shoes are closer together than those in a full stride.
+            let reach = if h.camina { 8. } else { 3. };
+            center.x = center.x.clamp(r.x - reach, r.right() + reach);
+            center.y = r.y - 23.;
+        }
+        let centro = self.punto(center) + vec2(temblor, 0.);
         l.sprite_ex(celda, centro, 60.0 * ESCALA, 0.0, h.izquierda, color);
     }
 
@@ -2080,6 +2115,17 @@ mod pruebas {
         for i in [0, 2, 3] {
             assert!(valido(&niveles[i]), "nivel original {}", i + 1);
         }
+    }
+
+    #[test]
+    fn standing_pose_follows_the_lip_but_jump_is_free() {
+        let mut j = ElectricEel::en_nivel(1);
+        j.heroe.pos = vec2(252., 477.5);
+        j.heroe.t.sobre = true;
+        let support = j.footing().unwrap();
+        assert_eq!((support.right(), support.y), (260., 520.));
+        j.heroe.saltando = true;
+        assert!(j.footing().is_none());
     }
 
     #[test]

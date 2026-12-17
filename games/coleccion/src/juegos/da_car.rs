@@ -599,7 +599,9 @@ impl Minijuego for DaCar {
         let (centro, eje, arriba) = self.cuerpo();
         let angulo = eje.y.atan2(eje.x);
         for rueda in self.ruedas {
-            l.sprite_ex(RUEDA, rueda - cam, 2.0 * R, self.giro_ruedas, false, WHITE);
+            // Match the tire tread to the collision circle through every rotation.
+            let diameter = 2. * R * (127. / 122.);
+            l.sprite_ex(RUEDA, rueda - cam, diameter, self.giro_ruedas, false, WHITE);
         }
         l.sprite_ex(MOTO, centro - cam + arriba * 2., 108., angulo, false, WHITE);
         let (pose, offset) = if angulo < -0.36 {

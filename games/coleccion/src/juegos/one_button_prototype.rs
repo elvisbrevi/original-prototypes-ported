@@ -11,7 +11,10 @@ use std::collections::{HashSet, VecDeque};
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, Azar, DT, Entrada, Ficha, Ledge, Lienzo, Minijuego, WIDE, sonar};
+use crate::comun::{
+    ALTO, ANCHO, Azar, DT, Entrada, Ficha, Ledge, Lienzo, Minijuego, WIDE, planted_step, sonar,
+    support_at,
+};
 
 pub const FICHA: Ficha = Ficha {
     slug: "one-button-prototype",
@@ -1121,8 +1124,16 @@ impl OneButton {
             Some(t) => l.sprite_ex(CAE, centro, 66.0, t * 8.0, espejo, WHITE),
             None if !self.heroe.en_suelo => l.sprite_ex(SALTA, centro, 66.0, 0.0, espejo, WHITE),
             None => {
-                let paso = RUN[(self.tiempo * 16.) as usize % RUN.len()];
-                l.sprite_ex(paso, centro, 66.0, 0.0, espejo, WHITE);
+                let feet = self.heroe.pos;
+                let step = (self.tiempo * 16.) as usize % RUN.len();
+                let floor = support_at(
+                    feet,
+                    vec2(HEROE.x, 0.01),
+                    self.nivel.solidos.iter().map(|s| s.r),
+                );
+                let step = floor.map_or(step, |r| planted_step(feet.x, espejo, r, step));
+                // The 66 px robot's soles are 30 px below the sprite centre.
+                l.sprite_ex(RUN[step], centro + vec2(0., 2.), 66., 0., espejo, WHITE);
             }
         }
 
@@ -1206,6 +1217,33 @@ mod pruebas {
             hero.dir = dir;
             hero.mover(&level.solidos);
             assert_eq!(hero.dir, -dir);
+        }
+    }
+
+    #[test]
+    fn a_boot_touches_the_deck_at_both_ends_of_a_stride() {
+        let sheet = Image::from_file_with_format(FICHA.atlas, Some(ImageFormat::Png)).unwrap();
+        let deck = Rect::new(0., 100., 160., 18.);
+        for x in [-7., 0., 80., 160., 167.] {
+            let floor =
+                support_at(vec2(x, deck.y), vec2(HEROE.x, 0.01), [deck].into_iter()).unwrap();
+            for left in [false, true] {
+                for step in 0..RUN.len() {
+                    let slot = RUN[planted_step(x, left, floor, step)];
+                    let scale = 66. / 127.;
+                    let row = (64. + 28. / scale) as usize;
+                    let first = (slot / 4 * 128 + row) * 512 + slot % 4 * 128;
+                    assert!(
+                        (0..128).any(|u| {
+                            let dx = (u as f32 - 63.5) * scale;
+                            let sole = if left { x - dx } else { x + dx };
+                            (deck.x..=deck.right()).contains(&sole)
+                                && sheet.get_image_data()[first + u][3] > 150
+                        }),
+                        "x={x} left={left} slot={slot}"
+                    );
+                }
+            }
         }
     }
 

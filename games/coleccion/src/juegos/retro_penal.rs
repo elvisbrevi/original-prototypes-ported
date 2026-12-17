@@ -235,7 +235,10 @@ impl Minijuego for RetroPenal {
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        l.landscape(0.);
+        // The grass starts 41% down the stadium painting. Align it to the
+        // goal line just as the portrait artwork does.
+        let h = (ALTO - LINEA) / (1. - 0.41);
+        l.backdrop(Rect::new(0., ALTO - h, ANCHO, h));
         self.dibujar_vertical(l, WIDE);
     }
 
@@ -302,7 +305,25 @@ impl Minijuego for RetroPenal {
             Some(lado) if (meta(lado) - self.arquero_x).abs() > 1.0 => (VUELA, 160.0),
             Some(_) => (TIRADO, 150.0),
         };
-        l.sprite_ex(cuadro, a.center(), lado, 0.0, espejo, WHITE);
+        // The crouch and the landing have different transparent margins.
+        // Keep the soles on one line and let only the dive leave it.
+        let turf = ARQUERO_Y + 41.;
+        let y = match cuadro {
+            AGACHADO => turf - 28.,
+            TIRADO => turf - 27.,
+            _ => a.center().y,
+        };
+        let width = if cuadro == TIRADO { 67. } else { 44. };
+        let shadow = if cuadro == VUELA { 0.12 } else { 0.26 };
+        draw_ellipse(
+            a.center().x,
+            turf,
+            width,
+            5.,
+            0.,
+            Color::new(0., 0., 0., shadow),
+        );
+        l.sprite_ex(cuadro, vec2(a.center().x, y), lado, 0., espejo, WHITE);
 
         // El jugador: carrera y patada, o cómo le fue.
         let jugador = match (self.resultado, self.carrera) {

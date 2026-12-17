@@ -239,7 +239,7 @@ impl Minijuego for QueNoCaiga {
         };
         // Keep the planted foot under the same hip when the kicking leg extends.
         let shift = if cuadro == PATEA { 12. } else { 0. };
-        l.sprite(cuadro, vec2(JUGADOR + shift, SUELO - 56.), 140.);
+        l.sprite(cuadro, vec2(JUGADOR + shift, SUELO - 54.), 140.);
 
         for c in &self.cosas {
             let p = vec2(COLUMNA, c.y - R);

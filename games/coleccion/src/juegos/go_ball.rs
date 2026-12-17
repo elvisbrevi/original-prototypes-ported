@@ -1210,7 +1210,7 @@ impl Minijuego for GoBall {
         let salta = (e.arriba && !self.arriba_antes && manda) || e.b_pulsado;
         self.arriba_antes = e.arriba;
         if salta && self.apoyo.is_some() {
-            sonar("rebote");
+            sonar("salto");
             self.vel.y = -SALTO;
         }
         self.vel.y = (self.vel.y + G * DT).min(900.0);

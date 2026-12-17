@@ -53,7 +53,7 @@ static ARCHIVOS: &[(&str, &str, &[u8])] = &[
     ogg!("da-car", "choque"),
     ogg!("da-car", "meta"),
     ogg!("go-ball", "musica"),
-    ogg!("go-ball", "rebote"),
+    ogg!("go-ball", "salto"),
     ogg!("go-ball", "caja"),
     ogg!("go-ball", "explosion"),
     ogg!("go-ball", "objetivo"),
@@ -277,6 +277,49 @@ impl Sonido {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn takeoffs_request_each_games_own_jump_sound() {
+        let mut cues = std::collections::HashSet::new();
+        let jump = comun::Entrada {
+            b: true,
+            b_pulsado: true,
+            ..Default::default()
+        };
+        for slug in [
+            "iman",
+            "go-ball",
+            "proyecto-nutria",
+            "the-electric-eel-attack",
+            "one-button-prototype",
+            "super-happy-jump",
+        ] {
+            let game = crate::juegos::LISTA
+                .iter()
+                .find(|g| g.slug == slug)
+                .unwrap();
+            let mut session = (game.nuevo)();
+            for _ in 0..40 {
+                session.paso(&Default::default());
+            }
+            comun::pedidos();
+            let mut check = |event| {
+                session.paso(&jump);
+                assert!(comun::pedidos().0.contains(&event), "{slug}/{event}");
+                let (_, _, bytes) = ARCHIVOS
+                    .iter()
+                    .find(|&&(g, name, _)| g == slug && name == event)
+                    .unwrap();
+                assert!(cues.insert(bytes), "duplicate cue for {slug}/{event}");
+                session.paso(&Default::default());
+                assert!(!comun::pedidos().0.contains(&event));
+            };
+            check("salto");
+            if slug == "super-happy-jump" {
+                check("doble_salto");
+            }
+        }
+    }
+
     #[test]
     fn each_exhibit_has_a_unique_soundtrack_and_valid_assets() {
         let mut files = std::collections::HashSet::new();

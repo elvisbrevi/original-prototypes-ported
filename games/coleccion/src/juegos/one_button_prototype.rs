@@ -961,7 +961,9 @@ impl Minijuego for OneButton {
             }
             if d.c.pos.y > fondo {
                 d.aplastado = Some(0.6);
-            } else if !d.stomp(&mut self.heroe) && toca(&caja, &robot) {
+            } else if d.stomp(&mut self.heroe) {
+                sonar("salto");
+            } else if toca(&caja, &robot) {
                 choca = true;
             }
         }

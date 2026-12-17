@@ -108,8 +108,8 @@
   "go-ball": {
     "musica": "Original instrumental game loop, 100 BPM. Sunny floating-block puzzle. Pizzicato strings and muted wooden mallets alternate a lilting folk melody over a soft frame drum. Small pauses between phrases. No bright chimes or sliding sounds. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
     "efectos": {
-      "rebote": [
-        "One taut soccer ball bouncing off a hollow wooden block, leathery tap with short body. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
+      "salto": [
+        "Single classic platform game jump sound effect. Instant attack, smooth quick upward pitch slide from low to high in 0.18 seconds then silence. A single taut soccer ball tap on a hollow wooden block blends into an elastic plucky upward boing. Dry isolated one-shot, no landing, voice, reverb, music or repetition.",
         0.5
       ],
       "caja": [

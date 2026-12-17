@@ -149,9 +149,7 @@ pub struct Ficha {
 #[derive(Clone, Copy)]
 pub enum Tile {
     Oak,
-    Steel,
-    Girder,
-    Moss,
+    Moss = 3,   // Magnet now uses its own steel and girder strips.
     Canyon = 5, // Slot 4 is the retired cactus texture.
     Tissue,
     Brick,
@@ -295,13 +293,18 @@ impl Lienzo {
             cell.y - 10.,
         );
         let size = match material {
-            Tile::Oak | Tile::Girder => vec2(150., 94.),
+            Tile::Oak => vec2(150., 94.),
             Tile::Moss => vec2(86., 64.),
             Tile::Timber => vec2(62., 124.),
             Tile::Canyon => vec2(320., 185.),
             _ => vec2(164., 164.),
         };
         Self::repeat(&self.materials, src, size, r, view);
+    }
+
+    /// Repeat a strip from the game's own sprite sheet.
+    pub fn atlas_strip(&self, src: Rect, tile: Vec2, r: Rect) {
+        Self::repeat(&self.atlas, src, tile, r, WIDE);
     }
 
     /// Fit the whole edge even on thin platforms. Keep both end fittings visible.

@@ -456,9 +456,9 @@ mod tests {
         for game in LISTA {
             let last = match game.slug {
                 "que-no-caiga" => 8,
-                "da-car" | "iman" => 10,
+                "da-car" => 10,
                 "super-happy-jump" => 13,
-                "go-ball" | "retro-penal" | "the-meaning-of-christmas" => 11,
+                "go-ball" | "iman" | "retro-penal" | "the-meaning-of-christmas" => 11,
                 "neuro-battle" => 12,
                 "one-button-prototype" | "proyecto-nutria" => 14,
                 "the-electric-eel-attack" => 24,

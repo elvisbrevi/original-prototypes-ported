@@ -8,7 +8,7 @@ animation. The Electric Eel Attack uses three additional rows below the portrait
 | Game | Animation slots in playback order |
 | --- | --- |
 | Project Nutria | Run 1, 2 and flap 5, 11, 6, 12 |
-| Magnet | Walk 0–3 and pull 6, 9 |
+| Magnet | Walk 0–3, idle 4, jump 5, pull 6, 9 and edge balance 11 |
 | The Electric Eel Attack | Run 0, 16, 1, 17. Swim 5, 6, 8, 9. Charged swim 7, 18, 19, 20 |
 | Go Ball | Rotate ball 0 and saw 7. Highlight 6 |
 | The Meaning of Christmas | Wrapping variants 0–3 and flames 4–7 |
@@ -22,13 +22,18 @@ animation. The Electric Eel Attack uses three additional rows below the portrait
 The renderer adds a cream outline to the gameplay poses listed in each game's
 `outlined` field. Keep the gallery portrait in slot 15 out of that list.
 
+In [Magnet](../assets/iman.png), keep grounded poses aligned to sole row 124.
+Below the fourth row of sprites, six 512 × 64 strips start at y = 512. In order,
+they hold turf, sandstone, a fixed beam, a magnetic lift, a factory deck and
+a wall panel. The renderer repeats each strip across the platform width.
+
 The left 627 × 627 pixels of [ledges.jpg](../assets/gallery/ledges.jpg) hold six
 horizontal strips. From top to bottom they are clover, basalt, planks, riverbank,
 inlaid stone and electrical conduits. `Ledge::source` selects the repeat boundaries.
 The 314 × 627 panel on the right is the power station in The Electric Eel Attack.
 
 The nine cells in [materials.jpg](../assets/gallery/materials.jpg) follow the order
-of the `Tile` enum in [comun.rs](../src/comun.rs). Slot 4 is reserved for the old cactus. The renderer clips each repeated
+of the `Tile` enum in [comun.rs](../src/comun.rs). Slots 1, 2 and 4 are retired. The renderer clips each repeated
 texture to the visible part of the object.
 
 The JSON files here describe the earlier prototypes. Running `tools/arte.py` writes

@@ -12,9 +12,7 @@ use macroquad::prelude::*;
 use macroquad::rand::gen_range;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{
-    ALTO, ANCHO, DT, Entrada, Ficha, Ledge, Lienzo, Minijuego, Tile, WIDE, sonar, sostener,
-};
+use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, sonar, sostener};
 
 pub const FICHA: Ficha = Ficha {
     slug: "iman",
@@ -46,15 +44,45 @@ pub const FICHA: Ficha = Ficha {
     nuevo: || Box::new(Iman::nuevo()),
 };
 
-// Sprite slots in assets/iman.png. Los sprites del niño miran a la izquierda.
+// Sprite slots in assets/iman.png. The unflipped poses face right.
 const CAMINA: [usize; 4] = [0, 1, 2, 3];
 const QUIETO: usize = 4;
 const SALTA: usize = 5;
 const PULL: [usize; 2] = [6, 9];
 const CAJA: usize = 7;
+const BALANCE: usize = 11;
+
+// The six full-width strips under the four rows of character sprites.
+#[derive(Clone, Copy)]
+enum Material {
+    Turf,
+    Sandstone,
+    Beam,
+    Lift,
+    Deck,
+    Panel,
+}
+
+impl Material {
+    fn draw(self, l: &Lienzo, r: Rect) {
+        let src = Rect::new(0.5, 512.5 + self as u8 as f32 * 64., 511., 63.);
+        // Keep the entire top lip and both end bolts on short platforms.
+        let (width, height) = match self {
+            Self::Turf => (168., r.h),
+            Self::Sandstone => (210., 48.),
+            Self::Panel => (276., 46.),
+            Self::Beam | Self::Lift | Self::Deck => (88., r.h),
+        };
+        let columns = (r.w / width).round().max(1.);
+        l.atlas_strip(src, vec2(r.w / columns, height), r);
+    }
+}
 
 // Medidas y física del original (Iman.Objetos e Iman.Fisicas), en px y pasos de 1/60 s.
 const NINO: Vec2 = vec2(80.0, 105.0);
+// The backpack and outstretched hands still hit walls, but cannot bear weight.
+const FOOT_INSET: f32 = 12.;
+const CONTACT_EPSILON: f32 = 0.01;
 const CAMINAR: f32 = 3.0;
 /// El salto arranca a 7 px por paso y frena 0,2 por paso mientras se mantiene B.
 const SALTO: f32 = 7.0;
@@ -332,15 +360,15 @@ struct Choque {
 
 /// Se solapan de verdad (tocarse por un borde no cuenta).
 fn choca(a: &Rect, b: &Rect) -> bool {
-    a.x < b.right() - 0.01
-        && b.x < a.right() - 0.01
-        && a.y < b.bottom() - 0.01
-        && b.y < a.bottom() - 0.01
+    a.x < b.right() - CONTACT_EPSILON
+        && b.x < a.right() - CONTACT_EPSILON
+        && a.y < b.bottom() - CONTACT_EPSILON
+        && b.y < a.bottom() - CONTACT_EPSILON
 }
 
 /// Mueve `r` en x y luego en y. Los bloques frenan por todos lados; lo pisable (que incluye a los
 /// bloques) solo frena al caer sobre su cara de arriba, como la Colision.Superior del original.
-fn mover(r: &mut Rect, d: Vec2, bloques: &[Rect], pisables: &[Rect]) -> Choque {
+fn mover(r: &mut Rect, d: Vec2, bloques: &[Rect], pisables: &[Rect], inset: f32) -> Choque {
     let mut c = Choque::default();
     let antes = *r;
     r.x += d.x;
@@ -360,13 +388,27 @@ fn mover(r: &mut Rect, d: Vec2, bloques: &[Rect], pisables: &[Rect]) -> Choque {
         }
         return c;
     }
+    // If only the hands clip the corner on descent, slide down the outside
+    // of a solid block. One-way beams and lifts remain passable from the side.
+    if inset > 0. {
+        for b in bloques {
+            if choca(r, b) && !choca(&antes, b) {
+                if r.right() - inset <= b.x {
+                    r.x = b.x - r.w;
+                } else if r.x + inset >= b.right() {
+                    r.x = b.right();
+                }
+            }
+        }
+    }
     // La cara más alta que cruzó al bajar (3 px de holgura para lo que sube).
     let mut pisa: Option<(usize, f32)> = None;
     for (i, p) in pisables.iter().enumerate() {
-        let encima = r.x < p.right() && p.x < r.right();
+        let encima = r.x + inset < p.right() && p.x < r.right() - inset;
+        // With fractional heights (p.y - r.h) + r.h can round below p.y.
         if encima
             && antes.bottom() <= p.y + 3.0
-            && r.bottom() >= p.y
+            && r.bottom() >= p.y - CONTACT_EPSILON
             && pisa.is_none_or(|(_, y)| p.y < y)
         {
             pisa = Some((i, p.y));
@@ -517,15 +559,14 @@ impl Iman {
     }
 
     /// Las caras que se pisan: ascensores, cajas (salvo `sin`) y fijos, en ese orden.
-    fn pisables(&self, sin: Option<usize>) -> Vec<Rect> {
+    fn pisables(&self, sin: Option<usize>) -> impl Iterator<Item = Rect> {
         (self.ascensores.iter().map(|a| a.r))
             .chain(
                 (self.cajas.iter().enumerate())
-                    .filter(|&(i, _)| Some(i) != sin)
+                    .filter(move |&(i, _)| Some(i) != sin)
                     .map(|(_, c)| c.r),
             )
             .chain(self.fijos.iter().map(|p| p.r))
-            .collect()
     }
 
     /// La esquina de arriba a la izquierda de la vista: sigue al niño sin salir de los bordes.
@@ -629,8 +670,8 @@ impl Minijuego for Iman {
 
         let (x0, x1) = self.nivel.limites;
         let bloques = self.bloques();
-        let pisables = self.pisables(None);
-        let c = mover(&mut self.r, d, &bloques, &pisables);
+        let pisables: Vec<_> = self.pisables(None).collect();
+        let c = mover(&mut self.r, d, &bloques, &pisables, FOOT_INSET);
         self.r.x = self.r.x.clamp(x0, x1 - self.r.w);
         if c.techo {
             self.salto = None;
@@ -644,7 +685,7 @@ impl Minijuego for Iman {
         let campo = self.haz.filter(|h| !h.1).map(|h| h.0);
         let nino = self.r;
         for i in 0..self.cajas.len() {
-            let pisables = self.pisables(Some(i));
+            let pisables: Vec<_> = self.pisables(Some(i)).collect();
             let c = &mut self.cajas[i];
             let mut d = vec2(0.0, c.vy);
             c.vy = (c.vy + 1.0).min(CAIDA);
@@ -657,13 +698,17 @@ impl Minijuego for Iman {
             }
             // Más de dos pasos cayendo: al tocar suelo suena el golpe.
             let cayendo = c.vy > 2.0;
-            if mover(&mut c.r, d, &bloques, &pisables).suelo.is_some() {
+            if mover(&mut c.r, d, &bloques, &pisables, 0.).suelo.is_some() {
                 if cayendo {
                     sonar("metal");
                 }
                 c.vy = 0.0;
             }
             c.r.x = c.r.x.clamp(x0, x1 - c.r.w);
+            // A crate or barrel can drop after the player's collision step.
+            if self.suelo == Some(self.ascensores.len() + i) {
+                self.r.y = c.r.y - self.r.h;
+            }
         }
 
         let meta = self.nivel.meta;
@@ -708,34 +753,32 @@ impl Minijuego for Iman {
             .filter(|p| p.tipo == Tipo::Repisa)
             .map(|p| p.r.y)
             .fold(f32::MIN, f32::max);
-        let edge = if campo { Tile::Moss } else { Tile::Girder };
-        let border = Color::from_hex(if campo { 0x624122 } else { 0x501c29 });
+        let (rim, wall) = if campo {
+            (Material::Turf, Material::Sandstone)
+        } else {
+            (Material::Deck, Material::Panel)
+        };
+        // Extend short stages to the screen edge without rescaling the tiles as the camera moves.
+        let extra = ((ANCHO - (x1 - x0)) * 0.5).max(0.);
         for p in &self.fijos {
             let r = en_vista(p.r);
             if p.tipo == Tipo::Bloque || (p.tipo == Tipo::Repisa && p.r.y == mas_baja) {
-                let izq = if p.r.x <= x0 { r.x.min(-10.0) } else { r.x };
-                let der = if p.r.right() >= x1 {
-                    r.right().max(ANCHO + 10.0)
+                let left = if p.r.x <= x0 { r.x - extra } else { r.x };
+                let right = if p.r.right() >= x1 {
+                    r.right() + extra
                 } else {
                     r.right()
                 };
-                let alto = r.bottom().max(ALTO + 10.0) - r.y;
-                if campo {
-                    l.surface(Rect::new(izq, r.y, der - izq, alto), 1);
-                } else {
-                    l.tile(Rect::new(izq, r.y, der - izq, alto), Tile::Steel);
-                }
-                l.tile(Rect::new(izq, r.y, der - izq, 15.), edge);
-                draw_line(izq, r.y + 15., der, r.y + 15., 2., border);
+                let top = Rect::new(left, r.y, right - left, 24.);
+                wall.draw(
+                    l,
+                    Rect::new(left, top.bottom(), top.w, (ALTO - top.bottom()).max(0.)),
+                );
+                rim.draw(l, top);
             } else if p.tipo == Tipo::Repisa {
-                l.tile(r, if campo { Tile::Oak } else { Tile::Girder });
-                if campo {
-                    l.tile(Rect::new(r.x, r.y, r.w, r.h.min(9.)), Tile::Moss);
-                }
-                draw_rectangle_lines(r.x, r.y, r.w, r.h, 3., border);
+                Material::Deck.draw(l, r);
             } else {
-                l.tile(r, Tile::Steel);
-                draw_rectangle_lines(r.x, r.y, r.w, r.h, 3., Color::from_hex(0x22344c));
+                Material::Beam.draw(l, r);
             }
         }
 
@@ -744,9 +787,11 @@ impl Minijuego for Iman {
             let r = en_vista(a.r);
             for dx in [20.0, r.w - 20.0] {
                 let (y0, y1) = (a.desde - 40.0 - cam.y, a.hasta + r.h - cam.y);
-                draw_line(r.x + dx, y0, r.x + dx, y1, 3.0, Color::from_hex(0x4d5559));
+                let x = r.x + dx;
+                draw_rectangle(x - 3., y0, 6., y1 - y0, Color::from_hex(0x243551));
+                draw_rectangle(x - 1., y0, 2., y1 - y0, Color::from_hex(0x82b8ca));
             }
-            l.ledge(r, Ledge::Conduit, WIDE);
+            Material::Lift.draw(l, r);
         }
         let fx = x1 - 90.0;
         let base = (self.fijos.iter())
@@ -767,7 +812,8 @@ impl Minijuego for Iman {
         for c in &self.cajas {
             let r = en_vista(c.r);
             if c.r.h > c.r.w {
-                l.prop(8, r);
+                // Remove the barrel's four transparent pixels at each end.
+                l.prop(8, Rect::new(r.x - 2., r.y - 3., r.w + 4., r.h + 9.));
             } else {
                 l.sprite(CAJA, r.center(), r.w + 4.0);
             }
@@ -798,17 +844,37 @@ impl Minijuego for Iman {
             }
         }
 
-        let centro = self.r.center() - cam - vec2(0.0, 2.0);
-        let espejo = self.izquierda;
+        let mut centro = self.r.center() - cam;
+        let floor = self
+            .suelo
+            .filter(|_| self.muerto.is_none() && !self.colgado)
+            .and_then(|i| self.pisables(None).nth(i))
+            .map(en_vista);
         let celda = match self.haz {
             _ if self.colgado => SALTA,
             Some((_, false)) => PULL[(self.tiempo * 4.) as usize % PULL.len()],
-            _ if self.suelo.is_none() => SALTA,
+            _ if floor.is_none() => SALTA,
+            _ if floor.is_some_and(|r| centro.x < r.x + 6. || centro.x > r.right() - 6.) => BALANCE,
             _ if self.camina => CAMINA[(self.tiempo * 10.0) as usize % 4],
             _ => QUIETO,
         };
+        // Grounded poses share the same baseline. Sink the ink outline a couple
+        // of pixels into the lip, including on the rounded barrel and on lifts.
+        if let Some(floor) = floor {
+            centro.y = floor.y - 50.;
+            let left = (centro.x - 32.).max(floor.x);
+            let right = (centro.x + 32.).min(floor.right());
+            draw_ellipse(
+                (left + right) * 0.5,
+                floor.y + 1.5,
+                (right - left) * 0.5,
+                2.5,
+                0.,
+                Color::new(0.08, 0.05, 0.15, 0.45),
+            );
+        }
         let giro = self.muerto.map_or(0.0, |t| t * 8.0);
-        l.sprite_ex(celda, centro, 112.0, giro, espejo, WHITE);
+        l.sprite_ex(celda, centro, 112.0, giro, self.izquierda, WHITE);
 
         l.level(self.numero, self.vidas, QUIETO);
         crate::ui::badge(329., 106.);
@@ -878,6 +944,59 @@ mod pruebas {
 
     fn contar(n: &Nivel, tipo: Tipo) -> usize {
         n.piezas.iter().filter(|p| p.tipo == tipo).count()
+    }
+
+    #[test]
+    fn fractional_floor_keeps_contact_between_steps() {
+        // Subtracting the player's height and adding it back loses one ULP here.
+        let floor = Rect::new(0., -151.2, 200., 20.);
+        let mut player = Rect::new(30., floor.y - NINO.y, NINO.x, NINO.y);
+        assert!(player.bottom() < floor.y);
+        for _ in 0..60 {
+            let hit = mover(&mut player, Vec2::ZERO, &[], &[floor], FOOT_INSET);
+            assert_eq!(hit.suelo, Some(0));
+        }
+    }
+
+    #[test]
+    fn feet_support_the_player_from_either_side_of_a_ledge() {
+        let ledge = Rect::new(100., 300., 160., 18.);
+        for overlap in [2., 14.] {
+            for x in [ledge.x - NINO.x + overlap, ledge.right() - overlap] {
+                let mut player = Rect::new(x, ledge.y - NINO.y - 2., NINO.x, NINO.y);
+                let hit = mover(&mut player, vec2(0., 4.), &[], &[ledge], FOOT_INSET);
+                assert_eq!(hit.suelo.is_some(), overlap == 14.);
+                if hit.suelo.is_none() {
+                    assert!(player.bottom() > ledge.y);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn grazing_a_solid_corner_cannot_drop_the_player_inside_the_wall() {
+        let blocks = [Rect::new(100., 300., 160., 200.)];
+        for x in [22., 258.] {
+            let mut player = Rect::new(x, 194., NINO.x, NINO.y);
+            let hit = mover(&mut player, vec2(0., 6.), &blocks, &blocks, FOOT_INSET);
+            assert!(hit.suelo.is_none());
+            assert!(!choca(&player, &blocks[0]));
+            assert_eq!(player.bottom(), 305.);
+        }
+    }
+
+    #[test]
+    fn falling_crate_keeps_the_rider_in_contact_until_landing() {
+        let mut j = Iman::nuevo();
+        j.cajas[0].r.x = 390.;
+        j.r.x = 375.;
+        j.r.y = j.cajas[0].r.y - j.r.h;
+        for _ in 0..60 {
+            j.paso(&Entrada::default());
+            assert_eq!(j.suelo, Some(j.ascensores.len()));
+            assert_eq!(j.r.bottom(), j.cajas[0].r.y);
+        }
+        assert_eq!(j.cajas[0].r.bottom(), 510.);
     }
 
     #[test]

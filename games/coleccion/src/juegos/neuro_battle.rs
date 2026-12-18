@@ -15,7 +15,7 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
 
-use crate::comun::{ALTO, ANCHO, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, sonar};
+use crate::comun::{ALTO, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, WIDE, sonar};
 
 pub const FICHA: Ficha = Ficha {
     slug: "neuro-battle",
@@ -60,8 +60,8 @@ const BALA: usize = 7;
 const NIVEL: &str = include_str!("../../niveles/neuro-battle.txt");
 /// Píxeles por unidad: la cámara ortográfica de tamaño 9 muestra 18 unidades de alto.
 const PX: f32 = ALTO / 18.0;
-/// Grosor de las paredes (lateral_A: 0,64 × 10).
-const PARED: f32 = 6.4;
+// The original arena has positive y upwards.
+const SCALE: Vec2 = vec2(PX, -PX);
 /// BaseMovimiento, y la sensibilidad y gravedad de los ejes de Unity.
 const NADO: f32 = 6.0;
 const EJE: f32 = 3.0;
@@ -266,12 +266,23 @@ impl NeuroBattle {
         self.unidas.retain(|n| !rotas.contains(&n.id));
     }
 
-    /// De la pantalla al mundo y al revés.
-    fn pantalla(&self, w: Vec2) -> Vec2 {
-        vec2(
-            ANCHO / 2.0 + (w.x - self.camara.x) * PX,
-            ALTO / 2.0 - (w.y - self.camara.y) * PX,
-        )
+    // Clamp the smoothed camera for the current aspect ratio. Leave room for
+    // the HUD and thumbs when the player swims all the way into a corner.
+    fn camera_offset(&self, view: Rect) -> Vec2 {
+        let (top, bottom) = if view == WIDE {
+            (84., 30.)
+        } else {
+            (106., 206.)
+        };
+        let [x0, y0, x1, y1] = self.arena;
+        let min = view.point() + vec2(30., top);
+        let max = view.point() + view.size() - vec2(30., bottom);
+        let low = max - vec2(x1, y0) * SCALE;
+        let high = min - vec2(x0, y1) * SCALE;
+        // Center the entire arena if an unusually tall viewport can contain it.
+        let middle = (low + high) * 0.5;
+        let target = (min + max) * 0.5 - self.camara * SCALE;
+        target.clamp(low.min(middle), high.max(middle))
     }
 }
 
@@ -477,48 +488,35 @@ impl Minijuego for NeuroBattle {
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        l.scenery.cells(vec2(self.camara.x, -self.camara.y) * PX);
-        draw_rectangle(0., 0., ANCHO, ALTO, Color::new(0.09, 0.05, 0.27, 0.39));
-        // Las paredes de la arena, con sus franjas de luz.
+        self.dibujar_vertical(l, WIDE);
+    }
+
+    fn dibujar_vertical(&self, l: &Lienzo, view: Rect) {
+        let offset = self.camera_offset(view);
+        let screen = |w: Vec2| w * SCALE + offset;
+        l.scenery.cells(view.center() - offset, view);
+        draw_rectangle(
+            view.x,
+            view.y,
+            view.w,
+            view.h,
+            Color::new(0.09, 0.05, 0.27, 0.39),
+        );
         let [x0, y0, x1, y1] = self.arena;
-        let pared = Color::from_hex(0x7a1010);
-        let luz = Color::from_hex(0xffa23a);
-        let caja = |a: Vec2, b: Vec2, color| {
-            let (p, q) = (self.pantalla(vec2(a.x, b.y)), self.pantalla(vec2(b.x, a.y)));
-            if color == pared {
-                l.tile(Rect::new(p.x, p.y, q.x - p.x, q.y - p.y), Tile::Tissue);
-            } else {
-                draw_rectangle(p.x, p.y, q.x - p.x, q.y - p.y, color);
-            }
-        };
-        let (a, b) = (vec2(x0 - PARED, y0 - PARED), vec2(x1 + PARED, y1 + PARED));
-        caja(a, vec2(b.x, y0), pared);
-        caja(vec2(a.x, y1), b, pared);
-        caja(a, vec2(x0, b.y), pared);
-        caja(vec2(x1, a.y), b, pared);
-        let mut x = x0 + 9.6;
-        while x < x1 {
-            caja(vec2(x, a.y), vec2(x + 0.5, y0), luz);
-            caja(vec2(x, y1), vec2(x + 0.5, b.y), luz);
-            x += 19.2;
-        }
-        let mut y = y0 + 9.6;
-        while y < y1 {
-            caja(vec2(a.x, y), vec2(x0, y + 0.5), luz);
-            caja(vec2(x1, y), vec2(b.x, y + 0.5), luz);
-            y += 19.2;
-        }
+        let a = screen(vec2(x0, y1));
+        let b = screen(vec2(x1, y0));
+        membrane(l, view, a, b, self.tiempo);
 
         for (celda, p) in &self.sueltas {
-            dibujar_neurona(l, *celda, self.pantalla(*p), 0.0, WHITE);
+            dibujar_neurona(l, *celda, screen(*p), 0.0, WHITE);
         }
         let opaco = Color::new(1.0, 1.0, 1.0, 1.0 - self.muerto.unwrap_or(0.0).min(1.0));
         for n in &self.unidas {
-            let p = self.pantalla(self.en_el_mundo(n));
+            let p = screen(self.en_el_mundo(n));
             dibujar_neurona(l, n.celda, p, -(self.giro + n.giro), WHITE);
         }
         let core = PULSE[(self.tiempo * 7.) as usize % PULSE.len()];
-        dibujar_neurona(l, core, self.pantalla(self.p), -self.giro, opaco);
+        dibujar_neurona(l, core, screen(self.p), -self.giro, opaco);
 
         for z in &self.enemigos {
             let celda = VIRUS[(self.tiempo * 6.0 + z.fase) as usize % VIRUS.len()];
@@ -527,16 +525,16 @@ impl Minijuego for NeuroBattle {
             } else {
                 WHITE
             };
-            let pt = self.pantalla(z.p);
+            let pt = screen(z.p);
             draw_circle(pt.x, pt.y, 0.59 * PX, Color::from_hex(0xffb66b));
-            l.sprite_ex(celda, self.pantalla(z.p), 1.15 * PX, z.fase, false, color);
+            l.sprite_ex(celda, pt, 1.15 * PX, z.fase, false, color);
         }
         for (p, v, _) in &self.balas {
             let giro = -v.y.atan2(v.x) + FRAC_PI_2;
-            l.sprite_ex(BALA, self.pantalla(*p), 0.8 * PX, giro, false, WHITE);
+            l.sprite_ex(BALA, screen(*p), 0.8 * PX, giro, false, WHITE);
         }
         for (p, t, c) in &self.estallidos {
-            let p = self.pantalla(*p);
+            let p = screen(*p);
             draw_circle_lines(
                 p.x,
                 p.y,
@@ -559,9 +557,80 @@ impl Minijuego for NeuroBattle {
     }
 }
 
+// Tile all the way out to the viewport, with the texture locked to the
+// tissue rather than the camera. Top and bottom own the four corners.
+fn membrane(l: &Lienzo, view: Rect, a: Vec2, b: Vec2, time: f32) {
+    let wall = Rect::new(a.x, a.y, b.x - a.x, b.y - a.y);
+    let outer = crate::ui::grow(wall, view.w.max(view.h));
+    for strip in [
+        Rect::new(outer.x, outer.y, outer.w, a.y - outer.y),
+        Rect::new(outer.x, b.y, outer.w, outer.bottom() - b.y),
+        Rect::new(outer.x, a.y, a.x - outer.x, wall.h),
+        Rect::new(b.x, a.y, outer.right() - b.x, wall.h),
+    ] {
+        if let Some(r) = strip.intersect(view) {
+            l.tile_in(strip, Tile::Tissue, view);
+            draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.11, 0., 0.15, 0.36));
+        }
+    }
+    // A warm, pulsing rim marks the actual collision boundary.
+    for (depth, width, color) in [(11., 13., 0x5b1035), (7., 9., 0xdc3457), (3., 4., 0xffb06c)] {
+        let r = crate::ui::grow(wall, depth);
+        draw_rectangle_lines(r.x, r.y, r.w, r.h, width, Color::from_hex(color));
+    }
+    for (origin, dir, span) in [
+        (a, Vec2::X, wall.w),
+        (a, Vec2::Y, wall.h),
+        (b, -Vec2::X, wall.w),
+        (b, -Vec2::Y, wall.h),
+    ] {
+        let count = (span / 74.).round() as usize;
+        for i in 0..count {
+            let p = origin + dir * (i as f32 + 0.5) * (span / count as f32);
+            if !crate::ui::grow(view, 12.).contains(p) {
+                continue;
+            }
+            let r = 4. + (time * 2.5 - i as f32 * 0.8).sin();
+            draw_circle(p.x, p.y, r + 5., Color::new(1., 0.22, 0.33, 0.20));
+            draw_circle(p.x, p.y, r, Color::from_hex(0xffc282));
+            draw_circle(p.x - 1., p.y - 1., 1.8, WHITE);
+        }
+    }
+}
+
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn camera_stops_at_each_wall_and_keeps_the_player_clear_of_the_hud() {
+        let mut j = NeuroBattle::nuevo();
+        let [x0, y0, x1, y1] = j.arena;
+        for view in [
+            WIDE,
+            Rect::new(0., 0., 540., 1199.),
+            Rect::new(0., 0., 720., 960.),
+        ] {
+            for x in [x0 + CAJA, x1 - CAJA] {
+                for y in [y0 + CAJA, y1 - CAJA] {
+                    j.camara = vec2(x, y);
+                    let offset = j.camera_offset(view);
+                    let player = j.camara * SCALE + offset;
+                    let side = player.x.min(view.w - player.x);
+                    assert!((44.0..=46.0).contains(&side));
+                    let (top, bottom) = if view == WIDE { (52., 0.) } else { (72., 171.) };
+                    assert!(player.y >= top + 44. && player.y <= view.h - bottom - 44.);
+                    // Swimming the last two units into the corner no longer scrolls the wall.
+                    j.camara += (vec2(x0 + x1, y0 + y1) * 0.5 - j.camara).signum() * 2.;
+                    assert_eq!(j.camera_offset(view), offset);
+                }
+            }
+        }
+        let tall = Rect::new(0., 0., 540., 2200.);
+        let offset = j.camera_offset(tall);
+        assert!((vec2(x0, y1) * SCALE + offset).y >= 0.);
+        assert!((vec2(x1, y0) * SCALE + offset).y < tall.h);
+    }
 
     fn quieto(p: Vec2) -> Enemigo {
         Enemigo {

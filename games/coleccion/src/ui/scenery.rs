@@ -258,15 +258,15 @@ impl Scenery {
         }
     }
 
-    pub fn cells(&self, cam: Vec2) {
-        self.sky(&self.sky, cam, WIDE);
+    pub fn cells(&self, cam: Vec2, view: Rect) {
+        self.sky(&self.sky, cam, view);
         // Distant flecks in the tissue follow both axes. Keep them softer
         // than the cells that can actually be collected.
         for (speed, spacing, radius) in [(0.15, 99., 3.), (0.31, 142., 6.)] {
             let shift = cam * speed;
             let start = (shift / spacing).floor();
-            for i in 0..=10 {
-                for j in 0..=6 {
+            for i in 0..=(view.w / spacing).ceil() as i32 {
+                for j in 0..=(view.h / spacing).ceil() as i32 {
                     let cell = start + vec2(i as f32, j as f32);
                     let seed = cell.dot(vec2(5.7, 23.1));
                     let p = (cell + vec2(0.5, 0.5) + vec2(seed.sin(), (seed * 1.5).cos()) * 0.39)

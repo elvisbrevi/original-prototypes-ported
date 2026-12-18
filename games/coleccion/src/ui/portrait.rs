@@ -207,11 +207,19 @@ impl Layout {
     fn controls_y(self) -> f32 {
         self.size.y - 194. - self.extra() * 0.18
     }
-    fn pad(self) -> Vec2 {
-        vec2(139., self.controls_y())
+    fn pad(self, f: &Ficha) -> Vec2 {
+        if f.slug == "neuro-battle" {
+            vec2(self.field().x + 99., self.size.y - 93.)
+        } else {
+            vec2(139., self.controls_y())
+        }
     }
-    fn key(self, i: usize, n: usize) -> Vec2 {
-        if n == 1 {
+    fn key(self, f: &Ficha, i: usize) -> Vec2 {
+        if f.slug == "neuro-battle" {
+            let corner = vec2(self.field().right(), self.size.y);
+            return corner - [vec2(66., 116.), vec2(179., 66.)][i];
+        }
+        if f.tactil.botones.len() == 1 {
             vec2(417., self.controls_y())
         } else {
             vec2(
@@ -255,8 +263,9 @@ impl Layout {
             keys.botones[0] = true;
             return None;
         }
-        let v = p - self.pad();
-        if v.length() < 132. {
+        let swim = f.slug == "neuro-battle";
+        let v = p - self.pad(f);
+        if v.length() < if swim { 106. } else { 132. } {
             if v.length() >= 19. {
                 let horizontal = config.cruceta == Cruceta::Horizontal;
                 if horizontal || v.x.abs() > v.y.abs() * 0.4142 {
@@ -272,10 +281,20 @@ impl Layout {
         }
         let count = config.botones.len();
         for (i, pressed) in keys.botones.iter_mut().enumerate().take(count) {
-            if p.distance(self.key(i, count)) < if count == 1 { 86. } else { 69. } {
+            let radius = if swim {
+                58.
+            } else if count == 1 {
+                86.
+            } else {
+                69.
+            };
+            if p.distance(self.key(f, i)) < radius {
                 *pressed = true;
                 return None;
             }
+        }
+        if swim {
+            return None;
         }
         let r = self.board();
         r.contains(p).then(|| (p - r.point()) * (ANCHO / r.w))
@@ -305,8 +324,12 @@ impl Layout {
         let (l, f) = (&g.canvases[p.indice], &LISTA[p.indice]);
         if fullscreen(f) {
             let field = self.field();
-            if f.slug == "da-car" {
-                let size = self.size * (640. / self.size.x).max(880. / self.size.y);
+            if !direct(f) {
+                let size = if f.slug == "da-car" {
+                    self.size * (640. / self.size.x).max(880. / self.size.y)
+                } else {
+                    self.size
+                };
                 set_camera(&Camera2D {
                     target: size * 0.5,
                     zoom: vec2(2., 2.) / size,
@@ -315,26 +338,11 @@ impl Layout {
                 p.juego
                     .dibujar_vertical(l, Rect::new(0., 0., size.x, size.y));
                 self.camera(self.center());
-                let [left, right, gas] = self.throttle();
-                for (at, direction, active) in [
-                    (left, -Vec2::X, pressed.izquierda),
-                    (right, Vec2::X, pressed.derecha),
-                ] {
-                    disc(at, 52., if active { AMBER } else { BLUE }, active);
-                    chevron(
-                        at + vec2(0., if active { 5. } else { 0. }),
-                        direction,
-                        if active { INK } else { CREAM },
-                    );
+                if f.slug == "da-car" {
+                    self.rally_controls(l, pressed);
+                } else {
+                    self.draw_pad(l, f, pressed);
                 }
-                disc(gas, 71., AMBER, pressed.botones[0]);
-                l.display(
-                    "GAS",
-                    gas + vec2(0., if pressed.botones[0] { 5. } else { 0. }),
-                    34.,
-                    110.,
-                    INK,
-                );
             } else if let Some((column, world)) = p.juego.portrait_view(self.size.x / self.size.y) {
                 set_camera(&Camera2D {
                     target: world.center(),
@@ -381,11 +389,45 @@ impl Layout {
         draw_rectangle(board.x, board.y - 4., board.w, board.h + 8., CREAM);
         screen.copiar_opaco(screen.textura(), board);
 
-        let config = f.tactil;
         let hint_y = (board.bottom() + self.controls_y() - 137.) / 2.;
         l.fit(f.touch_hint, vec2(CENTER, hint_y), 23, 495., CREAM);
-        let pad = self.pad();
-        disc(pad, 111., BLUE, false);
+        self.draw_pad(l, f, pressed);
+    }
+
+    fn rally_controls(self, l: &Lienzo, pressed: &Pulsados) {
+        let [left, right, gas] = self.throttle();
+        for (at, direction, active) in [
+            (left, -Vec2::X, pressed.izquierda),
+            (right, Vec2::X, pressed.derecha),
+        ] {
+            disc(at, 52., if active { AMBER } else { BLUE }, active);
+            chevron(
+                at + vec2(0., if active { 5. } else { 0. }),
+                direction,
+                if active { INK } else { CREAM },
+            );
+        }
+        disc(gas, 71., AMBER, pressed.botones[0]);
+        l.display(
+            "GAS",
+            gas + vec2(0., if pressed.botones[0] { 5. } else { 0. }),
+            34.,
+            110.,
+            INK,
+        );
+    }
+
+    fn draw_pad(self, l: &Lienzo, f: &Ficha, pressed: &Pulsados) {
+        let config = f.tactil;
+        let swim = f.slug == "neuro-battle";
+        let scale = if swim { 0.68 } else { 1. };
+        let pad = self.pad(f);
+        if swim {
+            draw_circle(pad.x, pad.y, 76., Color { a: 0.62, ..BLUE });
+            draw_circle_lines(pad.x, pad.y, 76., 3., Color { a: 0.78, ..CREAM });
+        } else {
+            disc(pad, 111., BLUE, false);
+        }
         for (d, down) in [
             (-Vec2::X, pressed.izquierda),
             (Vec2::X, pressed.derecha),
@@ -395,26 +437,37 @@ impl Layout {
             if d.y != 0. && config.cruceta == Cruceta::Horizontal {
                 continue;
             }
-            let p = pad + d * 69.;
-            draw_circle(p.x, p.y, 34., if down { AMBER } else { INK });
+            let p = pad + d * 69. * scale;
+            draw_circle(p.x, p.y, 34. * scale, if down { AMBER } else { INK });
             chevron(p, d, if down { INK } else { CREAM });
         }
-        draw_circle(pad.x, pad.y, 18., INK);
+        draw_circle(pad.x, pad.y, 18. * scale, INK);
         for (i, key) in config.botones.iter().enumerate() {
             let count = config.botones.len();
-            let k = self.key(i, count);
+            let k = self.key(f, i);
             let down = pressed.botones[i];
-            let radius = if count == 1 { 76. } else { 57. };
+            let radius = if swim {
+                46.
+            } else if count == 1 {
+                76.
+            } else {
+                57.
+            };
             disc(k, radius, if i == 0 { AMBER } else { TEAL }, down);
             let y = k.y + if down { 5. } else { 0. };
-            l.texto(key.letra, vec2(k.x, y - 12.), 42., INK);
-            l.texto(key.etiqueta, vec2(k.x, y + 21.), 18., INK);
+            l.texto(key.letra, vec2(k.x, y - 12. * scale), 42. * scale, INK);
+            l.texto(
+                key.etiqueta,
+                vec2(k.x, y + 21. * scale),
+                if swim { 16. } else { 18. },
+                INK,
+            );
         }
     }
 }
 
 pub fn fullscreen(f: &Ficha) -> bool {
-    direct(f) || f.slug == "da-car"
+    direct(f) || matches!(f.slug, "da-car" | "neuro-battle")
 }
 
 pub fn direct(f: &Ficha) -> bool {
@@ -639,6 +692,30 @@ mod tests {
     }
 
     #[test]
+    fn neuro_battle_swims_rotates_and_shoots_together() {
+        let f = LISTA.iter().find(|f| f.slug == "neuro-battle").unwrap();
+        assert!(fullscreen(f) && !direct(f));
+        for (w, h) in [(360., 640.), (412., 915.), (768., 1024.)] {
+            let layout = Layout::new(w, h);
+            let field = layout.field();
+            let mut keys = Pulsados::default();
+            for point in [
+                layout.pad(f) + vec2(40., -40.),
+                layout.key(f, 0),
+                layout.key(f, 1),
+            ] {
+                assert!(field.contains(point));
+                assert!(layout.controls(f, point, &mut keys).is_none());
+            }
+            assert!(keys.arriba && keys.derecha && !keys.izquierda && !keys.abajo);
+            assert!(keys.botones[0] && keys.botones[1] && !keys.start);
+            let mut pause = Pulsados::default();
+            layout.controls(f, vec2(field.right() - 50., 46.), &mut pause);
+            assert!(pause.start && !pause.botones[0] && !pause.botones[1]);
+        }
+    }
+
+    #[test]
     fn rally_keeps_gas_and_lean_independent_of_pause() {
         let f = LISTA.iter().find(|f| f.slug == "da-car").unwrap();
         assert!(fullscreen(f) && !direct(f));
@@ -675,20 +752,16 @@ mod tests {
             let r = layout.board();
             let touch = layout.controls(f, r.center(), &mut keys);
             assert!(touch.unwrap().distance(vec2(480., 270.)) < 0.01);
-            assert!(r.bottom() < layout.pad().y - 132.);
+            assert!(r.bottom() < layout.pad(f).y - 132.);
             assert!(
                 layout
-                    .controls(f, layout.pad() + vec2(64., -64.), &mut keys)
+                    .controls(f, layout.pad(f) + vec2(64., -64.), &mut keys)
                     .is_none()
             );
             assert!(keys.derecha && !keys.izquierda);
             assert_eq!(keys.arriba, config.cruceta == Cruceta::Completa);
             for i in 0..config.botones.len() {
-                assert!(
-                    layout
-                        .controls(f, layout.key(i, config.botones.len()), &mut keys)
-                        .is_none()
-                );
+                assert!(layout.controls(f, layout.key(f, i), &mut keys).is_none());
                 assert!(keys.derecha && keys.botones[i]);
             }
         }

@@ -3,9 +3,10 @@
 // salen al azar delante de la moto con las reglas del grupo "Spawn" y el reloj que sigue corriendo
 // aunque te caigas. Si el piloto se golpea la cabeza, pierde una vida y la etapa vuelve a empezar.
 // Después vienen las etapas 2, 3... con las mismas reglas: más largas, con los spawns más juntos,
-// más marcas de spawn y cerros más grandes o dados vuelta. Un punto por etapa terminada.
+// más marcas de spawn y cerros más grandes o dados vuelta. Un punto por etapa o voltereta hacia
+// atrás y dos por voltereta hacia delante.
 
-use std::f32::consts::PI;
+use std::f32::consts::{PI, TAU};
 
 use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
@@ -18,7 +19,7 @@ pub const FICHA: Ficha = Ficha {
     slug: "da-car",
     titulo: "Da Car",
     artwork: (1, 3),
-    unit: "stages",
+    unit: "pts",
     hint: "Hold Space for gas    Tilt with the arrow keys",
     touch_hint: "Hold gas to ride    Use arrows to lean",
     anio: 2015,
@@ -299,7 +300,10 @@ pub struct DaCar {
     objetivo: f32,
     camara: Vec2,
     vidas: u32,
-    terminadas: u32,
+    score: u32,
+    /// Signed rotation of the chassis since takeoff, minus completed flips.
+    rotation: f32,
+    trick: Option<(&'static str, u32, f32)>,
     /// El reloj de la etapa: no vuelve a cero al caerse, sí al llegar a la meta.
     reloj: f32,
     /// Arrancó la etapa (con ↑, como "Presiona UP para comenzar").
@@ -327,7 +331,9 @@ impl DaCar {
             objetivo: 0.0,
             camara: Vec2::ZERO,
             vidas: VIDAS,
-            terminadas: 0,
+            score: 0,
+            rotation: 0.,
+            trick: None,
             reloj: 0.0,
             empezo: false,
             llegada: None,
@@ -347,6 +353,8 @@ impl DaCar {
             self.ruedas[i] = vec2(x, self.etapa.altura(x) - R);
         }
         self.antes = self.ruedas;
+        self.rotation = 0.;
+        self.trick = None;
         self.objetivo = 0.0;
         self.muerto = None;
         self.camara = vec2(x0 - 300.0, 0.0);
@@ -439,6 +447,29 @@ impl DaCar {
     fn velocidad(&self) -> Vec2 {
         (self.ruedas[0] + self.ruedas[1] - self.antes[0] - self.antes[1]) / 2.0 / DT
     }
+
+    fn track_flip(&mut self, previous: Vec2, was_airborne: bool) {
+        let airborne = self.apoyo == [None; 2];
+        if airborne || was_airborne {
+            // Screen y increases downwards. Clockwise rotates the front wheel down.
+            // The signed angle between axes stays continuous across the ±π seam.
+            let axis = self.ruedas[1] - self.ruedas[0];
+            self.rotation += previous.perp_dot(axis).atan2(previous.dot(axis));
+            if self.rotation.abs() >= TAU - 1e-5 {
+                let (name, points) = if self.rotation > 0. {
+                    ("FRONT FLIP", 2)
+                } else {
+                    ("BACKFLIP", 1)
+                };
+                self.rotation -= self.rotation.signum() * TAU;
+                self.score += points;
+                self.trick = Some((name, points, self.tiempo));
+            }
+        }
+        if !airborne {
+            self.rotation = 0.;
+        }
+    }
 }
 
 impl Minijuego for DaCar {
@@ -488,8 +519,11 @@ impl Minijuego for DaCar {
         if gas && self.objetivo < self.velocidad().x {
             self.objetivo = self.velocidad().x;
         }
+        let previous = self.ruedas[1] - self.ruedas[0];
+        let was_airborne = self.apoyo == [None; 2];
         self.mover(gas, inclinar);
-        if self.empezo && self.muerto.is_none() && self.llegada.is_none() {
+        if self.empezo && self.llegada.is_none() {
+            self.track_flip(previous, was_airborne);
             sostener("motor");
         }
 
@@ -520,7 +554,7 @@ impl Minijuego for DaCar {
             }
         } else if centro.x >= self.etapa.meta {
             sonar("meta");
-            self.terminadas += 1;
+            self.score += 1;
             self.llegada = Some((0.0, self.reloj));
         } else if self.golpe() {
             sonar("choque");
@@ -540,7 +574,7 @@ impl Minijuego for DaCar {
     }
 
     fn puntos(&self) -> u32 {
-        self.terminadas
+        self.score
     }
 
     fn terminado(&self) -> bool {
@@ -746,12 +780,31 @@ impl DaCar {
         draw_rectangle(start.x, start.y - 3., length * progress, 6., AMBER);
         draw_circle(start.x + length * progress, start.y, 6., CREAM);
 
+        if let Some((name, points, when)) = self.trick
+            && self.tiempo - when < 1.25
+            && self.llegada.is_none()
+        {
+            let p = if phone {
+                center + vec2(0., 67.)
+            } else {
+                vec2(734., 30.)
+            };
+            let w = if phone { 306. } else { 236. };
+            badge_at(p, w);
+            l.display(&format!("{name} +{points}"), p, size, w - 24., AMBER);
+        }
         if self.muerto.is_some() || (self.empezo && self.llegada.is_none()) {
             return;
         }
-        let pos = vec2(view.w * 0.5, if phone { view.h * 0.302 } else { 131. });
-        let width = (view.w - 60.).min(if phone { 548. } else { 490. });
-        let panel = Rect::new(pos.x - width / 2., pos.y - 57., width, 114.);
+        // The bike can cross the finish high above the track. Keep the
+        // result beside its flight path, including on short phone screens.
+        let (x, width) = if self.llegada.is_some() {
+            (view.w * 0.70, (view.w * 0.54).min(490.))
+        } else {
+            (view.w * 0.5, if phone { 548. } else { 490. })
+        };
+        let pos = vec2(x, if phone { view.h * 0.302 } else { 131. });
+        let panel = Rect::new(pos.x - width / 2., pos.y - 57., width, 145.);
         rounded(crate::ui::grow(panel, 3.), 20., INK);
         rounded(crate::ui::grow(panel, 1.5), 18.5, CREAM);
         rounded(panel, 17., INK);
@@ -798,10 +851,22 @@ impl DaCar {
         l.display(&title, pos - vec2(0., 18.), 42., width - 122., AMBER);
         l.fit(
             &hint,
-            pos + vec2(0., 26.),
+            pos + vec2(0., 22.),
             if phone { 28 } else { 23 },
             width - 35.,
             CREAM,
+        );
+        let rewards = if self.llegada.is_some() {
+            format!("Finish +1    Total {}", self.score)
+        } else {
+            "Finish +1    Backflip +1    Front flip +2".to_owned()
+        };
+        l.fit(
+            &rewards,
+            pos + vec2(0., 59.),
+            if phone { 24 } else { 20 },
+            width - 34.,
+            AMBER,
         );
     }
 }
@@ -809,6 +874,74 @@ impl DaCar {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn full_airborne_turns_score_once_in_the_actual_direction() {
+        for (left, reward) in [(true, 1), (false, 2)] {
+            let mut j = DaCar::nuevo();
+            // Give the real suspension enough airtime to complete two turns.
+            for wheel in &mut j.ruedas {
+                wheel.y -= 5000.;
+            }
+            j.antes = j.ruedas;
+            let input = Entrada {
+                arriba: true,
+                izquierda: left,
+                derecha: !left,
+                ..Default::default()
+            };
+            for frame in 1..=222 {
+                j.paso(&input);
+                match frame {
+                    100 => assert_eq!(j.puntos(), 0),
+                    115 | 205 => assert_eq!(j.puntos(), reward),
+                    222 => assert_eq!(j.puntos(), 2 * reward),
+                    _ => {}
+                }
+            }
+            j.largar();
+            assert_eq!(j.puntos(), 2 * reward);
+            assert!(j.trick.is_none() && j.rotation == 0.);
+        }
+    }
+
+    #[test]
+    fn changing_direction_and_separate_partial_jumps_do_not_score() {
+        let mut j = DaCar::nuevo();
+        let rotate = |j: &mut DaCar, angle: f32| {
+            let axis = j.ruedas[1] - j.ruedas[0];
+            j.ruedas[1] = j.ruedas[0] + Vec2::from_angle(angle).rotate(axis);
+            j.track_flip(axis, true);
+        };
+        for sign in [1., -1., 1.] {
+            for _ in 0..9 {
+                rotate(&mut j, sign * PI / 6.);
+            }
+        }
+        j.apoyo[0] = Some(-Vec2::Y);
+        rotate(&mut j, 0.);
+        j.apoyo = [None; 2];
+        for _ in 0..9 {
+            rotate(&mut j, PI / 6.);
+        }
+        assert_eq!(j.puntos(), 0);
+    }
+
+    #[test]
+    fn crossing_the_finish_adds_one_once_and_carries_points_to_the_next_stage() {
+        let mut j = DaCar::nuevo();
+        j.score = 2;
+        for wheel in &mut j.ruedas {
+            wheel.x += j.etapa.meta - j.original.moto + 1.;
+        }
+        j.antes = j.ruedas;
+        for _ in 0..165 {
+            j.paso(&Entrada::default());
+            assert_eq!(j.puntos(), 3);
+        }
+        assert_eq!(j.etapa.numero, 2);
+        assert!(j.llegada.is_none());
+    }
 
     #[test]
     fn la_carrera_original_se_lee_entera() {
@@ -938,6 +1071,7 @@ mod pruebas {
             j.paso(&Entrada::default());
         }
         assert!(j.muerto.is_none() && j.reloj >= reloj && !j.terminado());
+        assert_eq!(j.puntos(), 0);
         assert!((j.cuerpo().0.x - j.original.moto).abs() < 5.0);
     }
 }

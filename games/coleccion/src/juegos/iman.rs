@@ -47,8 +47,14 @@ pub const FICHA: Ficha = Ficha {
 // Sprite slots in assets/iman.png. The unflipped poses face right.
 const CAMINA: [usize; 4] = [0, 1, 2, 3];
 const QUIETO: usize = 4;
-const SALTA: usize = 5;
-const PULL: [usize; 2] = [6, 9];
+const APEX: usize = 5;
+const RISE: usize = 12;
+const FALL: usize = 13;
+const LAND: usize = 14;
+const AIM: usize = 28;
+const HANG: [usize; 2] = [29, 30];
+const BRACE: usize = 31;
+const STRIDE: f32 = 72.;
 const CAJA: usize = 7;
 const BALANCE: usize = 11;
 const FLAG: usize = 10;
@@ -479,10 +485,14 @@ pub struct Iman {
     /// Hacia dónde mira; el imán sale por la espalda, salvo que apunte hacia arriba.
     izquierda: bool,
     arriba: bool,
-    camina: bool,
+    // Animation follows resolved movement. A held key against a wall is idle.
+    stride: f32,
+    walking: bool,
+    landing: f32,
+    hanging: f32,
     /// El campo del imán en este paso y si apunta hacia arriba.
     haz: Option<(Rect, bool)>,
-    colgado: bool,
+    colgado: Option<Rect>,
     vidas: u32,
     completados: u32,
     reloj: f32,
@@ -512,9 +522,12 @@ impl Iman {
             suelo: None,
             izquierda: true,
             arriba: true,
-            camina: false,
+            stride: 0.,
+            walking: false,
+            landing: 0.,
+            hanging: 0.,
             haz: None,
-            colgado: false,
+            colgado: None,
             vidas: VIDAS,
             completados: 0,
             reloj: 0.0,
@@ -558,7 +571,8 @@ impl Iman {
         self.bordes = Rect::new(x0, arriba, x1 - x0, abajo - arriba);
         self.r = Rect::new(nivel.nino.x, nivel.nino.y, NINO.x, NINO.y);
         (self.vy, self.salto, self.suelo, self.haz) = (0.0, None, None, None);
-        (self.izquierda, self.arriba, self.colgado) = (true, true, false);
+        (self.izquierda, self.arriba, self.colgado) = (true, true, None);
+        (self.stride, self.walking, self.landing, self.hanging) = (0., false, 0., 0.);
         (self.reloj, self.rendirse) = (nivel.tiempo, 0.0);
         (self.cartel, self.motivo) = (CARTEL, motivo);
         self.nivel = nivel;
@@ -615,6 +629,40 @@ impl Iman {
         })
     }
 
+    fn pose(&self, edge: bool) -> usize {
+        if self.muerto.is_some() {
+            return FALL;
+        }
+        if self.colgado.is_some() {
+            return HANG[(self.hanging * 3.) as usize % 2];
+        }
+        if self.suelo.is_none() {
+            return if self.haz.is_some_and(|(_, up)| up) {
+                AIM
+            } else if self.salto.is_some_and(|v| v > 2.2) {
+                RISE
+            } else if self.vy < 5. {
+                APEX
+            } else {
+                FALL
+            };
+        }
+        if edge {
+            return BALANCE;
+        }
+        if self.landing > 0. {
+            return LAND;
+        }
+        if self.walking {
+            return CAMINA[(self.stride / (STRIDE / 4.)) as usize];
+        }
+        match self.haz {
+            Some((_, true)) => AIM,
+            Some((_, false)) => BRACE,
+            None => QUIETO,
+        }
+    }
+
     /// La esquina de arriba a la izquierda de la vista: sigue al niño sin salir de los bordes.
     fn camara(&self) -> Vec2 {
         let b = self.bordes;
@@ -662,7 +710,6 @@ impl Minijuego for Iman {
         if e.arriba {
             self.arriba = true;
         }
-        self.camina = eje != 0.0;
         // Niño.saltar: solo desde el suelo, y soltar B lo corta.
         let mut d = vec2(eje * CAMINAR, 0.0);
         if e.b_pulsado && e.b && self.suelo.is_some() {
@@ -685,7 +732,7 @@ impl Minijuego for Iman {
         // Niño.usarMagnetismo y Fisica.aplicarMagnetismo.
         let r = self.r;
         self.haz = None;
-        self.colgado = false;
+        self.colgado = None;
         if e.a {
             sostener("iman");
         }
@@ -697,7 +744,7 @@ impl Minijuego for Iman {
                 (self.ascensores.iter()).find(|a| choca(&campo, &a.r) && a.r.bottom() < r.y);
             if let Some(a) = encima {
                 let hueco = r.y - a.r.bottom();
-                self.colgado = true;
+                self.colgado = Some(a.r);
                 self.vy = 0.0;
                 if hueco > HUECO {
                     d.y = d.y.min(0.0) - (hueco - 8.0).min(TIRON);
@@ -722,7 +769,23 @@ impl Minijuego for Iman {
         if c.techo {
             self.salto = None;
         }
+        self.landing = (self.landing - DT).max(0.);
+        self.hanging = if self.colgado.is_some() {
+            self.hanging + DT
+        } else {
+            0.
+        };
+        let dx = (self.r.x - r.x).abs();
+        self.walking = dx > CONTACT_EPSILON;
         if c.suelo.is_some() {
+            if self.suelo.is_none() && d.y >= 6. {
+                self.landing = 0.085;
+            }
+            self.stride = if self.walking {
+                (self.stride + dx) % STRIDE
+            } else {
+                0.
+            };
             self.vy = 0.0;
         }
         self.suelo = c.suelo;
@@ -774,11 +837,7 @@ impl Minijuego for Iman {
     fn dibujar(&self, l: &Lienzo) {
         let cam = self.camara();
         let campo = self.numero % 2 == 1;
-        if campo {
-            l.landscape(cam.x);
-        } else {
-            l.factory(cam.x);
-        }
+        l.scenery.valley(cam, !campo);
         let en_vista = |r: Rect| Rect::new(r.x - cam.x, r.y - cam.y, r.w, r.h);
         let (x0, x1) = self.nivel.limites;
 
@@ -886,7 +945,20 @@ impl Minijuego for Iman {
         }
 
         // El campo del imán: franjas cian que viajan hacia la mochila.
-        if let Some((h, arriba)) = self.haz {
+        if let Some(lift) = self.colgado {
+            // Once attached, the field spans only the gap to the backpack.
+            let lift = en_vista(lift);
+            let pack = self.r.center() - cam + vec2(if self.izquierda { 25. } else { -25. }, -39.);
+            let pin = vec2(pack.x.clamp(lift.x + 6., lift.right() - 6.), lift.bottom());
+            for side in [-1., 1.] {
+                let a = pin + vec2(4. * side, 0.);
+                let b = pack + vec2(6. * side, 0.);
+                draw_line(a.x, a.y, b.x, b.y, 6., Color::new(0., 0.8, 1., 0.5));
+                draw_line(a.x, a.y, b.x, b.y, 2., Color::from_hex(0x9bffff));
+                let glint = a.lerp(b, (self.hanging * 3.).fract());
+                draw_circle(glint.x, glint.y, 2.5, WHITE);
+            }
+        } else if let Some((h, arriba)) = self.haz {
             let h = en_vista(h);
             draw_rectangle(h.x, h.y, h.w, h.h, Color::new(0.4, 0.7, 1.0, 0.15));
             for k in 0..6 {
@@ -913,17 +985,17 @@ impl Minijuego for Iman {
         let mut centro = self.r.center() - cam;
         let floor = self
             .suelo
-            .filter(|_| self.muerto.is_none() && !self.colgado)
+            .filter(|_| self.muerto.is_none() && self.colgado.is_none())
             .and_then(|i| self.pisables(None).nth(i))
             .map(en_vista);
-        let celda = match self.haz {
-            _ if self.colgado => SALTA,
-            Some((_, false)) => PULL[(self.tiempo * 4.) as usize % PULL.len()],
-            _ if floor.is_none() => SALTA,
-            _ if floor.is_some_and(|r| centro.x < r.x + 6. || centro.x > r.right() - 6.) => BALANCE,
-            _ if self.camina => CAMINA[(self.tiempo * 10.0) as usize % 4],
-            _ => QUIETO,
-        };
+        let edge = floor.is_some_and(|r| centro.x < r.x + 6. || centro.x > r.right() - 6.);
+        let celda = self.pose(edge);
+        // Keep the hands near the lift and let the knees tuck at the apex.
+        if self.colgado.is_some() {
+            centro.y -= 10.;
+        } else if celda == APEX {
+            centro.y -= 6.;
+        }
         // Grounded poses share the same baseline. Sink the ink outline a couple
         // of pixels into the lip, including on the rounded barrel and on lifts.
         if let Some(floor) = floor {
@@ -939,8 +1011,17 @@ impl Minijuego for Iman {
                 Color::new(0.08, 0.05, 0.15, 0.45),
             );
         }
-        let giro = self.muerto.map_or(0.0, |t| t * 8.0);
-        l.sprite_ex(celda, centro, 112.0, giro, self.izquierda, WHITE);
+        let swing = (self.hanging * 3. * std::f32::consts::PI).sin();
+        let giro = self.muerto.map_or(0.085 * swing, |t| t * 8.);
+        centro.x -= 3.5 * swing;
+        // A quiet breath and a short recoil both pivot at the soles.
+        let size = match celda {
+            QUIETO => 112. + 1.15 * (self.tiempo * 3.5).sin(),
+            LAND => 112. - 4. * self.landing / 0.085,
+            _ => 112.,
+        };
+        centro.y += (112. - size) * 0.47;
+        l.sprite_ex(celda, centro, size, giro, self.izquierda, WHITE);
 
         l.level(self.numero, self.vidas, QUIETO);
         crate::ui::badge(329., 106.);
@@ -976,10 +1057,11 @@ impl Minijuego for Iman {
                 Color::new(0.0, 0.0, 0.0, 0.45 * alfa),
             );
             let blanco = Color::new(1.0, 1.0, 1.0, alfa);
-            l.texto(
+            l.title(
                 &format!("LEVEL {}", self.numero),
-                vec2(ANCHO / 2.0, 238.0),
-                48.0,
+                vec2(ANCHO / 2., 238.),
+                45.,
+                570.,
                 blanco,
             );
             l.texto(self.motivo, vec2(ANCHO / 2.0, 284.0), 22.0, blanco);
@@ -1218,7 +1300,12 @@ mod pruebas {
             b_pulsado: true,
             ..sube
         });
-        hasta(&mut j, Entrada { b: true, ..sube }, |j| j.colgado, 40);
+        hasta(
+            &mut j,
+            Entrada { b: true, ..sube },
+            |j| j.colgado.is_some(),
+            40,
+        );
         // Cuando sube lo suelta sobre la repisa de la izquierda.
         hasta(&mut j, sube, |j| j.ascensores[1].r.y <= 330.0, 100);
         hasta(&mut j, nada, |j| j.suelo.is_some(), 60);
@@ -1235,7 +1322,12 @@ mod pruebas {
             b_pulsado: true,
             ..sube
         });
-        hasta(&mut j, Entrada { b: true, ..sube }, |j| j.colgado, 40);
+        hasta(
+            &mut j,
+            Entrada { b: true, ..sube },
+            |j| j.colgado.is_some(),
+            40,
+        );
         hasta(&mut j, sube, |j| j.ascensores[2].r.y <= 140.0, 200);
         hasta(&mut j, nada, |j| j.suelo.is_some(), 60);
         assert_eq!(j.r.bottom(), 305.0, "en la repisa del medio");
@@ -1267,14 +1359,22 @@ mod pruebas {
             ..arriba
         });
         // Salta hasta que el imán lo alcanza; después el imán hace el resto aunque se suelte B.
-        hasta(&mut j, Entrada { b: true, ..arriba }, |j| j.colgado, 40);
+        hasta(
+            &mut j,
+            Entrada { b: true, ..arriba },
+            |j| j.colgado.is_some(),
+            40,
+        );
         for _ in 0..60 {
             j.paso(&arriba);
         }
         for _ in 0..200 {
             j.paso(&arriba);
             let hueco = j.r.y - j.ascensores[0].r.bottom();
-            assert!(j.colgado && (4.0..=11.0).contains(&hueco), "hueco {hueco}");
+            assert!(
+                j.colgado.is_some() && (4.0..=11.0).contains(&hueco),
+                "hueco {hueco}"
+            );
         }
     }
 
@@ -1414,6 +1514,28 @@ mod pruebas {
             assert_eq!(walls, expected);
             check_magnet_required(level);
         }
+    }
+
+    #[test]
+    fn jump_has_a_launch_apex_fall_and_brief_grounded_landing() {
+        let mut j = Iman::nuevo();
+        let idle = Entrada::default();
+        hasta(&mut j, idle, |j| j.suelo.is_some(), 60);
+        let held = Entrada { b: true, ..idle };
+        j.paso(&Entrada {
+            b_pulsado: true,
+            ..held
+        });
+        for frame in [RISE, APEX, FALL, LAND, QUIETO] {
+            hasta(&mut j, held, |j| j.pose(false) == frame, 40);
+            assert_eq!(j.suelo.is_some(), matches!(frame, LAND | QUIETO));
+        }
+        j.paso(&Entrada {
+            a: true,
+            arriba: true,
+            ..idle
+        });
+        assert_eq!(j.pose(false), AIM);
     }
 
     #[test]

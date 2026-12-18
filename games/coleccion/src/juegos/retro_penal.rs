@@ -397,13 +397,7 @@ impl Minijuego for RetroPenal {
             } else {
                 WHITE
             };
-            l.texto(
-                cartel,
-                centro + vec2(5.0, 5.0),
-                tam,
-                Color::from_hex(0x4a1fb8),
-            );
-            l.texto(cartel, centro, tam, color);
+            l.title(cartel, centro, tam, view.w * 0.85, color);
         }
     }
 

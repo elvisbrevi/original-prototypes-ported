@@ -214,8 +214,8 @@ impl Ledge {
 pub struct Lienzo {
     atlas: Texture2D,
     fuente: Font,
-    background: crate::ui::Panel,
-    factory: crate::ui::Panel,
+    display: Font,
+    pub scenery: crate::ui::scenery::Scenery,
     terrain: Texture2D,
     materials: Texture2D,
     ledges: Texture2D,
@@ -266,6 +266,37 @@ impl Ficha {
     }
 }
 
+// Compact, uppercase display lettering. Instructions keep the shared reading font.
+fn display_font(slug: &str) -> Font {
+    macro_rules! faces {
+        ($($game:literal),*) => { match slug {
+            $($game => include_bytes!(concat!("../assets/display/", $game, ".ttf")) as &[u8],)*
+            _ => panic!("Missing display lettering for {slug}"),
+        } }
+    }
+    let bytes = faces!(
+        "da-car",
+        "go-ball",
+        "iman",
+        "neuro-battle",
+        "one-button-prototype",
+        "proyecto-nutria",
+        "que-no-caiga",
+        "retro-penal",
+        "super-happy-jump",
+        "the-electric-eel-attack",
+        "the-meaning-of-christmas"
+    );
+    let font = load_ttf_font_from_bytes(bytes).expect("embedded game display font");
+    font.populate_font_cache(
+        &"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!:+-./ "
+            .chars()
+            .collect::<Vec<_>>(),
+        64,
+    );
+    font
+}
+
 impl Lienzo {
     /// Lado de una celda del atlas, en píxeles.
     const CELDA: f32 = 128.0;
@@ -273,8 +304,7 @@ impl Lienzo {
     pub fn nuevo(
         game: &Ficha,
         fuente: Font,
-        background: crate::ui::Panel,
-        factory: crate::ui::Panel,
+        scenery: crate::ui::scenery::Scenery,
         terrain: Texture2D,
         materials: Texture2D,
         ledges: Texture2D,
@@ -284,8 +314,8 @@ impl Lienzo {
         Self {
             atlas,
             fuente,
-            background,
-            factory,
+            display: display_font(game.slug),
+            scenery,
             terrain,
             materials,
             ledges,
@@ -312,7 +342,7 @@ impl Lienzo {
         self.tile_in(r, material, WIDE);
     }
 
-    pub fn tile_in(&self, r: Rect, material: Tile, view: Rect) {
+    pub fn material(&self, material: Tile) -> (&Texture2D, Rect) {
         let i = material as usize;
         let cell = self.materials.size() / 3.;
         let src = Rect::new(
@@ -321,6 +351,11 @@ impl Lienzo {
             cell.x - 10.,
             cell.y - 10.,
         );
+        (&self.materials, src)
+    }
+
+    pub fn tile_in(&self, r: Rect, material: Tile, view: Rect) {
+        let (texture, src) = self.material(material);
         let size = match material {
             Tile::Oak => vec2(150., 94.),
             Tile::Moss => vec2(86., 64.),
@@ -328,7 +363,7 @@ impl Lienzo {
             Tile::Canyon => vec2(320., 185.),
             _ => vec2(164., 164.),
         };
-        Self::repeat(&self.materials, src, size, r, view);
+        Self::repeat(texture, src, size, r, view);
     }
 
     /// Repeat a strip from the game's own sprite sheet.
@@ -442,16 +477,8 @@ impl Lienzo {
         }
     }
 
-    pub fn landscape(&self, camera: f32) {
-        self.background.pan(camera);
-    }
-
     pub fn backdrop(&self, bounds: Rect) {
-        self.background.paint(bounds, WHITE);
-    }
-
-    pub fn factory(&self, camera: f32) {
-        self.factory.pan(camera);
+        self.scenery.sky.paint(bounds, WHITE);
     }
 
     pub fn level(&self, number: u32, lives: u32, icon: usize) {
@@ -460,7 +487,13 @@ impl Lienzo {
 
     pub fn level_at(&self, number: u32, lives: u32, icon: usize, center: Vec2) {
         crate::ui::badge_at(center, 196.);
-        self.texto(&format!("LV {number}"), center - vec2(52., 0.), 21., WHITE);
+        self.display(
+            &format!("LV {number}"),
+            center - vec2(52., 0.),
+            19.,
+            74.,
+            WHITE,
+        );
         for i in 0..lives {
             self.sprite(icon, center + vec2(2. + 32. * i as f32, 0.), 30.);
         }
@@ -532,6 +565,40 @@ impl Lienzo {
                 ..Default::default()
             },
         );
+    }
+
+    pub fn display(&self, text: &str, center: Vec2, size: f32, max_width: f32, color: Color) {
+        let title = text.to_ascii_uppercase();
+        let metrics = measure_text(&title, Some(&self.display), 64, 1.);
+        let scale = (size / 64.).min(max_width / metrics.width.max(1.));
+        draw_text_ex(
+            &title,
+            center.x - metrics.width * scale * 0.5,
+            center.y + metrics.offset_y * scale * 0.5,
+            TextParams {
+                font: Some(&self.display),
+                font_size: 64,
+                font_scale: scale,
+                color,
+                ..Default::default()
+            },
+        );
+    }
+
+    pub fn title(&self, text: &str, center: Vec2, size: f32, width: f32, color: Color) {
+        // Navy keyline and a low relief shadow stay readable over both sky and rock.
+        let ink = Color {
+            // Nine overlapping passes must fade together with the glyph.
+            a: 1. - (1. - color.a).powf(1. / 9.),
+            ..crate::ui::INK
+        };
+        let radius = (size * 0.062).clamp(1.5, 5.);
+        for i in 0..8 {
+            let unit = Vec2::from_angle(std::f32::consts::FRAC_PI_4 * i as f32);
+            self.display(text, center + unit * radius, size, width, ink);
+        }
+        self.display(text, center + vec2(0., radius * 1.65), size, width, ink);
+        self.display(text, center, size, width, color);
     }
 
     /// Texto centrado en `centro`.

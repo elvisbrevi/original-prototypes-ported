@@ -403,11 +403,9 @@ async fn main() {
         screen.vista(Vec2::ZERO);
         clear_background(BLACK);
         if let Some(p) = &current {
-            if touch.activo && ui::portrait::direct(f) {
-                if portrait.is_none() {
-                    ui::portrait::landscape(&gallery, &screen, p);
-                }
-            } else {
+            if touch.activo && portrait.is_none() && ui::portrait::direct(f) {
+                ui::portrait::landscape(&gallery, &screen, p);
+            } else if portrait.is_none() || !ui::portrait::fullscreen(f) {
                 p.juego.dibujar(l);
             }
             if let Some(layout) = portrait {
@@ -458,9 +456,9 @@ mod tests {
                 "que-no-caiga" => 8,
                 "da-car" => 10,
                 "super-happy-jump" => 13,
-                "go-ball" | "iman" | "retro-penal" | "the-meaning-of-christmas" => 11,
+                "go-ball" | "retro-penal" | "the-meaning-of-christmas" => 11,
                 "neuro-battle" => 12,
-                "one-button-prototype" | "proyecto-nutria" => 14,
+                "one-button-prototype" | "proyecto-nutria" | "iman" => 14,
                 "the-electric-eel-attack" => 24,
                 slug => panic!("Missing sprite layout for {slug}"),
             };
@@ -468,7 +466,8 @@ mod tests {
             assert_eq!(sheet.width, 512, "{}", game.slug);
             assert_eq!(sheet.height % 128, 0);
             let pixels = sheet.get_image_data();
-            for slot in (0..=last).chain([15]) {
+            let extra = if game.slug == "iman" { 28..32 } else { 0..0 };
+            for slot in (0..=last).chain([15]).chain(extra) {
                 let start = (slot / 4 * 512 + slot % 4) * 128;
                 let visible = (0..128).any(|row| {
                     let x = start + row * 512;

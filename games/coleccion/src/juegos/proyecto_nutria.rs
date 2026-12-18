@@ -820,8 +820,8 @@ impl Minijuego for ProyectoNutria {
 
     fn dibujar(&self, l: &Lienzo) {
         let cam = self.camara;
-        l.landscape(cam);
-        draw_rectangle(0., 0., ANCHO, ALTO, Color::new(0.67, 0.86, 0.91, 0.32));
+        l.scenery.river(cam);
+        draw_rectangle(0., 0., ANCHO, ALTO, Color::new(0.67, 0.86, 0.91, 0.18));
         // Rocas planas: gris pardo con piedras más claras y musgo encima.
         let roca = |r: Rect| {
             if r.right() < cam || r.x > cam + ANCHO {
@@ -997,8 +997,7 @@ impl Minijuego for ProyectoNutria {
         );
         if self.superado.is_some() {
             let texto = format!("LEVEL {} COMPLETE!", self.nivel.numero);
-            l.texto(&texto, vec2(ANCHO / 2.0 + 2.0, 202.0), 44.0, BLACK);
-            l.texto(&texto, vec2(ANCHO / 2.0, 200.0), 44.0, GOLD);
+            l.title(&texto, vec2(ANCHO / 2., 200.), 47., 740., GOLD);
         }
     }
 

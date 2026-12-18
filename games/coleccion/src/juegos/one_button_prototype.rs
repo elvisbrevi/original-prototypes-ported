@@ -992,11 +992,12 @@ impl Minijuego for OneButton {
 
     fn dibujar(&self, l: &Lienzo) {
         let cam = self.camara.origin(&self.nivel, ANCHO);
-        l.landscape(cam.x);
+        l.scenery.runner(cam, WIDE, false);
         self.draw_world(l, cam, WIDE);
     }
 
     fn dibujar_vertical(&self, l: &Lienzo, view: Rect) {
+        l.scenery.runner(view.point(), view, false);
         self.draw_world(l, Vec2::ZERO, view);
     }
 
@@ -1155,16 +1156,26 @@ impl OneButton {
             } else {
                 "new level"
             };
-            l.texto(&nombre, banner, 56.0, Color::new(1.0, 1.0, 1.0, alfa));
-            l.texto(
+            l.title(
+                &nombre,
+                banner,
+                50.,
+                view.w * 0.85,
+                Color { a: alfa, ..WHITE },
+            );
+            l.title(
                 origen,
-                banner + vec2(0., 45.),
-                22.0,
-                Color::new(1.0, 1.0, 1.0, alfa),
+                banner + vec2(0., 46.),
+                19.,
+                view.w * 0.82,
+                Color {
+                    a: alfa,
+                    ..crate::ui::AMBER
+                },
             );
         }
         if self.ganado.is_some() {
-            l.texto("level complete!", banner, 48.0, GOLD);
+            l.title("Level complete!", banner, 48., view.w * 0.85, GOLD);
         }
     }
 }

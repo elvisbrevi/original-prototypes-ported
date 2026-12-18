@@ -1244,7 +1244,7 @@ impl Minijuego for GoBall {
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        l.landscape(self.camara);
+        l.scenery.park(self.camara);
         let cam = vec2(self.camara, 0.0);
         let n = &self.n;
 

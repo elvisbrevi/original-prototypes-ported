@@ -64,7 +64,7 @@
   {"zona": [772, 250], "zonaVertical": [0.88, 0.38], "despues": 260},
   {"zona": [480, 410], "zonaVertical": [0.5, 0.545], "despues": 600},
   {"tecla": "ArrowRight", "ms": 550},
-  {"tecla": "Space", "ms": 120, "despues": 180, "captura": "da-car"},
+  {"tecla": "Space", "zonaVertical": [0.81, 0.88], "ms": 120, "despues": 180, "captura": "da-car"},
   {"zona": [925, 30], "zonaVertical": [0.91, 0.047], "despues": 360},
   {"zona": [480, 385], "zonaVertical": [0.5, 0.595], "despues": 450},
   {"zona": [772, 250], "zonaVertical": [0.88, 0.38], "despues": 260},

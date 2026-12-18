@@ -202,18 +202,18 @@ impl Minijuego for SuperHappyJump {
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        l.landscape(self.x);
         self.dibujar_vertical(l, WIDE);
     }
 
     fn dibujar_vertical(&self, l: &Lienzo, view: Rect) {
+        l.scenery.runner(vec2(self.x, 0.), view, true);
         // Keep the warm canyon in the distance. Only the solid columns are vivid green.
         draw_rectangle(
             view.x,
             view.y,
             view.w,
             view.h,
-            Color::new(0.73, 0.91, 1., 0.27),
+            Color::new(0.73, 0.91, 1., 0.18),
         );
         for k in 0..8 {
             let n = (self.x * 0.5 / 160.0) as i32 + k;

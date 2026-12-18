@@ -216,7 +216,7 @@ impl Minijuego for QueNoCaiga {
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        l.landscape(0.);
+        l.backdrop(crate::comun::WIDE);
         self.dibujar_vertical(l, WIDE);
     }
 

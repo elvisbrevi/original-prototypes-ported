@@ -220,14 +220,31 @@ impl Layout {
             )
         }
     }
+    fn throttle(self) -> [Vec2; 3] {
+        let field = self.field();
+        let y = field.bottom() - 122. - self.extra() * 0.07;
+        [
+            vec2(field.x + 82., y),
+            vec2(field.x + 208., y),
+            vec2(field.right() - 102., y),
+        ]
+    }
+
     fn controls(self, f: &Ficha, p: Vec2, keys: &mut Pulsados) -> Option<Vec2> {
-        let pause = if direct(f) {
+        let pause = if fullscreen(f) {
             vec2(self.field().right() - 50., 46.)
         } else {
             PAUSE_CENTER
         };
-        if p.distance(pause) < if direct(f) { 41. } else { 47. } {
+        if p.distance(pause) < if fullscreen(f) { 41. } else { 47. } {
             keys.start = true;
+            return None;
+        }
+        if f.slug == "da-car" {
+            let [left, right, gas] = self.throttle();
+            keys.izquierda |= p.distance(left) < 63.;
+            keys.derecha |= p.distance(right) < 63.;
+            keys.botones[0] |= p.distance(gas) < 89.;
             return None;
         }
         if gift_board(f) {
@@ -286,9 +303,39 @@ impl Layout {
 
     pub fn game(self, g: &Gallery, screen: &Pantalla, p: &Partida, pressed: &Pulsados) {
         let (l, f) = (&g.canvases[p.indice], &LISTA[p.indice]);
-        if direct(f) {
+        if fullscreen(f) {
             let field = self.field();
-            if let Some((column, world)) = p.juego.portrait_view(self.size.x / self.size.y) {
+            if f.slug == "da-car" {
+                let size = self.size * (640. / self.size.x).max(880. / self.size.y);
+                set_camera(&Camera2D {
+                    target: size * 0.5,
+                    zoom: vec2(2., 2.) / size,
+                    ..Default::default()
+                });
+                p.juego
+                    .dibujar_vertical(l, Rect::new(0., 0., size.x, size.y));
+                self.camera(self.center());
+                let [left, right, gas] = self.throttle();
+                for (at, direction, active) in [
+                    (left, -Vec2::X, pressed.izquierda),
+                    (right, Vec2::X, pressed.derecha),
+                ] {
+                    disc(at, 52., if active { AMBER } else { BLUE }, active);
+                    chevron(
+                        at + vec2(0., if active { 5. } else { 0. }),
+                        direction,
+                        if active { INK } else { CREAM },
+                    );
+                }
+                disc(gas, 71., AMBER, pressed.botones[0]);
+                l.display(
+                    "GAS",
+                    gas + vec2(0., if pressed.botones[0] { 5. } else { 0. }),
+                    34.,
+                    110.,
+                    INK,
+                );
+            } else if let Some((column, world)) = p.juego.portrait_view(self.size.x / self.size.y) {
                 set_camera(&Camera2D {
                     target: world.center(),
                     zoom: vec2(2., 2.) / world.size(),
@@ -312,7 +359,7 @@ impl Layout {
                 let y = 46.;
                 rounded(Rect::new(at - 99., y - 25., 198., 50.), 24., INK);
                 l.texto(label, vec2(at - 51., y), 19., AMBER);
-                l.fit(&hud_value(f, value), vec2(at + 36., y), 28, 108., CREAM);
+                l.display(&hud_value(f, value), vec2(at + 36., y), 25., 108., CREAM);
             }
             return;
         }
@@ -329,7 +376,7 @@ impl Layout {
         for (x, label, n) in [(144., "SCORE", p.juego.puntos()), (396., "BEST", p.record)] {
             rounded(Rect::new(x - 117., y - 29., 234., 58.), 24., BLUE);
             l.texto(label, vec2(x - 64., y), 18., AMBER);
-            l.fit(&score(f, n), vec2(x + 38., y), 27, 132., CREAM);
+            l.display(&score(f, n), vec2(x + 38., y), 23., 140., CREAM);
         }
         draw_rectangle(board.x, board.y - 4., board.w, board.h + 8., CREAM);
         screen.copiar_opaco(screen.textura(), board);
@@ -366,6 +413,10 @@ impl Layout {
     }
 }
 
+pub fn fullscreen(f: &Ficha) -> bool {
+    direct(f) || f.slug == "da-car"
+}
+
 pub fn direct(f: &Ficha) -> bool {
     f.tactil.cruceta == Cruceta::Ninguna && f.tactil.botones.is_empty()
 }
@@ -385,7 +436,7 @@ pub fn board_point(field: Rect, p: Vec2) -> Option<Vec2> {
 
 pub fn landscape(g: &Gallery, screen: &Pantalla, p: &Partida) {
     if let Some((column, world)) = p.juego.portrait_view(UPRIGHT.w / UPRIGHT.h) {
-        g.canvases[p.indice].landscape(0.);
+        g.canvases[p.indice].backdrop(crate::comun::WIDE);
         draw_rectangle(0., 0., ANCHO, ALTO, SHADE);
         screen.vista_en(world, UPRIGHT);
         arcade_scene(g, p, column, world);
@@ -588,11 +639,34 @@ mod tests {
     }
 
     #[test]
+    fn rally_keeps_gas_and_lean_independent_of_pause() {
+        let f = LISTA.iter().find(|f| f.slug == "da-car").unwrap();
+        assert!(fullscreen(f) && !direct(f));
+        for (w, h) in [(360., 640.), (412., 915.), (768., 1024.)] {
+            let layout = Layout::new(w, h);
+            let field = layout.field();
+            let [left, right, gas] = layout.throttle();
+            for (at, is_left) in [(left, true), (right, false)] {
+                let mut keys = Pulsados::default();
+                for p in [at, gas] {
+                    assert!(field.contains(p));
+                    assert!(layout.controls(f, p, &mut keys).is_none());
+                }
+                assert!(keys.botones[0] && !keys.start);
+                assert_eq!((keys.izquierda, keys.derecha), (is_left, !is_left));
+            }
+            let mut keys = Pulsados::default();
+            layout.controls(f, vec2(field.right() - 50., 46.), &mut keys);
+            assert!(keys.start && !keys.botones[0]);
+        }
+    }
+
+    #[test]
     fn playfield_taps_and_simultaneous_buttons_are_separate() {
         let layout = Layout::new(412., 915.);
         for f in LISTA {
             let mut keys = Pulsados::default();
-            if direct(f) {
+            if fullscreen(f) {
                 continue;
             }
             let config = f.tactil;

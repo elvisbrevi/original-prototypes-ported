@@ -11,7 +11,7 @@ use macroquad::prelude::*;
 use museo::{Boton, ConfigTactil, Cruceta};
 
 use crate::comun::{
-    ALTO, ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, sonar, sostener,
+    ANCHO, Azar, DT, Entrada, Ficha, Lienzo, Minijuego, Tile, WIDE, sonar, sostener,
 };
 
 pub const FICHA: Ficha = Ficha {
@@ -20,7 +20,7 @@ pub const FICHA: Ficha = Ficha {
     artwork: (1, 3),
     unit: "stages",
     hint: "Hold Space for gas    Tilt with the arrow keys",
-    touch_hint: "Hold B for gas    Tilt with the pad",
+    touch_hint: "Hold gas to ride    Use arrows to lean",
     anio: 2015,
     ayuda: "Hold Space to accelerate. Use the arrows to tilt.",
     color: Color::new(0.78, 0.5, 0.18, 1.0),
@@ -532,45 +532,42 @@ impl Minijuego for DaCar {
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        l.landscape(self.camara.x);
-        draw_rectangle(0., 0., ANCHO, ALTO, Color::new(0.65, 0.75, 1., 0.17));
-        let cam = self.camara;
-        let suelo = self.original.suelo - cam.y;
-        let borde = Color::from_hex(0x421e3d);
-        let paso = 6.0;
-        for k in 0..(ANCHO / paso) as i32 + 1 {
-            let x = k as f32 * paso;
-            let (y0, y1) = (
-                self.etapa.altura(cam.x + x) - cam.y,
-                self.etapa.altura(cam.x + x + paso) - cam.y,
-            );
-            let (a, b) = (vec2(x, y0), vec2(x + paso, y1));
-            // Slice the same rock texture along the actual suspension path.
-            if y0.min(y1) < suelo {
-                let top = y0.min(y1);
-                let start = -cam.x.max(0.);
-                l.tile_in(
-                    Rect::new(start, suelo - ALTO, ANCHO - start, ALTO),
-                    Tile::Canyon,
-                    Rect::new(x, top, paso, suelo - top),
-                );
-                draw_line(a.x, a.y, b.x, b.y, 6., borde);
-                draw_line(a.x, a.y - 1., b.x, b.y - 1., 3., Color::from_hex(0xffdc84));
-            }
+        self.race(l, WIDE);
+    }
+
+    fn dibujar_vertical(&self, l: &Lienzo, view: Rect) {
+        self.race(l, view);
+    }
+
+    fn puntos(&self) -> u32 {
+        self.terminadas
+    }
+
+    fn terminado(&self) -> bool {
+        self.vidas == 0 && self.muerto.is_some_and(|t| t > 1.5)
+    }
+}
+
+impl DaCar {
+    fn race_camera(&self, view: Rect) -> Vec2 {
+        if view == WIDE {
+            return self.camara;
         }
-        l.tile(
-            Rect::new(-cam.x.max(0.), suelo, ANCHO + cam.x.max(0.), 14.),
-            Tile::Canyon,
-        );
-        draw_line(0., suelo, ANCHO, suelo, 3., Color::from_hex(0xffdc84));
-        l.surface(
-            Rect::new(-cam.x.max(0.), suelo + 12., ANCHO + cam.x.max(0.), ALTO),
-            3,
-        );
+        // Keep the wheels clear of both thumbs. Show more of the road ahead
+        // without moving the bike's physics or cropping the launch ramps.
+        let lead = self.camara.x + 300. - view.w * 0.25;
+        vec2(lead, self.camara.y + self.original.suelo - view.h * 0.675)
+    }
+
+    fn race(&self, l: &Lienzo, view: Rect) {
+        let cam = self.race_camera(view);
+        let suelo = self.original.suelo - cam.y;
+        l.scenery.rally(self.camara, view, suelo + self.camara.y);
+        self.road(l, view, cam, suelo);
 
         // La meta: el arco con su cartel.
         let meta = vec2(self.etapa.meta - cam.x, suelo);
-        if (-200.0..ANCHO + 200.0).contains(&meta.x) {
+        if (-200.0..view.w + 200.0).contains(&meta.x) {
             l.sprite(ARCO, meta - vec2(0.0, 135.0), 300.0);
             for sign in [-1., 1.] {
                 l.sprite_ex(
@@ -582,7 +579,7 @@ impl Minijuego for DaCar {
                     WHITE,
                 );
             }
-            l.texto("FINISH", meta - vec2(0.0, 219.0), 26.0, crate::ui::INK);
+            l.display("FINISH", meta - vec2(0.0, 212.0), 22., 127., crate::ui::INK);
         }
 
         for (p, _, t) in &self.polvo {
@@ -630,53 +627,182 @@ impl Minijuego for DaCar {
             ),
         }
 
-        crate::ui::badge(124., 412.);
-        l.texto(
+        self.instruments(l, view, centro.x);
+    }
+
+    // Use the suspension's actual ground samples. Both the texture and the
+    // illuminated lip share vertices, so they stay joined on steep slopes.
+    fn road(&self, l: &Lienzo, view: Rect, cam: Vec2, floor: f32) {
+        use macroquad::models::{Mesh, Vertex, draw_mesh};
+        let (texture, src) = l.material(Tile::Canyon);
+        let first = (cam.x / PASO).floor() as i32;
+        let count = (view.w / PASO).ceil() as usize + 2;
+        let mut mesh = Mesh {
+            texture: Some(texture.clone()),
+            vertices: Vec::with_capacity(count * 2),
+            indices: Vec::with_capacity((count - 1) * 6),
+        };
+        let mut lip = Vec::with_capacity(count);
+        for i in 0..count {
+            let world = (first + i as i32) as f32 * PASO;
+            let x = world - cam.x;
+            let y = self.etapa.altura(world) - cam.y;
+            lip.push(y);
+            let u = 1. - (world.rem_euclid(960.) / 480. - 1.).abs();
+            for py in [y, floor + 14.] {
+                let v = 1. - (floor + 14. - py) / 330.;
+                let uv = (src.point() + src.size() * vec2(u, v.max(0.))) / texture.size();
+                mesh.vertices.push(Vertex::new2(vec3(x, py, 0.), uv, WHITE));
+            }
+            if i > 0 {
+                let k = i as u16 * 2;
+                mesh.indices.extend([k - 2, k - 1, k, k, k - 1, k + 1]);
+            }
+        }
+        draw_mesh(&mesh);
+        mesh.texture = None;
+        for (top, bottom, color) in [
+            (-4., 3., Color::from_hex(0x421e3d)),
+            (-2.5, 0.5, Color::from_hex(0xffdc84)),
+        ] {
+            for (pair, y) in mesh.vertices.as_chunks_mut::<2>().0.iter_mut().zip(&lip) {
+                for (vertex, dy) in pair.iter_mut().zip([top, bottom]) {
+                    vertex.position.y = y + dy;
+                    vertex.color = color.into();
+                }
+            }
+            draw_mesh(&mesh);
+        }
+        let start = -cam.x.max(0.);
+        l.surface_in(
+            Rect::new(start, floor + 13., view.w - start, view.h),
+            3,
+            view,
+        );
+        if view != WIDE {
+            // Fade the strata under the thumb controls.
+            let h = (view.h - floor).max(0.) / 32.;
+            for i in 1..32 {
+                draw_rectangle(
+                    0.,
+                    floor + i as f32 * h,
+                    view.w,
+                    h,
+                    Color::new(0.12, 0.05, 0.2, i as f32 * 0.021),
+                );
+            }
+        }
+    }
+
+    fn instruments(&self, l: &Lienzo, view: Rect, x: f32) {
+        use crate::ui::{AMBER, CREAM, INK, badge_at, rounded};
+        let phone = view != WIDE;
+        let center = if phone {
+            vec2(view.w * 0.5, view.h * 0.136)
+        } else {
+            vec2(354., 30.)
+        };
+        let w = if phone { view.w.min(680.) - 44. } else { 460. };
+        let at = |u: f32| center + vec2(w * (u - 0.5), 0.);
+        let size = if phone { 25. } else { 19. };
+        if phone {
+            let panel = Rect::new(center.x - w * 0.5, center.y - 26., w, 52.);
+            rounded(crate::ui::grow(panel, 2.), 28., CREAM);
+            rounded(panel, 26., INK);
+        } else {
+            badge_at(center, w);
+        }
+        l.display(
             &format!("STAGE {}", self.etapa.numero),
-            vec2(186., 30.),
-            19.,
-            WHITE,
+            at(0.14),
+            size,
+            w * 0.24,
+            AMBER,
         );
         for i in 0..self.vidas {
-            l.sprite(HELMET, vec2(248. + i as f32 * 25., 30.), 25.);
+            l.sprite(
+                HELMET,
+                at(0.337) + vec2((i as f32 - 1.) * 1.33 * size, 0.),
+                1.3 * size,
+            );
         }
-        l.texto(
-            &format!("{}s", self.reloj as u32),
-            vec2(346., 30.),
-            20.,
-            WHITE,
+        let elapsed = self.reloj as u32;
+        l.display(
+            &format!("{:02}:{:02}", elapsed / 60, elapsed % 60),
+            at(0.535),
+            size,
+            w * 0.175,
+            CREAM,
         );
-        let (x0, largo) = (397., 115.);
-        draw_rectangle(x0, 27.0, largo, 6.0, WHITE);
-        let avance = ((centro.x - self.original.moto) / (self.etapa.meta - self.original.moto))
-            .clamp(0.0, 1.0);
-        draw_rectangle(x0 + avance * largo - 6.0, 24.0, 12.0, 12.0, YELLOW);
+        let start = at(0.655);
+        let length = w * 0.30;
+        let progress =
+            ((x - self.original.moto) / (self.etapa.meta - self.original.moto)).clamp(0., 1.);
+        rounded(
+            Rect::new(start.x, start.y - 4., length, 8.),
+            4.,
+            Color::from_hex(0x415373),
+        );
+        draw_rectangle(start.x, start.y - 3., length * progress, 6., AMBER);
+        draw_circle(start.x + length * progress, start.y, 6., CREAM);
 
-        if !self.empezo && self.muerto.is_none() {
-            l.texto("Hold to accelerate", vec2(ANCHO / 2.0, 220.0), 30.0, BLACK);
+        if self.muerto.is_some() || (self.empezo && self.llegada.is_none()) {
+            return;
         }
-        if let Some((_, t)) = self.llegada {
-            l.texto(
-                &format!("STAGE {} COMPLETE!", self.etapa.numero),
-                vec2(ANCHO / 2.0, 150.0),
-                36.0,
-                BLACK,
-            );
-            l.texto(
-                &format!("Your time: {} seconds.", t as u32),
-                vec2(ANCHO / 2.0, 196.0),
-                26.0,
-                BLACK,
-            );
+        let pos = vec2(view.w * 0.5, if phone { view.h * 0.302 } else { 131. });
+        let width = (view.w - 60.).min(if phone { 548. } else { 490. });
+        let panel = Rect::new(pos.x - width / 2., pos.y - 57., width, 114.);
+        rounded(crate::ui::grow(panel, 3.), 20., INK);
+        rounded(crate::ui::grow(panel, 1.5), 18.5, CREAM);
+        rounded(panel, 17., INK);
+        let stage = self.etapa.numero;
+        let (title, hint) = if let Some((_, time)) = self.llegada {
+            let ticks = (time * 100.).round() as u32;
+            (
+                format!("STAGE {stage} CLEAR"),
+                format!(
+                    "Time  {:02}:{:02}.{:02}",
+                    ticks / 6000,
+                    ticks / 100 % 60,
+                    ticks % 100
+                ),
+            )
+        } else {
+            (
+                format!("STAGE {stage}"),
+                if phone {
+                    "Hold GAS to ride    Use arrows to lean"
+                } else {
+                    "Hold to accelerate    Use arrows to lean"
+                }
+                .to_owned(),
+            )
+        };
+        // Checkered end caps frame the stage title without covering the track.
+        for side in [-1., 1.] {
+            for row in 0..3 {
+                for col in 0..3 {
+                    if (row + col) % 2 == 0 {
+                        let dx = width * 0.5 - 44. + col as f32 * 9.;
+                        draw_rectangle(
+                            pos.x + side * dx + row as f32 * 1.5 - 5.,
+                            pos.y - 32. + 9. * row as f32,
+                            9.,
+                            9.,
+                            CREAM,
+                        );
+                    }
+                }
+            }
         }
-    }
-
-    fn puntos(&self) -> u32 {
-        self.terminadas
-    }
-
-    fn terminado(&self) -> bool {
-        self.vidas == 0 && self.muerto.is_some_and(|t| t > 1.5)
+        l.display(&title, pos - vec2(0., 18.), 42., width - 122., AMBER);
+        l.fit(
+            &hint,
+            pos + vec2(0., 26.),
+            if phone { 28 } else { 23 },
+            width - 35.,
+            CREAM,
+        );
     }
 }
 

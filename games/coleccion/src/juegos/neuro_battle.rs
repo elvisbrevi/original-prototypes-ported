@@ -477,7 +477,7 @@ impl Minijuego for NeuroBattle {
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        l.landscape(self.camara.x * 12.);
+        l.scenery.cells(vec2(self.camara.x, -self.camara.y) * PX);
         draw_rectangle(0., 0., ANCHO, ALTO, Color::new(0.09, 0.05, 0.27, 0.39));
         // Las paredes de la arena, con sus franjas de luz.
         let [x0, y0, x1, y1] = self.arena;

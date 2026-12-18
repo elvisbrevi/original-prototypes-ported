@@ -985,7 +985,10 @@ impl Minijuego for ElectricEel {
 
     fn dibujar(&self, l: &Lienzo) {
         let pal = paleta(self.n.tema);
-        l.landscape(self.camara.x);
+        l.scenery.station(
+            self.camara * ESCALA,
+            matches!(self.n.tema, Tema::Fabrica | Tema::Cueva),
+        );
         if self.n.tema == Tema::Campo {
             draw_rectangle(0., 0., ANCHO, ALTO, Color::new(0.72, 0.94, 1., 0.22));
         } else {
@@ -1160,7 +1163,9 @@ impl ElectricEel {
                 Color::new(1., 1., 1., 0.64)
             };
             for k in 0..3 {
-                let x = (k as f32 * 380.0 + self.tiempo * 14.0) % (ANCHO + 300.0) - 150.0;
+                let x = (k as f32 * 380.0 + self.tiempo * 14.0 - self.camara.x * 0.09)
+                    .rem_euclid(ANCHO + 300.0)
+                    - 150.0;
                 l.sprite_ex(
                     NUBE,
                     vec2(x, 110.0 + k as f32 * 40.0),
@@ -1417,16 +1422,15 @@ impl ElectricEel {
         }
         if self.t_nivel < 2.2 && self.estado == Estado::Jugando {
             let a = (2.2 - self.t_nivel).min(1.0);
-            let sombra = Color::new(0.0, 0.0, 0.0, 0.6 * a);
             draw_rectangle(0., 152., ANCHO, 124., Color::new(0.03, 0.08, 0.2, 0.54 * a));
             let numero = self.n.numero;
             let titulo = format!("LEVEL {numero}");
-            l.texto(&titulo, vec2(ANCHO / 2.0 + 3.0, 203.0), 56.0, sombra);
-            l.texto(
+            l.title(
                 &titulo,
-                vec2(ANCHO / 2.0, 200.0),
-                56.0,
-                Color::new(1.0, 1.0, 1.0, a),
+                vec2(ANCHO / 2., 200.),
+                52.,
+                580.,
+                Color { a, ..WHITE },
             );
             let sub = if numero <= ORIGINALES {
                 "original 2011 level"

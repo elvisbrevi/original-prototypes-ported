@@ -24,8 +24,9 @@ Music and sound effects have separate volume settings that persist between visit
 On mobile web, turn the phone upright for a vertical gallery. You can rotate mid-game.
 One Button Prototype, Super Happy Jump, Keep It Up and Retro Penalty fill the portrait
 screen. Tap anywhere outside Pause to jump, kick or shoot. In Super Happy Jump, the coin
-marker at the right edge shows the height of the next gap. Games with a directional pad
-keep their controls below the playfield.
+marker at the right edge shows the height of the next gap. Da Car also fills the portrait
+screen. Hold **GAS** with one thumb and use the arrows with the other to lean.
+Games with a directional pad keep their controls below the playfield.
 
 Super Happy Jump and One Button Prototype move at a steady 200 world pixels per second.
 On a narrow phone, that gives you 2.4 seconds per screen width. In One Button Prototype,

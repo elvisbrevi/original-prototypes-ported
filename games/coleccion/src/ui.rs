@@ -8,10 +8,11 @@ use crate::{
 };
 use macroquad::prelude::*;
 pub mod portrait;
+pub mod scenery;
 
 pub(crate) const INK: Color = Color::new(0.033, 0.098, 0.192, 1.);
-const CREAM: Color = Color::new(1., 0.946, 0.808, 1.);
-const AMBER: Color = Color::new(1., 0.77, 0.09, 1.);
+pub(crate) const CREAM: Color = Color::new(1., 0.946, 0.808, 1.);
+pub(crate) const AMBER: Color = Color::new(1., 0.77, 0.09, 1.);
 const TEAL: Color = Color::new(0.0, 0.67, 0.67, 1.);
 const SHADE: Color = Color::new(0.015, 0.026, 0.06, 0.6);
 pub const SETTINGS: Rect = Rect::new(888., 0., 72., 70.);
@@ -35,7 +36,7 @@ pub fn tick(x: f32) -> i32 {
     ((x - 304.) / 3.52).round().clamp(0., 100.) as i32
 }
 
-fn rounded(r: Rect, radius: f32, c: Color) {
+pub(crate) fn rounded(r: Rect, radius: f32, c: Color) {
     let a = radius.min(r.h * 0.5).min(r.w * 0.5);
     draw_rectangle(r.x + a, r.y, r.w - 2. * a, r.h, c);
     draw_rectangle(r.x, r.y + a, a, r.h - 2. * a, c);
@@ -46,7 +47,7 @@ fn rounded(r: Rect, radius: f32, c: Color) {
         }
     }
 }
-fn grow(r: Rect, amount: f32) -> Rect {
+pub(crate) fn grow(r: Rect, amount: f32) -> Rect {
     Rect::new(
         r.x - amount,
         r.y - amount,
@@ -100,12 +101,6 @@ impl Panel {
             },
         );
     }
-
-    pub fn pan(&self, camera: f32) {
-        // Clamp the travel smoothly so the edges of the illustration stay off screen.
-        let x = 56. * (camera / 1550.).tanh();
-        self.paint(Rect::new(-56. - x, -31.5, ANCHO + 112., ALTO + 63.), WHITE);
-    }
 }
 
 pub struct Gallery {
@@ -143,6 +138,10 @@ impl Gallery {
             jpg(include_bytes!("../assets/gallery/sports.jpg")),
             jpg(include_bytes!("../assets/gallery/fantasy.jpg")),
         ];
+        let strips = Texture2D::from_file_with_format(
+            include_bytes!("../assets/gallery/parallax.png"),
+            Some(ImageFormat::Png),
+        );
         let factory = Panel::quadrant(&backgrounds[2], 3);
         let font = load_ttf_font_from_bytes(include_bytes!(
             "../../super-happy-jump/fuentes/Nunito-Black.ttf"
@@ -164,8 +163,11 @@ impl Gallery {
             canvases.push(Lienzo::nuevo(
                 f,
                 font.clone(),
-                Panel::quadrant(&backgrounds[sheet], cell),
-                factory.clone(),
+                scenery::Scenery {
+                    sky: Panel::quadrant(&backgrounds[sheet], cell),
+                    factory: factory.clone(),
+                    strips: strips.clone(),
+                },
                 terrain.clone(),
                 materials.clone(),
                 ledges.clone(),
@@ -347,7 +349,7 @@ pub fn hud(l: &Lienzo, f: &Ficha, points: u32) {
         star(vec2(x + 23., 30.), 13.);
     }
     let value = hud_value(f, points);
-    l.fit(&value, vec2(x + 64., 30.), 24, 57., CREAM);
+    l.display(&value, vec2(x + 64., 30.), 21., 61., CREAM);
     badge(905., 42.);
     for x in [919., 928.] {
         rounded(Rect::new(x, 22., 5., 16.), 2., CREAM);
@@ -394,7 +396,7 @@ fn card(l: &Lienzo, heading: &str) {
     for x in [269., 691.] {
         star(vec2(x, 112.), 12.);
     }
-    l.fit(heading, vec2(480., 111.), 44, 374., INK);
+    l.display(heading, vec2(480., 111.), 39., 370., INK);
 }
 fn button(l: &Lienzo, r: Rect, text: &str, active: bool) {
     rounded(offset(grow(r, 2.), 4.), 18., INK);
@@ -471,7 +473,13 @@ pub fn results(l: &Lienzo, f: &Ficha, p: &Partida, focus: usize) {
         },
     );
     l.icon(vec2(359., 205.), 105.);
-    l.fit(&score(f, p.juego.puntos()), vec2(543., 194.), 40, 238., INK);
+    l.display(
+        &score(f, p.juego.puntos()),
+        vec2(543., 194.),
+        35.,
+        238.,
+        INK,
+    );
     let best = if p.nuevo_record {
         "Previous best"
     } else {

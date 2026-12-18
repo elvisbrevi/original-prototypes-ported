@@ -265,7 +265,7 @@ impl Minijuego for MeaningOfChristmas {
     }
 
     fn dibujar(&self, l: &Lienzo) {
-        l.landscape(0.);
+        l.backdrop(crate::comun::WIDE);
         self.paint(l, Rect::new(0., 0., ANCHO, ALTO), LADO);
     }
 
@@ -439,7 +439,7 @@ impl MeaningOfChristmas {
         for (p, t) in &self.llamas {
             let c = at(*p) - vec2(0., t * side * 1.8);
             self.flame(l, c, side * (1. + t), 0., 1. - t / 0.5);
-            l.texto("+25", c, side * 0.46, WHITE);
+            l.title("+25", c, side * 0.46, side * 1.3, WHITE);
         }
     }
 

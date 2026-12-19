@@ -216,12 +216,20 @@
         1.8
       ],
       "atajada": [
-        "Brief disappointed collective gasp from the stands dropping to silence, no words. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
-        1.1
+        "From the pitch in a packed football stadium at night, thousands of supporters in the stands let out ONE loud unified, unmistakably disappointed 'OOOOOOHHHHhhhhh...' as a penalty narrowly misses. Fast collective swell then a long falling pitch groan dying away in natural stadium echoes. A huge crowd of voices in unison, distant and wide. Clean broadcast crowd only, no commentary, words, whistles, claps, cheers or music.",
+        2.7
       ],
       "poste": [
         "A football hitting a hollow metal goalpost, clear rounded ring decaying quickly. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
         0.7
+      ],
+      "afuera": [
+        "A full football terrace reacts to a missed penalty with a massive collective OHHHHH that drops in pitch and dissolves into a quiet rumble of disappointed fans. One synchronized anguished groan from the whole crowd. Realistic stadium recording from the edge of the field, warmth and depth, immediate onset. Fans only, no speech, no chants, no whistles or music.",
+        2.7
+      ],
+      "publico_poste": [
+        "Isolated soccer stadium crowd reaction to a missed goal. Several thousand fans all go 'AWWWWwwww' in disappointment together, a sudden rising wall of human voices that immediately slide DOWN in tone in one long deflated moan. Thousands of layered fans, outdoors, natural short stadium decay to quiet. Begins immediately. No individual voices, no other sound effects, no music or cheering.",
+        2.7
       ]
     }
   },

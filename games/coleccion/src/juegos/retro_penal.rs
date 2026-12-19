@@ -137,8 +137,8 @@ impl RetroPenal {
         Rect::new(self.arquero_x - w / 2.0, ARQUERO_Y + dy - h / 2.0, w, h)
     }
 
-    fn fallo(&mut self, cartel: &'static str) {
-        sonar("atajada");
+    fn fallo(&mut self, cartel: &'static str, publico: &'static str) {
+        sonar(publico);
         self.fallos += 1;
         self.resultado = Some((false, cartel, 0.0));
     }
@@ -209,11 +209,11 @@ impl Minijuego for RetroPenal {
                 self.vel.x * 0.4 + rand::gen_range(-200.0, 200.0),
                 self.vel.y.abs() * 0.5,
             );
-            self.fallo("SAVED!");
+            self.fallo("SAVED!", "atajada");
         } else if en_el_arco && POSTES.iter().any(|x| (self.pelota.x - x).abs() < r + 4.0) {
             self.vel = vec2(-self.vel.x * 0.8, self.vel.y.abs() * 0.4);
             sonar("poste");
-            self.fallo("POST!");
+            self.fallo("POST!", "publico_poste");
         } else if self.pelota.y < RED {
             if self.pelota.x - r >= CUADRO_GOL[0] && self.pelota.x + r <= CUADRO_GOL[1] {
                 self.vel = Vec2::ZERO;
@@ -221,7 +221,7 @@ impl Minijuego for RetroPenal {
                 self.resultado = Some((true, "GOAL", 0.0));
                 sonar("gol");
             } else {
-                self.fallo("WIDE!");
+                self.fallo("WIDE!", "afuera");
             }
         }
     }
@@ -427,6 +427,31 @@ fn espera(gol: bool) -> f32 {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn each_shot_triggers_its_crowd_once() {
+        use crate::comun::pedidos;
+
+        for (x, expected) in [
+            (meta(1.0), &["atajada"][..]),
+            (POSTES[0], &["poste", "publico_poste"]),
+            (POSTES[0] - 40.0, &["afuera"]),
+            (PENAL.x, &["gol"]),
+        ] {
+            let mut j = RetroPenal::nuevo();
+            j.pelota = vec2(x, 220.0);
+            j.vel = vec2(0.0, -RAPIDEZ);
+            j.tirada = Some(1.0);
+            j.arquero_x = meta(1.0);
+            pedidos();
+            let mut heard = Vec::new();
+            for _ in 0..90 {
+                j.paso(&Entrada::default());
+                heard.extend(pedidos().0);
+            }
+            assert_eq!(heard, expected, "shot at x = {x}");
+        }
+    }
 
     #[test]
     fn el_gol_vale_solo_si_entra_entera_en_el_cuadro() {

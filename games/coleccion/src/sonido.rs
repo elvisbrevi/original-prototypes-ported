@@ -49,6 +49,8 @@ static ARCHIVOS: &[(&str, &str, &[u8])] = &[
     ogg!("retro-penal", "tiro"),
     ogg!("retro-penal", "gol"),
     ogg!("retro-penal", "atajada"),
+    ogg!("retro-penal", "afuera"),
+    ogg!("retro-penal", "publico_poste"),
     ogg!("da-car", "musica"),
     ogg!("da-car", "motor"),
     ogg!("da-car", "choque"),
@@ -349,6 +351,6 @@ mod tests {
         for game in crate::juegos::LISTA.iter().map(|f| f.slug).chain(["menu"]) {
             assert!(files.contains(&(game, "musica")));
         }
-        assert_eq!(files.len(), 62);
+        assert_eq!(files.len(), 64);
     }
 }

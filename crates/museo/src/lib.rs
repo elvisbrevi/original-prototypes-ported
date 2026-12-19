@@ -18,7 +18,9 @@ mod tactil;
 pub use pantalla::Pantalla;
 pub use paso::PasoFijo;
 pub use preferencias::Preferencias;
-pub use tactil::{Boton, ConfigTactil, Cruceta, MAX_BOTONES, MAX_ZONAS, Pulsados, Tactil};
+pub use tactil::{
+    Boton, ConfigTactil, Cruceta, Disposicion, MAX_BOTONES, MAX_ZONAS, Pulsados, Tactil,
+};
 
 /// En la web no hay ventana que cerrar: los juegos ignoran Esc y las opciones de salir.
 pub const WEB: bool = cfg!(target_arch = "wasm32");

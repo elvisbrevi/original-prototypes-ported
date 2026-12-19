@@ -32,6 +32,7 @@ static ARCHIVOS: &[(&str, &str, &[u8])] = &[
     ogg!("menu", "pausa"),
     ogg!("menu", "reanudar"),
     ogg!("menu", "elegir"),
+    ogg!("menu", "tecla"),
     ogg!("menu", "fin"),
     ogg!("menu", "record"),
     ogg!("super-happy-jump", "musica"),
@@ -106,6 +107,7 @@ pub struct Sonido {
     activo: bool,
     levels: [i32; 2],
     paused: bool,
+    gain: f32,
     menu: HashMap<&'static str, Sound>,
     /// Los del juego que se está jugando (vacío en el menú).
     juego: HashMap<&'static str, Sound>,
@@ -121,6 +123,7 @@ impl Sonido {
                 preferencias.leer_entero(CHANNELS[1], 85).clamp(0, 100),
             ],
             paused: false,
+            gain: 0.,
             activo: preferencias.leer_entero("sonido", 1) != 0,
             menu: cargar("menu").await,
             juego: HashMap::new(),
@@ -140,10 +143,10 @@ impl Sonido {
     }
 
     fn tocar_musica(&self) {
-        if let Some(musica) = self.musica().filter(|_| self.activo) {
+        if let Some(musica) = self.musica() {
             let params = PlaySoundParams {
                 looped: true,
-                volume: self.music_gain(),
+                volume: self.gain,
             };
             play_sound(musica, params);
         }
@@ -161,6 +164,7 @@ impl Sonido {
     pub async fn cambiar(&mut self, juego: Option<&str>) {
         self.callar();
         self.paused = false;
+        self.gain = 0.;
         self.juego = match juego {
             Some(slug) => cargar(slug).await,
             None => HashMap::new(),
@@ -177,9 +181,24 @@ impl Sonido {
         self.levels[1] as f32 / 100.
     }
 
-    fn update_music(&self) {
+    // Follow the music slider and duck the score under a menu transition.
+    // Muting keeps the loop at its current position instead of replaying the opening.
+    pub fn mix(&mut self, dt: f32, switching: bool) {
+        let target = if switching || !self.activo {
+            0.
+        } else {
+            self.music_gain()
+        };
+        if self.gain == target {
+            return;
+        }
+        let rate = if switching { 52. } else { 24. };
+        self.gain = target + (self.gain - target) * (-dt * rate).exp();
+        if (self.gain - target).abs() < 0.001 {
+            self.gain = target;
+        }
         if let Some(song) = self.musica() {
-            set_sound_volume(song, self.music_gain());
+            set_sound_volume(song, self.gain);
         }
     }
 
@@ -188,7 +207,6 @@ impl Sonido {
         if paused {
             self.callar_continuos();
         }
-        self.update_music();
     }
 
     pub fn level(&self, channel: usize) -> i32 {
@@ -200,9 +218,6 @@ impl Sonido {
         if value != self.levels[channel] {
             self.levels[channel] = value;
             prefs.guardar_entero(CHANNELS[channel], value);
-            if channel == 0 {
-                self.update_music();
-            }
         }
     }
 
@@ -211,15 +226,16 @@ impl Sonido {
     }
 
     pub fn alternar(&mut self, preferencias: &Preferencias) {
-        self.callar();
         if self.activo {
-            for sound in self.menu.values().chain(self.juego.values()) {
-                stop_sound(sound);
+            self.callar_continuos();
+            for (name, sound) in self.menu.iter().chain(&self.juego) {
+                if *name != "musica" {
+                    stop_sound(sound);
+                }
             }
         }
         self.activo = !self.activo;
         preferencias.guardar_entero("sonido", self.activo as i32);
-        self.tocar_musica();
     }
 
     /// Un efecto del juego o, si no lo tiene, del menú.
@@ -333,6 +349,6 @@ mod tests {
         for game in crate::juegos::LISTA.iter().map(|f| f.slug).chain(["menu"]) {
             assert!(files.contains(&(game, "musica")));
         }
-        assert_eq!(files.len(), 61);
+        assert_eq!(files.len(), 62);
     }
 }

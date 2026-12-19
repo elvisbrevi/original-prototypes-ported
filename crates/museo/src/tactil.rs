@@ -59,12 +59,13 @@ pub struct Tactil {
     avisado: Option<bool>,
 }
 
-struct Disposicion {
-    cruceta: Vec2,
-    radio_cruceta: f32,
-    botones: [Vec2; MAX_BOTONES],
-    radio_boton: f32,
-    start: Rect,
+/// Geometría de los controles en píxeles de pantalla para dibujarlos con el estilo de cada juego.
+pub struct Disposicion {
+    pub cruceta: Vec2,
+    pub radio_cruceta: f32,
+    pub botones: [Vec2; MAX_BOTONES],
+    pub radio_boton: f32,
+    pub start: Rect,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -137,6 +138,10 @@ impl Disposicion {
 }
 
 impl Tactil {
+    pub fn disposicion(&self) -> Disposicion {
+        Disposicion::calcular(&self.config)
+    }
+
     pub fn nuevo(config: ConfigTactil) -> Self {
         assert!(config.botones.len() <= MAX_BOTONES && config.zonas.len() <= MAX_ZONAS);
         Self {
@@ -164,7 +169,7 @@ impl Tactil {
             return false;
         }
         let c = &self.config;
-        let d = Disposicion::calcular(c);
+        let d = self.disposicion();
         (c.cruceta != Cruceta::Ninguna && punto.distance(d.cruceta) < d.radio_cruceta * 1.3)
             || d.botones[..c.botones.len()]
                 .iter()
@@ -192,7 +197,7 @@ impl Tactil {
             return p;
         }
         let c = &self.config;
-        let d = Disposicion::calcular(c);
+        let d = self.disposicion();
         'toques: for toque in toques {
             let desde_cruceta = toque - d.cruceta;
             if c.cruceta != Cruceta::Ninguna && desde_cruceta.length() < d.radio_cruceta * 1.3 {
@@ -240,7 +245,7 @@ impl Tactil {
             return;
         }
         let c = &self.config;
-        let d = Disposicion::calcular(c);
+        let d = self.disposicion();
         if c.cruceta != Cruceta::Ninguna {
             let (r, centro) = (d.radio_cruceta, d.cruceta);
             draw_circle(centro.x, centro.y, r, Color::new(1.0, 1.0, 1.0, 0.12));

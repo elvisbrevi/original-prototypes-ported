@@ -106,10 +106,12 @@ impl Layout {
         }
         vec2(-1., -1.)
     }
-    pub fn menu(self, g: &Gallery, index: usize, best: u32, slide: f32, sound: bool) {
+    pub fn menu(self, g: &Gallery, index: usize, best: u32, fx: &Feedback, sound: bool) {
         self.background(g);
         let (l, f) = (&g.canvases[index], &LISTA[index]);
         let scale = self.frame_scale();
+        let slide = fx.slide;
+        g.lights.begin(fx.switched, scale);
         g.covers[index].paint(
             Rect::new(34. + slide * 14., 110. * scale, 472., 275. * scale),
             WHITE,
@@ -130,6 +132,7 @@ impl Layout {
                 },
             );
         }
+        g.lights.finish(fx.switched, scale);
         l.fit(
             f.titulo,
             vec2(CENTER, 400. * scale),
@@ -149,18 +152,11 @@ impl Layout {
             250.,
             Color::from_hex(0x6a3710),
         );
-        for sign in [-1., 1.] {
-            let p = self.arrow(sign);
-            disc(p, 30., AMBER, false);
+        for (sign, key) in [(-1., Button::Prev), (1., Button::Next)] {
+            let p = disc(self.arrow(sign), 30., AMBER, fx.depth(key));
             chevron(p, vec2(sign, 0.), INK);
-            disc(self.tool(sign), 29., BLUE, false);
         }
-        speaker(self.tool(-1.), sound);
-        let p = self.tool(1.);
-        for (dy, dx) in [(-9., 5.), (0., -6.), (9., 6.)] {
-            draw_line(p.x - 14., p.y + dy, p.x + 14., p.y + dy, 3., CREAM);
-            draw_circle(p.x + dx, p.y + dy, 4., CREAM);
-        }
+        tools(self.tool(-1.), self.tool(1.), 29., fx, sound);
         l.fit(
             f.touch_hint,
             vec2(CENTER, 503. + self.extra() * 0.27),
@@ -168,10 +164,12 @@ impl Layout {
             494.,
             CREAM,
         );
-        action(l, self.play(), "PLAY", false);
+        play(l, self.play(), fx.depth(Button::Play), false);
         for (i, entry) in LISTA.iter().enumerate() {
             let r = self.tile(i);
-            rounded(offset(grow(r, 4.), 4.), 16., SHADE);
+            rounded(offset(grow(r, 4.), 6.), 16., SHADE);
+            let depth = fx.depth(Button::Exhibit(i));
+            let r = inset_face(r, depth, 6.);
             if i == index {
                 rounded(grow(r, 7.), 18., AMBER);
             }
@@ -184,7 +182,7 @@ impl Layout {
                     Color::from_hex(0x7fa3be)
                 },
             );
-            rounded(r, 12., entry.color);
+            enamel(r, 12., entry.color, depth);
             let pop = if i == index { slide.abs() * 6. } else { 0. };
             g.canvases[i].icon(r.center(), r.h.min(98.) - 3. + pop);
         }
@@ -320,7 +318,7 @@ impl Layout {
         (keys, point)
     }
 
-    pub fn game(self, g: &Gallery, screen: &Pantalla, p: &Partida, pressed: &Pulsados) {
+    pub fn game(self, g: &Gallery, screen: &Pantalla, p: &Partida, fx: &Feedback) {
         let (l, f) = (&g.canvases[p.indice], &LISTA[p.indice]);
         if fullscreen(f) {
             let field = self.field();
@@ -339,9 +337,9 @@ impl Layout {
                     .dibujar_vertical(l, Rect::new(0., 0., size.x, size.y));
                 self.camera(self.center());
                 if f.slug == "da-car" {
-                    self.rally_controls(l, pressed);
+                    self.rally_controls(l, fx);
                 } else {
-                    self.draw_pad(l, f, pressed);
+                    self.draw_pad(l, f, fx);
                 }
             } else if let Some((column, world)) = p.juego.portrait_view(self.size.x / self.size.y) {
                 set_camera(&Camera2D {
@@ -356,9 +354,9 @@ impl Layout {
                 winter_scene(g, p, field);
             }
             let x = field.right() - 50.;
-            disc(vec2(x, 46.), 27., BLUE, pressed.start);
+            let pause = disc(vec2(x, 46.), 27., BLUE, fx.depth(Button::Pause));
             for x in [x - 10., x + 3.] {
-                rounded(Rect::new(x, 35., 7., 22.), 3., CREAM);
+                rounded(Rect::new(x, pause.y - 11., 7., 22.), 3., CREAM);
             }
             for (at, label, value) in [
                 (field.x + 113., "SCORE", p.juego.puntos()),
@@ -373,12 +371,12 @@ impl Layout {
         }
         self.background(g);
         let board = self.board();
-        disc(vec2(52., 56.), 33., f.color, false);
+        disc(vec2(52., 56.), 33., f.color, 0.);
         l.icon(vec2(52., 56.), 60.);
         l.fit(f.titulo, vec2(CENTER, 56.), 33, 343., CREAM);
-        disc(PAUSE_CENTER, 31., BLUE, pressed.start);
+        let pause = disc(PAUSE_CENTER, 31., BLUE, fx.depth(Button::Pause));
         for x in [478., 493.] {
-            rounded(Rect::new(x, 44., 8., 24.), 3., CREAM);
+            rounded(Rect::new(x, pause.y - 12., 8., 24.), 3., CREAM);
         }
         let y = (board.y + 84.) / 2.;
         for (x, label, n) in [(144., "SCORE", p.juego.puntos()), (396., "BEST", p.record)] {
@@ -391,33 +389,23 @@ impl Layout {
 
         let hint_y = (board.bottom() + self.controls_y() - 137.) / 2.;
         l.fit(f.touch_hint, vec2(CENTER, hint_y), 23, 495., CREAM);
-        self.draw_pad(l, f, pressed);
+        self.draw_pad(l, f, fx);
     }
 
-    fn rally_controls(self, l: &Lienzo, pressed: &Pulsados) {
+    fn rally_controls(self, l: &Lienzo, fx: &Feedback) {
         let [left, right, gas] = self.throttle();
-        for (at, direction, active) in [
-            (left, -Vec2::X, pressed.izquierda),
-            (right, Vec2::X, pressed.derecha),
+        for (at, direction, depth) in [
+            (left, -Vec2::X, fx.travel(0)),
+            (right, Vec2::X, fx.travel(1)),
         ] {
-            disc(at, 52., if active { AMBER } else { BLUE }, active);
-            chevron(
-                at + vec2(0., if active { 5. } else { 0. }),
-                direction,
-                if active { INK } else { CREAM },
-            );
+            let p = disc(at, 52., if depth > 0.2 { AMBER } else { BLUE }, depth);
+            chevron(p, direction, if depth > 0.2 { INK } else { CREAM });
         }
-        disc(gas, 71., AMBER, pressed.botones[0]);
-        l.display(
-            "GAS",
-            gas + vec2(0., if pressed.botones[0] { 5. } else { 0. }),
-            34.,
-            110.,
-            INK,
-        );
+        let p = disc(gas, 71., AMBER, fx.travel(4));
+        l.display("GAS", p, 34., 110., INK);
     }
 
-    fn draw_pad(self, l: &Lienzo, f: &Ficha, pressed: &Pulsados) {
+    fn draw_pad(self, l: &Lienzo, f: &Ficha, fx: &Feedback) {
         let config = f.tactil;
         let swim = f.slug == "neuro-battle";
         let scale = if swim { 0.68 } else { 1. };
@@ -426,26 +414,31 @@ impl Layout {
             draw_circle(pad.x, pad.y, 76., Color { a: 0.62, ..BLUE });
             draw_circle_lines(pad.x, pad.y, 76., 3., Color { a: 0.78, ..CREAM });
         } else {
-            disc(pad, 111., BLUE, false);
+            disc(pad, 111., BLUE, 0.);
         }
-        for (d, down) in [
-            (-Vec2::X, pressed.izquierda),
-            (Vec2::X, pressed.derecha),
-            (-Vec2::Y, pressed.arriba),
-            (Vec2::Y, pressed.abajo),
-        ] {
+        for (i, d) in [-Vec2::X, Vec2::X, -Vec2::Y, Vec2::Y]
+            .into_iter()
+            .enumerate()
+        {
+            let depth = fx.travel(i);
+            let down = depth > 0.2;
             if d.y != 0. && config.cruceta == Cruceta::Horizontal {
                 continue;
             }
-            let p = pad + d * 69. * scale;
-            draw_circle(p.x, p.y, 34. * scale, if down { AMBER } else { INK });
+            let p = pad + d * (69. - 5. * depth) * scale + vec2(0., depth * 3.);
+            draw_circle(
+                p.x,
+                p.y,
+                (34. - 2. * depth) * scale,
+                if down { AMBER } else { INK },
+            );
             chevron(p, d, if down { INK } else { CREAM });
         }
         draw_circle(pad.x, pad.y, 18. * scale, INK);
         for (i, key) in config.botones.iter().enumerate() {
             let count = config.botones.len();
             let k = self.key(f, i);
-            let down = pressed.botones[i];
+            let depth = fx.travel(4 + i);
             let radius = if swim {
                 46.
             } else if count == 1 {
@@ -453,8 +446,7 @@ impl Layout {
             } else {
                 57.
             };
-            disc(k, radius, if i == 0 { AMBER } else { TEAL }, down);
-            let y = k.y + if down { 5. } else { 0. };
+            let y = disc(k, radius, if i == 0 { AMBER } else { TEAL }, depth).y;
             l.texto(key.letra, vec2(k.x, y - 12. * scale), 42. * scale, INK);
             l.texto(
                 key.etiqueta,
@@ -485,6 +477,64 @@ pub fn board_point(field: Rect, p: Vec2) -> Option<Vec2> {
     field
         .contains(p)
         .then(|| (p - field.point()) * vec2(ANCHO, ALTO) / field.size())
+}
+
+// Use the shared hit regions so the caps line up even in letterboxed layouts.
+// The translucent bases leave the playfield visible under the player's thumbs.
+pub fn landscape_controls(l: &Lienzo, f: &Ficha, layout: museo::Disposicion, fx: &Feedback) {
+    let unit = ALTO / screen_height();
+    let size = vec2(screen_width(), screen_height()) * unit;
+    set_camera(&Camera2D {
+        target: size * 0.5,
+        zoom: vec2(2., 2.) / size,
+        ..Default::default()
+    });
+    let base = Color { a: 0.45, ..INK };
+    let pad = layout.cruceta * unit;
+    let radius = layout.radio_cruceta * unit;
+    if f.tactil.cruceta != Cruceta::Ninguna {
+        let r = radius * 0.83;
+        draw_circle(pad.x, pad.y, r, base);
+        draw_circle_lines(pad.x, pad.y, r, 3., Color { a: 0.61, ..CREAM });
+        for (i, dir) in [-Vec2::X, Vec2::X, -Vec2::Y, Vec2::Y]
+            .into_iter()
+            .enumerate()
+        {
+            if i >= 2 && f.tactil.cruceta == Cruceta::Horizontal {
+                break;
+            }
+            let depth = fx.travel(i);
+            let p = pad + dir * (r * 0.6 - depth * 5.) + vec2(0., depth * 4.);
+            draw_circle(
+                p.x,
+                p.y,
+                27. - 2. * depth,
+                if depth > 0.2 { AMBER } else { base },
+            );
+            chevron(p, dir, if depth > 0.2 { INK } else { CREAM });
+        }
+    }
+    for (i, key) in f.tactil.botones.iter().enumerate() {
+        let depth = fx.travel(4 + i);
+        let p = layout.botones[i] * unit;
+        let r = layout.radio_boton * unit - depth * 2.;
+        let color = if i == 0 { AMBER } else { TEAL };
+        draw_circle(p.x, p.y + 5., r, base);
+        let p = p + vec2(0., 5. * depth);
+        draw_circle(
+            p.x,
+            p.y,
+            r - 1.,
+            Color {
+                a: 0.56 + 0.37 * depth,
+                ..BLUE
+            },
+        );
+        draw_circle_lines(p.x, p.y, r, 5., color);
+        l.texto(key.letra, p - vec2(0., 10.), 34., CREAM);
+        l.fit(key.etiqueta, p + vec2(0., 19.), 16, r * 1.64, CREAM);
+    }
+    set_default_camera();
 }
 
 pub fn landscape(g: &Gallery, screen: &Pantalla, p: &Partida) {
@@ -571,36 +621,6 @@ fn winter_scene(g: &Gallery, p: &Partida, field: Rect) {
         );
     }
     p.juego.dibujar_vertical(&g.canvases[p.indice], field);
-}
-
-fn disc(p: Vec2, radius: f32, color: Color, down: bool) {
-    draw_circle(p.x, p.y + 6., radius + 4., INK);
-    let y = p.y + if down { 5. } else { 0. };
-    draw_circle(p.x, y, radius + 2.5, CREAM);
-    draw_circle(p.x, y, radius, color);
-}
-fn chevron(p: Vec2, d: Vec2, c: Color) {
-    let edge = p + d * 7.;
-    for sign in [-1., 1.] {
-        let a = p - d * 6. + d.perp() * 12. * sign;
-        draw_line(a.x, a.y, edge.x, edge.y, 7., c);
-        draw_circle(a.x, a.y, 3.5, c);
-    }
-    draw_circle(edge.x, edge.y, 3.5, c);
-}
-fn action(l: &Lienzo, r: Rect, label: &str, down: bool) {
-    rounded(offset(grow(r, 3.), 7.), 29., Color::from_hex(0x9c4507));
-    let r = offset(r, if down { 6. } else { 0. });
-    rounded(grow(r, 3.), 29., CREAM);
-    rounded(r, 26., AMBER);
-    let p = vec2(r.x + 50., r.center().y);
-    draw_triangle(
-        p + vec2(-8., -14.),
-        p + vec2(-8., 14.),
-        p + vec2(13., 0.),
-        INK,
-    );
-    l.texto(label, r.center(), 38., INK);
 }
 
 #[cfg(test)]

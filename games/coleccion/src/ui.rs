@@ -7,6 +7,9 @@ use crate::{
     sonido::Sonido,
 };
 use macroquad::prelude::*;
+pub mod feedback;
+mod lighting;
+use feedback::{Button, Feedback};
 pub mod portrait;
 pub mod scenery;
 
@@ -104,6 +107,7 @@ impl Panel {
 }
 
 pub struct Gallery {
+    lights: lighting::Lighting,
     frame: Texture2D,
     portrait: Texture2D,
     winter: Texture2D,
@@ -174,6 +178,7 @@ impl Gallery {
             ));
         }
         Self {
+            lights: lighting::Lighting::new(),
             frame,
             portrait,
             upright: jpg(include_bytes!("../assets/gallery/upright.jpg")),
@@ -188,13 +193,15 @@ impl Gallery {
         index: usize,
         best: u32,
         touch: bool,
-        slide: f32,
+        fx: &Feedback,
         hover: Option<Vec2>,
         sound: bool,
     ) {
         let f = &LISTA[index];
         let l = &self.canvases[index];
         let count = LISTA.len();
+        let slide = fx.slide;
+        self.lights.begin(fx.switched, 0.);
         let side = Color::new(0.79, 0.82, 0.88, 1.);
         self.covers[(index + count - 1) % count].paint(Rect::new(-142., 107., 375., 240.), side);
         self.covers[(index + 1) % count].paint(Rect::new(719., 107., 375., 240.), side);
@@ -209,19 +216,26 @@ impl Gallery {
                 ..Default::default()
             },
         );
-        // Lit dust motes floating above the selected exhibit.
-        for i in 0..14 {
-            let t = (get_time() as f32 * 0.28 + i as f32 * 0.376).fract();
-            let x = 271. + (i * 173 % 412) as f32 + (t * 6.).sin() * 6.;
-            let y = 266. - t * 138.;
-            draw_circle(
-                x,
-                y,
-                1.4,
-                Color::new(1., 0.94, 0.6, (t * std::f32::consts::PI).sin() * 0.9),
-            );
+        self.lights.finish(fx.switched, 0.);
+        for (button, x, sign, region) in [
+            (Button::Prev, 182., -1., PREV),
+            (Button::Next, 771., 1., NEXT),
+        ] {
+            let color = if hover.is_some_and(|p| region.contains(p)) {
+                Color::from_hex(0xffdc5b)
+            } else {
+                AMBER
+            };
+            let p = disc(vec2(x, 244.), 32., color, fx.depth(button));
+            chevron(p, vec2(sign, 0.), INK);
         }
-        speaker(vec2(31., 30.), sound);
+        tools(vec2(31., 29.), vec2(930., 29.), 23., fx, sound);
+        play(
+            l,
+            Rect::new(341., 376., 274., 58.),
+            fx.depth(Button::Play),
+            hover.is_some_and(|p| PLAY.contains(p)),
+        );
         l.fit(
             f.titulo,
             vec2(474., 321.),
@@ -255,14 +269,11 @@ impl Gallery {
             if selected || hover.is_some_and(|p| r.contains(p)) {
                 r.y -= 5.;
             }
+            let depth = fx.depth(Button::Exhibit(i));
+            rounded(offset(grow(r, 3.), 5.), 13., INK);
+            r = inset_face(r, depth, 5.);
             if selected {
                 rounded(grow(r, 5.), 13., AMBER);
-                draw_triangle(
-                    vec2(r.center().x - 7., 444.),
-                    vec2(r.center().x + 7., 444.),
-                    vec2(r.center().x, 452.),
-                    AMBER,
-                );
             }
             rounded(
                 grow(r, 2.),
@@ -273,25 +284,112 @@ impl Gallery {
                     Color::from_hex(0x7fa3be)
                 },
             );
-            rounded(r, 9., entry.color);
+            enamel(r, 9., entry.color, depth);
             let pop = if selected { slide.abs() * 6. } else { 0. };
             self.canvases[i].icon(r.center(), 57. + pop);
         }
-        if let Some(p) = hover {
-            if PLAY.contains(p) {
-                rounded(grow(PLAY, -5.), 26., Color::new(1., 1., 0.8, 0.16));
-            }
-            for (hit, x, y) in [
-                (PREV, 180., 248.),
-                (NEXT, 771., 248.),
-                (SETTINGS, 931., 29.),
-                (MUTE, 31., 30.),
-            ] {
-                if hit.contains(p) {
-                    draw_circle(x, y, 27., Color::new(1., 0.91, 0.64, 0.19));
-                }
-            }
-        }
+    }
+}
+
+// The base stays fixed while the cap, highlight and label travel together.
+fn inset_face(r: Rect, depth: f32, stroke: f32) -> Rect {
+    offset(grow(r, -1.7 * depth), stroke * depth)
+}
+
+fn enamel(r: Rect, radius: f32, color: Color, depth: f32) {
+    let shade = 1. - depth * 0.13;
+    let body = Color::new(color.r * shade, color.g * shade, color.b * shade, color.a);
+    rounded(r, radius, body);
+    let light = Color {
+        a: 0.24 * (1. - depth).max(0.),
+        ..CREAM
+    };
+    rounded(
+        Rect::new(r.x + radius, r.y + 2., r.w - radius * 2., 2.5),
+        1.,
+        light,
+    );
+}
+
+fn disc(p: Vec2, radius: f32, color: Color, depth: f32) -> Vec2 {
+    let base = if color == AMBER {
+        Color::from_hex(0xa6490b)
+    } else {
+        INK
+    };
+    draw_circle(p.x, p.y + 5., radius + 5., INK);
+    draw_circle(p.x, p.y + 5., radius + 3., base);
+    let center = p + vec2(0., depth * 5.);
+    let r = radius - depth * 1.65;
+    draw_circle(center.x, center.y, r + 2., CREAM);
+    let shade = 1. - depth * 0.13;
+    draw_circle(
+        center.x,
+        center.y,
+        r,
+        Color::new(color.r * shade, color.g * shade, color.b * shade, 1.),
+    );
+    let mut a = center + Vec2::from_angle(-2.47) * (r - 3.);
+    for i in 1..=9 {
+        let b = center + Vec2::from_angle(-2.47 + i as f32 * 0.15) * (r - 3.);
+        draw_line(
+            a.x,
+            a.y,
+            b.x,
+            b.y,
+            2.,
+            Color {
+                a: (1. - depth).max(0.) * 0.4,
+                ..CREAM
+            },
+        );
+        a = b;
+    }
+    center
+}
+
+fn chevron(p: Vec2, d: Vec2, c: Color) {
+    let edge = p + d * 7.;
+    for sign in [-1., 1.] {
+        let a = p - d * 6. + d.perp() * 12. * sign;
+        draw_line(a.x, a.y, edge.x, edge.y, 7., c);
+        draw_circle(a.x, a.y, 3.5, c);
+    }
+    draw_circle(edge.x, edge.y, 3.5, c);
+}
+
+fn play(l: &Lienzo, r: Rect, depth: f32, hover: bool) {
+    rounded(offset(grow(r, 4.), 7.), 30., INK);
+    rounded(offset(grow(r, 3.), 6.), 29., Color::from_hex(0xa6490b));
+    let r = inset_face(r, depth, 6.);
+    rounded(grow(r, 3.), 29., CREAM);
+    enamel(
+        r,
+        26.,
+        if hover {
+            Color::from_hex(0xffda50)
+        } else {
+            AMBER
+        },
+        depth,
+    );
+    let p = vec2(r.x + 50., r.center().y);
+    draw_triangle(
+        p + vec2(-8., -14.),
+        p + vec2(-8., 14.),
+        p + vec2(13., 0.),
+        INK,
+    );
+    l.texto("PLAY", r.center(), 38. - 2. * depth, INK);
+}
+
+fn tools(left: Vec2, right: Vec2, radius: f32, fx: &Feedback, sound: bool) {
+    let blue = Color::from_hex(0x103e61);
+    speaker(disc(left, radius, blue, fx.depth(Button::Mute)), sound);
+    let p = disc(right, radius, blue, fx.depth(Button::Settings));
+    for (dy, dx) in [(-9., 5.), (0., -6.), (9., 6.)] {
+        draw_line(p.x - 14., p.y + dy, p.x + 14., p.y + dy, 3., CREAM);
+        draw_circle(p.x + dx, p.y + dy, 4., CREAM);
     }
 }
 
@@ -331,7 +429,7 @@ fn star(p: Vec2, r: f32) {
     }
 }
 
-pub fn hud(l: &Lienzo, f: &Ficha, points: u32) {
+pub fn hud(l: &Lienzo, f: &Ficha, points: u32, fx: &Feedback) {
     // On the first ledge in Project Nutria the player starts under this badge.
     let x = if f.slug == "proyecto-nutria" {
         459.
@@ -350,9 +448,9 @@ pub fn hud(l: &Lienzo, f: &Ficha, points: u32) {
     }
     let value = hud_value(f, points);
     l.display(&value, vec2(x + 64., 30.), 21., 61., CREAM);
-    badge(905., 42.);
-    for x in [919., 928.] {
-        rounded(Rect::new(x, 22., 5., 16.), 2., CREAM);
+    let p = disc(vec2(926., 29.), 19., INK, fx.depth(Button::Pause));
+    for x in [p.x - 7., p.x + 2.] {
+        rounded(Rect::new(x, p.y - 8., 5., 16.), 2., CREAM);
     }
 }
 
@@ -398,10 +496,11 @@ fn card(l: &Lienzo, heading: &str) {
     }
     l.display(heading, vec2(480., 111.), 39., 370., INK);
 }
-fn button(l: &Lienzo, r: Rect, text: &str, active: bool) {
+fn button(l: &Lienzo, r: Rect, text: &str, active: bool, depth: f32) {
     rounded(offset(grow(r, 2.), 4.), 18., INK);
+    let r = inset_face(r, depth, 4.);
     rounded(grow(r, 2.), 18., INK);
-    rounded(
+    enamel(
         r,
         16.,
         if active {
@@ -409,6 +508,7 @@ fn button(l: &Lienzo, r: Rect, text: &str, active: bool) {
         } else {
             Color::from_hex(0xffdfad)
         },
+        depth,
     );
     if active {
         let p = vec2(r.x + 28., r.center().y);
@@ -416,7 +516,7 @@ fn button(l: &Lienzo, r: Rect, text: &str, active: bool) {
     }
     l.texto(text, r.center(), 26., INK);
 }
-pub fn pause_menu(l: &Lienzo, f: &Ficha, focus: usize, touch: bool) {
+pub fn pause_menu(l: &Lienzo, f: &Ficha, focus: usize, touch: bool, fx: &Feedback) {
     card(l, "PAUSED");
     l.fit(f.titulo, vec2(480., 155.), 24, 440., INK);
     l.fit(
@@ -430,10 +530,10 @@ pub fn pause_menu(l: &Lienzo, f: &Ficha, focus: usize, touch: bool) {
         .iter()
         .enumerate()
     {
-        button(l, option(i), label, i == focus);
+        button(l, option(i), label, i == focus, fx.depth(Button::Option(i)));
     }
 }
-pub fn audio(l: &Lienzo, sound: &Sonido, focus: usize) {
+pub fn audio(l: &Lienzo, sound: &Sonido, focus: usize, fx: &Feedback) {
     card(l, "AUDIO");
     for (i, label) in ["Music", "Sound effects"].iter().enumerate() {
         let level = sound.level(i);
@@ -443,11 +543,13 @@ pub fn audio(l: &Lienzo, sound: &Sonido, focus: usize) {
         let w = 3.52 * level as f32;
         rounded(Rect::new(299., y + 27., 362., 13.), 6., INK);
         rounded(Rect::new(299., y + 27., w + 10., 13.), 6., TEAL);
-        draw_circle(304. + w, y + 33., 13., INK);
+        let depth = fx.depth(Button::Audio(i));
+        let y = y + 3. * depth;
+        draw_circle(304. + w, y + 33., 13. + 3. * depth, INK);
         draw_circle(
             304. + w,
             y + 33.,
-            10.,
+            10. + depth * 2.,
             if focus == i { AMBER } else { CREAM },
         );
     }
@@ -460,10 +562,11 @@ pub fn audio(l: &Lienzo, sound: &Sonido, focus: usize) {
             "Unmute   (M)"
         },
         focus == 2,
+        fx.depth(Button::Audio(2)),
     );
-    button(l, BACK, "Back", focus == 3);
+    button(l, BACK, "Back", focus == 3, fx.depth(Button::Back));
 }
-pub fn results(l: &Lienzo, f: &Ficha, p: &Partida, focus: usize) {
+pub fn results(l: &Lienzo, f: &Ficha, p: &Partida, focus: usize, fx: &Feedback) {
     card(
         l,
         if p.nuevo_record {
@@ -493,6 +596,12 @@ pub fn results(l: &Lienzo, f: &Ficha, p: &Partida, focus: usize) {
         INK,
     );
     for (i, label) in ["Play again", "Back to museum"].iter().enumerate() {
-        button(l, option(i + 1), label, i == focus);
+        button(
+            l,
+            option(i + 1),
+            label,
+            i == focus,
+            fx.depth(Button::Option(i + 1)),
+        );
     }
 }

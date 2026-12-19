@@ -45,7 +45,9 @@ row to send them down in flames. Each burning gift scores
 the pile. Each match gradually increases the falling speed. In Go Ball, drag the blocks directly on the playfield.
 The collection uses [illustrated backgrounds and covers](games/coleccion/assets/gallery)
 and [ElevenLabs audio](games/coleccion/sonido.json) with one looping track for the gallery,
-eleven game tracks and 49 effects. The assets ship with the game and play offline.
+eleven game tracks and 50 effects. The gallery theme is a 160 BPM stereo rock loop.
+The exhibit lamps flicker briefly when you change games. Buttons respond to a press
+and spring back on release. The assets ship with the game and play offline.
 
 ```sh
 cargo run --release -p coleccion                        # Open the gallery

@@ -1,11 +1,11 @@
 {
-  "_": "Infinite Museum · ElevenLabs music_v2_5 (instrumental, 61500 ms) and eleven_text_to_sound_v3. Effects are [prompt, seconds, optional loop flag]. Ogg Vorbis mono, 44.1 kHz.",
+  "_": "Infinite Museum · ElevenLabs music_v2_5 (instrumental, 61500 ms) and eleven_text_to_sound_v3. Effects are [prompt, seconds, optional loop flag]. Ogg Vorbis (stereo gallery theme, mono game tracks and effects), 44.1 kHz.",
   "menu": {
-    "musica": "Original instrumental game loop, 96 BPM. After hours in a tiny illustrated museum. Felt piano plays D4, A4, B4, F#4, two short notes then two long notes. Muted marimba answers over brushed snare and round upright bass. Leave two bars of breathing room every eight bars. Warm and curious, with a restrained pocket. Stable tempo, contrasting second phrase, match final harmony to the opening, seamless return, no intro, fade, final hit, vocals or sound effects. Clear in mono.",
+    "musica": "An original instrumental title theme for Infinite Museum, a lavish illustrated arcade exhibition after dark. Fast, exhilarating melodic hard rock, steady 160 BPM 4/4 in D major with B minor tension. A full live rock band at full speed from beat one. Huge stereo double tracked crunchy electric rhythm guitars with tight galloping palm mutes alternating with wide ringing power chords. Singing overdriven lead guitar announces an instantly memorable D A B F-sharp rising fanfare then launches into a soaring original harmonized twin guitar hook. Agile picked bass, tight kick, punchy snare backbeat, energetic tom fills. Cinematic French horns and orchestral strings answer the guitars at the peaks, a tiny sparkling celesta doubles the hook like magical museum lights. Guitars stay unmistakably in front. Heroic, joyful, adventurous, playful victory, family arcade. 40 bars with an immediate signature riff, contrast in the second phrase and spectacular final reprise with a drum fill setting up the opening downbeat again. Continuous groove to the very last sample, designed to loop. Polished studio master with warm midrange, clear layered guitars and controlled cymbals. No vocals, chanting, count-in, applause, fadeout, stop or sound effects.",
     "efectos": {
       "elegir": [
-        "A single small wooden drawer detent, felt-damped tick with one tiny pitched tail, very soft for rapid navigation. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
-        0.5
+        "One soft premium tactile arcade pushbutton press. A small warm rounded keycap thock with a tiny velvet switch tick inside it, gentle rubber damping, compact and friendly. Muted soft wood and silicone, no brittle high click. Immediate onset at zero, isolated close dry polished UI one shot, tail gone by 0.3 seconds. No background, voice, harsh noise, repetition, reverb or music bed.",
+        0.6
       ],
       "fin": [
         "A felt piano plays B4 A4 D4 gently down, final note slightly longer, encouraging and dry. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
@@ -16,20 +16,38 @@
         1.9
       ],
       "confirmar": [
-        "Small brass ticket punch closing with one dry paper snap and a clean rising wooden note. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
-        0.5
+        "One satisfying soft springy arcade start button thunk blended with a quick upwards two-note warm electric piano chime D5 A5. Smooth padded attack, clear positive resolution, charming and refined. Immediate onset at zero, isolated close dry polished UI one shot, tail gone by 0.3 seconds. No background, voice, harsh noise, repetition, reverb or music bed.",
+        0.6
       ],
       "volver": [
-        "A single card slipping into a paper sleeve with a falling felt tap. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
-        0.5
+        "A single warm button release followed by a soft falling A4 D4 muted marimba pluck, short and comforting, like slipping a card into a velvet sleeve. Immediate onset at zero, isolated close dry polished UI one shot, tail gone by 0.3 seconds. No background, voice, harsh noise, repetition, reverb or music bed.",
+        0.6
       ],
       "pausa": [
-        "A soft felt pad settling onto a wooden block, quick low damped tone. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
-        0.5
+        "One small rounded tactile push in with a subtle low falling resonant wooden tone. Soft toy piano body muffled with felt, intimate and calm, very brief. Immediate onset at zero, isolated close dry polished UI one shot, tail gone by 0.3 seconds. No background, voice, harsh noise, repetition, reverb or music bed.",
+        0.6
       ],
       "reanudar": [
-        "A single warm woodblock releasing into a short rising resonance. Isolated game sound, immediate onset, no voice or music bed, mono compatible.",
-        0.5
+        "One velvety switch popping back out with a gentle uplifting rubbery pluck, warm clean pitch gliding slightly up, playful little soft release. Immediate onset at zero, isolated close dry polished UI one shot, tail gone by 0.3 seconds. No background, voice, harsh noise, repetition, reverb or music bed.",
+        0.6
+      ],
+      "tecla": [
+        "A single precision thumb button on an expensive arcade controller pressed under a fingertip, small soft hollow rubber pop with a quiet cushioned low click. Very short, subdued and organic, no rattle. Immediate onset at zero, isolated close dry polished UI one shot, tail gone by 0.3 seconds. No background, voice, harsh noise, repetition, reverb or music bed.",
+        0.6
+      ]
+    },
+    "layers": {
+      "cap": [
+        "A single ASMR soft wooden mechanical keyboard spacebar keypress, warm deep muted thock of a spring mechanism cushioned with soft rubber. Close, low and round. One stroke only. Immediate onset at zero, isolated close dry polished UI one shot, tail gone by 0.3 seconds. No background, voice, harsh noise, repetition, reverb or music bed.",
+        0.6
+      ],
+      "harmonic": [
+        "One very short melodic overdriven electric guitar harmonic ping, a high plucked A5 note with a tiny upward bend like a joyful game interface confirmation. Soft clean tube tone, quick mute. Immediate onset at zero, isolated close dry polished UI one shot, tail gone by 0.3 seconds. No background, voice, harsh noise, repetition, reverb or music bed.",
+        0.6
+      ],
+      "key": [
+        "Delightful console game menu move. One rounded soft pitched mallet pop C5, marimba and mellow bubble sound together, minimal modern cozy UI with very fast decay. Immediate onset at zero, isolated close dry polished UI one shot, tail gone by 0.3 seconds. No background, voice, harsh noise, repetition, reverb or music bed.",
+        0.6
       ]
     }
   },

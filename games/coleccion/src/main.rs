@@ -10,6 +10,7 @@ use juegos::LISTA;
 use macroquad::prelude::*;
 use museo::{ConfigTactil, Cruceta, Pantalla, PasoFijo, Preferencias, Pulsados, Tactil};
 use sonido::Sonido;
+use ui::feedback::{Action, Button, Feedback};
 
 /// En el menú no hay controles en pantalla: las tarjetas se tocan.
 const MENU: ConfigTactil = ConfigTactil {
@@ -169,7 +170,7 @@ async fn main() {
     let mut focus = 0;
     let mut music_for = None;
     let mut controls_for = None;
-    let mut slide: f32 = 0.;
+    let mut feedback = Feedback::default();
     let mut swipe: Option<Vec2> = None;
     let mut drag = None;
     let mut wait_release = false;
@@ -230,11 +231,65 @@ async fn main() {
         let esc = is_key_pressed(KeyCode::Escape);
         let dx = direction(KeyCode::Right, KeyCode::D, KeyCode::Left, KeyCode::A);
         let dy = direction(KeyCode::Down, KeyCode::S, KeyCode::Up, KeyCode::W);
-        if is_key_pressed(KeyCode::M) {
-            sound.alternar(&prefs);
+        let dt = get_frame_time();
+        let held =
+            e.puntero.is_some() || e.a || e.b || buttons.start || is_key_down(KeyCode::Enter);
+        let command = feedback.advance(dt, held);
+        let mut navigate = None;
+        let pad = if playing && !ui::portrait::direct(&LISTA[selected]) {
+            buttons
+        } else {
+            Pulsados::default()
+        };
+        if feedback.pad(dt, &pad) {
+            sound.efecto("tecla");
         }
-        let mut leave = false;
-        if overlay == Overlay::Audio {
+        let mute = is_key_pressed(KeyCode::M);
+        if mute && !feedback.waiting() {
+            feedback.press(if overlay == Overlay::Audio {
+                Button::Audio(2)
+            } else {
+                Button::Mute
+            });
+            sound.alternar(&prefs);
+            sound.efecto("elegir");
+        }
+        if let Some(action) = command {
+            match action {
+                Action::Play | Action::Retry => {
+                    current = Some(Partida::nueva(selected, &prefs));
+                    overlay = Overlay::None;
+                    sound.pause(false);
+                }
+                Action::Settings => overlay = Overlay::Audio,
+                Action::CloseAudio => {
+                    overlay = if current.is_some() {
+                        Overlay::Pause
+                    } else {
+                        Overlay::None
+                    }
+                }
+                Action::Pause => overlay = Overlay::Pause,
+                Action::Resume => {
+                    sound.pause(false);
+                    overlay = Overlay::None;
+                }
+                Action::Leave => {
+                    best = prefs.leer_entero(LISTA[selected].slug, 0).max(0) as u32;
+                    current = None;
+                    overlay = Overlay::None;
+                }
+            }
+            drag = None;
+            swipe = None;
+            focus = 0;
+            wait_release = held;
+        } else if feedback.waiting() {
+            // Keep drawing the pressed button without processing the tap twice.
+        } else if overlay == Overlay::Audio {
+            if dy != 0 {
+                sound.efecto("elegir");
+            }
             focus = cycle(focus, dy, 4);
             if e.puntero.is_none() {
                 drag = None;
@@ -242,6 +297,10 @@ async fn main() {
             for i in 0..2 {
                 if hit(ui::slider(i)) {
                     drag = Some(i);
+                    feedback.press(Button::Audio(i));
+                    if i == 0 {
+                        sound.efecto("tecla");
+                    }
                     focus = i;
                 }
                 if let Some(p) = e.puntero.filter(|_| drag == Some(i)) {
@@ -250,6 +309,7 @@ async fn main() {
                         sound.efecto("elegir");
                     }
                 } else if focus == i && dx != 0 {
+                    feedback.press(Button::Audio(i));
                     sound.adjust(i, sound.level(i) + dx * 5, &prefs);
                     if i == 1 {
                         sound.efecto("elegir");
@@ -258,18 +318,12 @@ async fn main() {
             }
             if hit(ui::slider(2)) || (focus == 2 && confirm) {
                 focus = 2;
+                feedback.press(Button::Audio(2));
                 sound.alternar(&prefs);
                 sound.efecto("elegir");
             }
             if esc || hit(ui::BACK) || (focus == 3 && confirm) {
-                overlay = if current.is_some() {
-                    Overlay::Pause
-                } else {
-                    Overlay::None
-                };
-                focus = 0;
-                drag = None;
-                sound.efecto("volver");
+                navigate = Some((Button::Back, Action::CloseAudio));
             }
         } else if let Some(p) = &mut current {
             if overlay == Overlay::Pause || p.fin.is_some() {
@@ -288,46 +342,34 @@ async fn main() {
                         activate = true;
                     }
                 }
-                if old != focus {
+                if old != focus && dy != 0 && !activate {
                     sound.efecto("elegir");
                 }
                 if let Some(t) = &mut p.fin {
-                    *t += get_frame_time();
-                    if esc {
-                        leave = true;
-                    } else if *t >= ESPERA_FIN && activate {
-                        if focus == 1 {
-                            leave = true;
+                    *t += dt;
+                    if esc || (*t >= ESPERA_FIN && activate) {
+                        focus = if esc { 1 } else { focus };
+                        let action = if focus == 1 {
+                            Action::Leave
                         } else {
-                            *p = Partida::nueva(selected, &prefs);
-                            sound.pause(false);
-                            sound.efecto("confirmar");
-                            wait_release = true;
-                        }
+                            Action::Retry
+                        };
+                        navigate = Some((Button::Option(focus + 1), action));
                     }
-                } else if esc || (activate && focus == 0) {
-                    sound.pause(false);
-                    sound.efecto("reanudar");
-                    overlay = Overlay::None;
-                    focus = 0;
-                    wait_release = true;
-                } else if activate && focus == 1 {
-                    overlay = Overlay::Audio;
-                    focus = 0;
-                    sound.efecto("confirmar");
-                } else if activate {
-                    leave = true;
+                } else if esc || activate {
+                    if esc {
+                        focus = 0;
+                    }
+                    let action = [Action::Resume, Action::Settings, Action::Leave][focus];
+                    navigate = Some((Button::Option(focus), action));
                 }
             } else if esc
                 || (portrait.is_none() && hit(ui::PAUSE))
                 || buttons.start
                 || is_key_pressed(KeyCode::P)
             {
-                wait_release = true;
-                overlay = Overlay::Pause;
-                focus = 0;
                 sound.pause(true);
-                sound.efecto("pausa");
+                navigate = Some((Button::Pause, Action::Pause));
             } else {
                 if portrait.is_none() && touch.activo && ui::portrait::gift_board(&LISTA[p.indice])
                 {
@@ -360,44 +402,50 @@ async fn main() {
                     delta = if travel.x < 0. { 1 } else { -1 };
                 }
             }
+            if delta != 0 {
+                feedback.press(if delta < 0 {
+                    Button::Prev
+                } else {
+                    Button::Next
+                });
+            }
             selected = cycle(selected, delta, LISTA.len());
             for i in 0..LISTA.len() {
                 if hit(ui::tile(i)) {
+                    feedback.press(Button::Exhibit(i));
+                    if i == old {
+                        sound.efecto("elegir");
+                    }
                     selected = i;
                 }
             }
             if selected != old {
                 best = prefs.leer_entero(LISTA[selected].slug, 0).max(0) as u32;
-                slide = if delta < 0 || (delta == 0 && selected < old) {
+                feedback.select(if delta < 0 || (delta == 0 && selected < old) {
                     -1.
                 } else {
                     1.
-                };
+                });
                 sound.efecto("elegir");
             }
-            if hit(ui::MUTE) {
+            if hit(ui::MUTE) && !mute {
+                feedback.press(Button::Mute);
                 sound.alternar(&prefs);
+                sound.efecto("elegir");
             } else if hit(ui::SETTINGS) || is_key_pressed(KeyCode::Tab) {
-                overlay = Overlay::Audio;
-                focus = 0;
-                swipe = None;
-                sound.efecto("confirmar");
+                navigate = Some((Button::Settings, Action::Settings));
             } else if confirm || hit(ui::PLAY) {
-                sound.efecto("confirmar");
-                current = Some(Partida::nueva(selected, &prefs));
-                wait_release = true;
-                swipe = None;
+                navigate = Some((Button::Play, Action::Play));
             }
         }
-        if leave {
-            selected = game.unwrap();
-            best = prefs.leer_entero(LISTA[selected].slug, 0).max(0) as u32;
-            current = None;
-            overlay = Overlay::None;
-            focus = 0;
-            wait_release = true;
-            sound.efecto("volver");
+        if let Some((button, action)) = navigate {
+            sound.efecto(action.sound());
+            feedback.queue(button, action);
         }
+        sound.mix(
+            dt,
+            feedback.switching_track() || current.as_ref().map(|p| p.indice) != game,
+        );
         let l = &gallery.canvases[selected];
         let f = &LISTA[selected];
         screen.vista(Vec2::ZERO);
@@ -409,28 +457,34 @@ async fn main() {
                 p.juego.dibujar(l);
             }
             if let Some(layout) = portrait {
-                layout.game(&gallery, &screen, p, &buttons);
+                layout.game(&gallery, &screen, p, &feedback);
             }
             if p.fin.is_some() {
                 ui::dim(portrait);
-                ui::results(l, f, p, focus);
+                ui::results(l, f, p, focus, &feedback);
             } else if overlay == Overlay::Pause {
                 ui::dim(portrait);
-                ui::pause_menu(l, f, focus, touch.activo);
+                ui::pause_menu(l, f, focus, touch.activo, &feedback);
             } else if portrait.is_none() && overlay == Overlay::None {
-                ui::hud(l, f, p.juego.puntos());
+                ui::hud(l, f, p.juego.puntos(), &feedback);
             }
         } else {
             if let Some(layout) = portrait {
-                layout.menu(&gallery, selected, best, slide, sound.activo());
+                layout.menu(&gallery, selected, best, &feedback, sound.activo());
             } else {
-                gallery.menu(selected, best, touch.activo, slide, hover, sound.activo());
+                gallery.menu(
+                    selected,
+                    best,
+                    touch.activo,
+                    &feedback,
+                    hover,
+                    sound.activo(),
+                );
             }
-            slide = slide.signum() * (slide.abs() - get_frame_time() / 0.18).max(0.);
         }
         if overlay == Overlay::Audio {
             ui::dim(portrait);
-            ui::audio(l, &sound, focus);
+            ui::audio(l, &sound, focus, &feedback);
         }
         if portrait.is_some() {
             set_default_camera();
@@ -438,7 +492,10 @@ async fn main() {
             && overlay == Overlay::None
             && current.as_ref().is_some_and(|p| p.fin.is_none())
         {
-            museo::presentar(&screen, &touch, &buttons);
+            screen.presentar(false);
+            if touch.activo && !ui::portrait::direct(f) {
+                ui::portrait::landscape_controls(l, f, touch.disposicion(), &feedback);
+            }
         } else {
             screen.presentar(false);
         }

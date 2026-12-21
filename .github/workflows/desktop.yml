@@ -59,6 +59,9 @@ jobs:
         with:
           name: linux-preview
           path: gallery.png
+      - name: Include desktop instructions
+        run: cp games/coleccion/itch/README.txt package/
+        shell: bash
       - uses: actions/upload-artifact@v4
         with:
           name: brevi-museum-${{ matrix.platform }}-x64

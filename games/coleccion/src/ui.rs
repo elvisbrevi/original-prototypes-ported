@@ -134,7 +134,7 @@ fn marquee(font: &Font, vertical_scale: Option<f32>) {
         if ch == ' ' {
             16.
         } else {
-            measure_text(&ch.to_string(), Some(font), 108, 0.5).width + 1.6
+            measure_text(ch.to_string(), Some(font), 108, 0.5).width + 1.6
         }
     };
     let fit = width / title.chars().map(advance).sum::<f32>();
@@ -150,7 +150,7 @@ fn marquee(font: &Font, vertical_scale: Option<f32>) {
                 (0., Color::from_hex(0xffebc8)),
             ] {
                 draw_text_ex(
-                    &ch.to_string(),
+                    ch.to_string(),
                     x,
                     y + off,
                     TextParams {
@@ -160,7 +160,6 @@ fn marquee(font: &Font, vertical_scale: Option<f32>) {
                         font_scale_aspect: fit / (stretch * sy),
                         rotation: dx * 22. / (226. * 226.),
                         color,
-                        ..Default::default()
                     },
                 );
             }

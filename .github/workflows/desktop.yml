@@ -1,0 +1,66 @@
+name: Brevi Museum desktop
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/desktop.yml'
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+          - os: ubuntu-22.04
+            platform: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Linux libraries and virtual display
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libx11-dev libxi-dev libgl1-mesa-dev xvfb xauth imagemagick
+      - name: Link the Windows runtime statically
+        if: runner.os == 'Windows'
+        run: echo "RUSTFLAGS=-C target-feature=+crt-static" >> $env:GITHUB_ENV
+      - run: rustup update stable --no-self-update
+      - run: cargo +stable build --locked --release -p coleccion
+      - run: cargo +stable test --locked --release -p coleccion
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory package
+          Copy-Item target/release/coleccion.exe 'package/Brevi Museum.exe'
+      - name: Package and launch Linux
+        if: runner.os == 'Linux'
+        run: |
+          mkdir package
+          install -m755 target/release/coleccion package/brevi-museum
+          ldd package/brevi-museum
+          echo 'pcm.!default { type null }' > ~/.asoundrc
+          xvfb-run -a -s "-screen 0 960x540x24" bash -ec '
+            package/brevi-museum &
+            pid=$!
+            trap "kill $pid" EXIT
+            sleep 5
+            kill -0 "$pid"
+            import -window root gallery.png
+            test "$(identify -format %k gallery.png)" -gt 256
+          '
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: linux-preview
+          path: gallery.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brevi-museum-${{ matrix.platform }}-x64
+          path: package/
+          if-no-files-found: error

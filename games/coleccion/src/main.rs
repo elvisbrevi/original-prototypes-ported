@@ -1,5 +1,7 @@
 //! Brevi Museum. Pass a game slug to start directly in that exhibit.
 
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+
 mod comun;
 mod juegos;
 mod sonido;

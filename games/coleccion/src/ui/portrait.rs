@@ -133,6 +133,7 @@ impl Layout {
             );
         }
         g.lights.finish(fx.switched, scale);
+        super::marquee(&g.brand, Some(scale));
         l.fit(
             f.titulo,
             vec2(CENTER, 400. * scale),

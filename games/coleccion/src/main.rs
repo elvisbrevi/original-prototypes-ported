@@ -1,4 +1,4 @@
-//! Infinite Museum. Pass a game slug to start directly in that exhibit.
+//! Brevi Museum. Pass a game slug to start directly in that exhibit.
 
 mod comun;
 mod juegos;
@@ -23,7 +23,7 @@ const ESPERA_FIN: f32 = 0.6;
 
 fn window_conf() -> Conf {
     Conf {
-        window_title: "Infinite Museum".to_owned(),
+        window_title: "Brevi Museum".to_owned(),
         window_width: ANCHO as i32,
         window_height: ALTO as i32,
         ..Default::default()

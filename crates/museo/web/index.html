@@ -31,8 +31,8 @@
         // y avisa de si muestra los controles táctiles (lo lee tools/humo-web).
         window.museo = { tactilVisible: null, beta: 0 };
         // Keep existing high scores when the collection changes its display title.
-        const saveTitle = document.title === "Infinite Museum" ? "Museo Infinito" : document.title;
-        if (document.title === "Infinite Museum") document.documentElement.lang = "en";
+        const saveTitle = document.title === "Brevi Museum" ? "Museo Infinito" : document.title;
+        if (document.title === "Brevi Museum") document.documentElement.lang = "en";
         // Inclinación del dispositivo (DeviceOrientationEvent.beta), para los juegos que la usan.
         // En iOS hay que pedir permiso después de un toque.
         window.addEventListener("deviceorientation", function (e) {

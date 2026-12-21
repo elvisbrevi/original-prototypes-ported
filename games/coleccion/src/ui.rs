@@ -106,7 +106,71 @@ impl Panel {
     }
 }
 
+// Cover the original painted lettering with a curved, typeset marquee.
+fn marquee(font: &Font, vertical_scale: Option<f32>) {
+    let portrait = vertical_scale.is_some();
+    let sy = vertical_scale.unwrap_or(1.);
+    let (cx, baseline, width, edge_y) = if portrait {
+        (270., 75., 366., 82.)
+    } else {
+        (480., 46., 438., 50.)
+    };
+    let stretch = width / 438.;
+    let curve = |dx: f32| (dx / (226. * stretch)).powi(2);
+    for col in -230..230 {
+        let x = col as f32 * stretch;
+        let t = curve(x);
+        let edge = edge_y + 12. * t;
+        draw_rectangle(
+            cx + x,
+            0.,
+            stretch + 0.5,
+            edge * sy,
+            Color::new(0.005 + t * 0.008, 0.055 + t * 0.027, 0.147 + t * 0.061, 1.),
+        );
+    }
+    let title = "BREVI MUSEUM";
+    let advance = |ch: char| {
+        if ch == ' ' {
+            16.
+        } else {
+            measure_text(&ch.to_string(), Some(font), 108, 0.5).width + 1.6
+        }
+    };
+    let fit = width / title.chars().map(advance).sum::<f32>();
+    let mut pen = -width * 0.5;
+    for ch in title.chars() {
+        let dx = pen + advance(ch) * 0.5 * fit;
+        let x = cx + pen;
+        let y = (baseline + 10. * curve(dx)) * sy;
+        if ch != ' ' {
+            for (off, color) in [
+                (2.0, Color::from_hex(0x000716)),
+                (1.0, Color::from_hex(0xca8337)),
+                (0., Color::from_hex(0xffebc8)),
+            ] {
+                draw_text_ex(
+                    &ch.to_string(),
+                    x,
+                    y + off,
+                    TextParams {
+                        font: Some(font),
+                        font_size: 108,
+                        font_scale: 0.5 * stretch * sy,
+                        font_scale_aspect: fit / (stretch * sy),
+                        rotation: dx * 22. / (226. * 226.),
+                        color,
+                        ..Default::default()
+                    },
+                );
+            }
+        }
+        pen += advance(ch) * fit;
+    }
+}
+
 pub struct Gallery {
+    brand: Font,
     lights: lighting::Lighting,
     frame: Texture2D,
     portrait: Texture2D,
@@ -156,6 +220,7 @@ impl Gallery {
         for size in [28, 52] {
             font.populate_font_cache(&Font::ascii_character_list(), size);
         }
+        font.populate_font_cache(&['B', 'R', 'E', 'V', 'I', 'M', 'U', 'S'], 108);
         let terrain = jpg(include_bytes!("../assets/gallery/terrain.jpg"));
         let materials = jpg(include_bytes!("../assets/gallery/materials.jpg"));
         let ledges = jpg(include_bytes!("../assets/gallery/ledges.jpg"));
@@ -178,6 +243,7 @@ impl Gallery {
             ));
         }
         Self {
+            brand: font,
             lights: lighting::Lighting::new(),
             frame,
             portrait,
@@ -217,6 +283,7 @@ impl Gallery {
             },
         );
         self.lights.finish(fx.switched, 0.);
+        marquee(&self.brand, None);
         for (button, x, sign, region) in [
             (Button::Prev, 182., -1., PREV),
             (Button::Next, 771., 1., NEXT),

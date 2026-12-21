@@ -10,7 +10,7 @@ web version will get one (phase 4 of the plan). Progress is tracked in [PLAN.md]
 builds everything natively and for wasm ([GitHub Actions](.github/workflows/build.yml)):
 ![build](https://github.com/elvisbrevi/original-prototypes-ported/actions/workflows/build.yml/badge.svg)
 
-## Infinite Museum
+## Brevi Museum
 
 [The collection](games/coleccion) brings eleven games together in an illustrated gallery.
 Select a portrait or swipe the exhibit, then press **Play**. Each game keeps its own best

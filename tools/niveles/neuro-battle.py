@@ -1,5 +1,5 @@
 """Saca el nivel de Neuro Battle (la escena 2 de games/neuro-battle/assets/escena.json) para el
-Museo Infinito: games/coleccion/niveles/neuro-battle.txt.
+Brevi Museum: games/coleccion/niveles/neuro-battle.txt.
 
 Uso (desde la raíz del repo): python3 -I tools/niveles/neuro-battle.py
 

@@ -1,4 +1,4 @@
-# Infinite Museum artwork
+# Brevi Museum artwork
 
 The collection loads the PNG sheets in [assets](../assets) directly. Count slots from
 zero, left to right, in rows of four 128 × 128 pixel cells. Slot 15 holds a close-up
